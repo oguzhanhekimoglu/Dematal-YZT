@@ -32,6 +32,17 @@
     <origin xyz="${-rear_axle_x} 0 ${-ground_z}" rpy="0 0 0"/>
   </joint>
 
+  <!-- front_tip: aracin EN ON noktasi, yer seviyesi. GEOJSON hedefleri bu noktayi gosterir.
+       Sim degeri chassis.dae mesh'inden olculdu (sasi x=1.480 m -> base_link'ten 2.082 m).
+       Gercek aracta bu olcu metreyle alinip buraya yazilacak (tahmini ~1.5 m). -->
+  <xacro:property name="front_tip_x" value="2.082"/>
+  <link name="front_tip"/>
+  <joint name="front_tip_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="front_tip"/>
+    <origin xyz="${front_tip_x} 0 0" rpy="0 0 0"/>
+  </joint>
+
   <!-- ===================== Gazebo model plugin'leri ===================== -->
   <!-- Ground truth (kusursuz konum) : /base_pose_ground_truth (nav_msgs/Odometry), frame: world -->
   <gazebo>

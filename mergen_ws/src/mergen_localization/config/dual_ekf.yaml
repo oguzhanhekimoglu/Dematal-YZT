@@ -5,7 +5,7 @@
 #   navsat     : /gps/fix + /imu/heading + /odometry/global -> /odometry/gps (map cercevesinde x,y)
 #   gps_heading: GPS hareketinden mutlak yon -> /imu/heading  (manyetometre yerine)
 #
-# Iki EKF'in tek farki GPS. Ayni surec gurultusu kullaniliyor.
+# Iki EKF'in farki GPS ve global'deki dusuk yon surec gurultusu (asagida aciklamasi var).
 # 15'li config sirasi: [x y z, roll pitch yaw, vx vy vz, vroll vpitch vyaw, ax ay az]
 
 ekf_local:
@@ -60,12 +60,19 @@ ekf_global:
     odom1: /odometry/gps
     odom1_config: [true, true, false,  false, false, false,  false, false, false,  false, false, false,  false, false, false]
     odom1_differential: false
+    # YON surec gurultusu (asagidaki matriste 6. kosegen) 0.06 -> 0.001 (27.11.2026, err_analyze.py):
+    #   0.06'da filtre yonune guvenmiyor, her 10 Hz GPS olcumu (2 cm gurultu, 4.6 m/s'de 46 cm aralik)
+    #   yonu ~2-4 derece cekiyordu (yon hatasi std 1.1 deg). Hedefe yaklasirken bu, hedef vektorunu
+    #   (mesafe + front_tip) * dpsi kadar yana kaydirip 0.2-0.3 m 'anlik sapma' gibi gorunuyordu.
+    #   0.001: kusursuz jiroskopta std 0.23 deg; 0.29 deg/s sapmali jiroskopta ort 0.54 / std 0.32 deg
+    #   (0.0001 sapmayi duzeltemiyor: ort 1.55 deg; 0.06: std 1.09 deg). Gercek aracta jiroskop sapmasi
+    #   olculunce yeniden ayarla. ekf_local'da 0.06 kaldi (orada GPS yok, etkisi yok denecek kadar az).
     process_noise_covariance: [0.05, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                0.0,  0.05, 0.0,  0.0,  0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                0.0,  0.0,  0.06, 0.0,  0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                0.0,  0.0,  0.0,  0.03, 0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                0.0,  0.0,  0.0,  0.0,  0.03, 0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
-                               0.0,  0.0,  0.0,  0.0,  0.0,  0.06, 0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                               0.0,  0.0,  0.0,  0.0,  0.0,  0.001,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.025, 0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,   0.025, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,   0.0,   0.04, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,

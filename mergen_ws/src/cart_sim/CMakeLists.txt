@@ -37,7 +37,7 @@ install(PROGRAMS
   scripts/cart_teleop_key.py
   DESTINATION lib/${PROJECT_NAME})
 
-install(DIRECTORY launch urdf worlds rviz models
+install(DIRECTORY launch urdf worlds rviz models config
   DESTINATION share/${PROJECT_NAME})
 
 ament_package()

@@ -47,6 +47,10 @@ echo ">>> 4/4 rosdep"
 [ -f /etc/ros/rosdep/sources.list.d/20-default.list ] || sudo rosdep init
 rosdep update
 
+echo ">>> evo (yorunge degerlendirme) - ayri virtualenv, sistem numpy'ina (ROS) dokunmaz"
+pip3 install --user -q virtualenv
+[ -x ~/.venvs/evo/bin/evo_ape ] || { python3 -m virtualenv -q ~/.venvs/evo && ~/.venvs/evo/bin/pip install -q evo; }
+
 cat <<'EOF'
 
 Kurulum bitti. Simdi:

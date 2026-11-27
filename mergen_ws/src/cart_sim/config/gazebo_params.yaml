@@ -1,0 +1,6 @@
+# gzserver ROS parametreleri (gazebo_ros_init).
+# publish_rate: /clock yayin hizi. Varsayilan 10 Hz -> sim saatine bagli TUM zamanlayicilar
+# (EKF'in 50 Hz dongusu dahil) en fazla 10 Hz calisiyordu (27.11.2026 olculdu: /odometry/global ~10 Hz).
+gazebo:
+  ros__parameters:
+    publish_rate: 100.0

@@ -81,6 +81,8 @@ def generate_launch_description():
             'verbose': 'true',
             'pause': LaunchConfiguration('paused'),
             'gui': LaunchConfiguration('gui'),
+            # /clock 100 Hz (varsayilan 10 Hz, sim saatli zamanlayicilari 10 Hz'e kilitliyordu)
+            'params_file': os.path.join(pkg_share, 'config', 'gazebo_params.yaml'),
         }.items(),
     )
 

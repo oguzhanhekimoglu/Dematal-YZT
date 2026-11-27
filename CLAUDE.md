@@ -25,7 +25,7 @@ Bu dosya projenin bağlamını taşır. Yeni oturumda önce bunu oku. Kullanıc�
 | `CLAUDE.md` | bu dosya |
 | `README.md` | repo özeti, kurulum, geri yükleme |
 | `setup/install_ubuntu.sh` | ROS 2 Humble + Gazebo + gerekli paketler |
-| `tools/` | test yardımcıları (`clean_sim.sh`, `run_gps_test.sh`) |
+| `tools/` | test yardımcıları (`clean_sim.sh`, `run_gps_test.sh`, `run_yaw_check.sh`, `run_err_test.sh`) |
 | `mergen_ws/` | ROS 2 workspace. Ayrıntı: `mergen_ws/README.md` |
 | `mergen_ws/src/cart_sim` | TALOS sim'in ROS 2 portu (Gazebo 11), `cart_sim_msgs` |
 | `mergen_ws/src/mergen_localization` | teker odometrisi, EKF, Dual-EKF + GPS, değerlendirme araçları |
@@ -69,6 +69,8 @@ Claude Docs (bulutta, repoda değil):
 - Gerçek araçta enkoderden `nav_msgs/Odometry` yayınlayan düğüm **yok** (sim'de `wheel_odometry.py` var; JointState'e çevrilirse aynısı çalışır).
 - Gazebo Classic dünyası ENU'ya göre **180° dönük**. `navsat_transform`'da `use_local_cartesian` Humble'da çöküyor (UTM modu yakınsamayı zaten düzeltiyor).
 - `odom_eval`'in hizalamasız hatası global EKF için yanıltıcı; gerçek hata için `traj_align.py`.
+- Gazebo `/clock` varsayılan **10 Hz** → sim saatli zamanlayıcılar 10 Hz'e kilitlenir. `cart_sim/config/gazebo_params.yaml` ile 100 Hz yapıldı; yeni launch yazarken bu params dosyasını kullan.
+- `robot_localization` jiroskop sapmasını **tahmin etmez**. Global EKF'te yön süreç gürültüsü 0,001 (sim için ayarlandı); gerçek araçta IMU sapması ölçülünce yeniden bak.
 - Test ipucu: temizlikte `pkill -f` kullanan komutu, metninde "ros2 launch" geçen bir komutla aynı satırda çalıştırma (kendi kabuğunu öldürüyor). `tools/clean_sim.sh`'yi tek başına çağır.
 
 ## Açık sorular (takıma sorulacak)
@@ -82,5 +84,8 @@ Claude Docs (bulutta, repoda değil):
 - **26.11.2026:** Sim ROS 2 Humble + Gazebo 11'e taşındı (`mergen_ws`). Teker odometrisi, yerel EKF, Dual-EKF + GPS yapıldı ve test edildi: global mutlak hata ort ~5 cm, max 0,18 m (171 m rota). Ayrıntı ve tüm sonuç tabloları: `mergen_ws/README.md`.
 - **27.11.2026:** Repo GitHub'a taşındı. Orijinal `talos sim v 0.2` ve kullanılmayan 319 MB'lık `senaryo2` mesh'i `~/Desktop/Dematal-YZT-arsiv/`'de.
 - **27.11.2026 (2): IMU → EKF doğrulandı** (`yaw_rate_check.py`): IMU giriyor ve baskın. Yerel EKF kayması **sim fiziğinden**: Gazebo'nun gövde hızı (IMU'nun okuduğu) konum değişimiyle tutarsız (virajda ~%1-2 eksik, düzde +0,08 °/s). Kök neden: teker temas ERP'si ≈ 0,91. **Düzeltildi:** teker kd 100 → 5000 (ERP ≈ 0,17); IMU hatası virajda %0,07'ye, yerel EKF 171 m sonu hatası 3,76 → 0,82 m. 27.11 öncesi teker/yerel EKF sonuçları eski ayarla, karşılaştırma. Test: `tools/run_yaw_check.sh <etiket>`. Tablo: `mergen_ws/README.md`.
-- **Bekleyenler:** viraj çıkışı yaw sıçraması, GEOJSON → map (`navsat_transform` fromLL + front_tip), `evo`, stereo VO / RTAB-Map.
+- **27.11.2026 (3): GEOJSON → map bitti.** `geojson_goals.py` (fromLL, sıra kontrolü), `goal_eval.py` (sim değerlendirme), `front_tip` URDF'te TF (sim 2,082 m). Hedef yanında hata ≤ 8 cm, 5/5 hedef ±1 m içinde; yaklaşırken 0,2–0,5 m anlık sapma (açık konu: gecikme mi, yön mü). Test: `ros2 launch mergen_localization goals_test.launch.py`.
+- **27.11.2026 (4): Yaklaşırken anlık sapma çözüldü** (`err_record.py` + `err_analyze.py`, `tools/run_err_test.sh`). Gecikme değil, **global EKF'in yön titremesiydi** (std 1,1°): yön süreç gürültüsü 0,06 iken her GPS ölçümü yönü 2–4° çekiyordu; hedefe d m kala bu (d + front_tip)·Δψ yanal sapma olarak görünüyordu. Q yön 0,06 → 0,001: yön std 0,23°, yaklaşırken en kötü 0,21–0,32 → 0,06–0,13 m. 0,29°/s jiroskop sapmasıyla da denendi (0,001 yine en iyisi). Ayrıca Gazebo `/clock` 10 → 100 Hz (EKF artık gerçekten 50 Hz). Tablo: `mergen_ws/README.md`.
+- **27.11.2026 (5): evo kuruldu, 5 koşu istatistiği** (`tools/evo_report.sh`, `~/.venvs/evo`). Global EKF APE RMSE 0,036 ± 0,006 m (max 0,20), yerel EKF 0,32 m, sadece teker 3,6 ± 3,0 m. Grafikler: `mergen_ws/results/evo_20261127/evo/`.
+- **Bekleyenler:** gerçekçi sensör modu (IMU sapması, enkoder hataları, GPS bozulması) + GPS kesintisi testi, gerçek araçta IMU sapması ölçümü (+ gerekirse başlangıçta sapma kalibrasyonu), viraj çıkışı yaw sıçraması (muhtemelen ERP + Q düzeltmesiyle gitti, doğrulanmadı), `evo`, stereo VO / RTAB-Map.
 - Bu PC (Ubuntu): 22.04, ROS 2 Humble, Gazebo 11, RTX 4070 Laptop. sudo şifreli; apt kurulumlarını kullanıcı yapar.

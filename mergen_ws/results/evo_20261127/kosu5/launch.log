@@ -1,0 +1,1022 @@
+[INFO] [launch]: All log files can be found below /home/th3g3ntl3man/.ros/log/2026-11-27-21-55-49-762462-th3g3ntl3man-33559
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [gzserver-1]: process started with pid [33561]
+[INFO] [robot_state_publisher-2]: process started with pid [33563]
+[INFO] [spawn_entity.py-3]: process started with pid [33565]
+[INFO] [wheel_odometry.py-4]: process started with pid [33567]
+[INFO] [ekf_node-5]: process started with pid [33569]
+[INFO] [ekf_node-6]: process started with pid [33571]
+[INFO] [gps_heading.py-7]: process started with pid [33573]
+[INFO] [navsat_transform_node-8]: process started with pid [33575]
+[INFO] [odom_eval.py-9]: process started with pid [33577]
+[INFO] [odom_eval.py-10]: process started with pid [33579]
+[INFO] [odom_eval.py-11]: process started with pid [33581]
+[INFO] [geojson_goals.py-12]: process started with pid [33583]
+[INFO] [goal_eval.py-13]: process started with pid [33585]
+[robot_state_publisher-2] [INFO] [1795805750.052777769] [robot_state_publisher]: got segment base_link
+[robot_state_publisher-2] [INFO] [1795805750.052858709] [robot_state_publisher]: got segment chassis
+[robot_state_publisher-2] [INFO] [1795805750.052865178] [robot_state_publisher]: got segment fl_axle
+[robot_state_publisher-2] [INFO] [1795805750.052868876] [robot_state_publisher]: got segment fr_axle
+[robot_state_publisher-2] [INFO] [1795805750.052871838] [robot_state_publisher]: got segment front_left_wheel
+[robot_state_publisher-2] [INFO] [1795805750.052876048] [robot_state_publisher]: got segment front_right_wheel
+[robot_state_publisher-2] [INFO] [1795805750.052880541] [robot_state_publisher]: got segment front_tip
+[robot_state_publisher-2] [INFO] [1795805750.052883483] [robot_state_publisher]: got segment gps_link
+[robot_state_publisher-2] [INFO] [1795805750.052886631] [robot_state_publisher]: got segment imu_link
+[robot_state_publisher-2] [INFO] [1795805750.052889352] [robot_state_publisher]: got segment rear_left_wheel
+[robot_state_publisher-2] [INFO] [1795805750.052892184] [robot_state_publisher]: got segment rear_right_wheel
+[robot_state_publisher-2] [INFO] [1795805750.052894926] [robot_state_publisher]: got segment steering_wheel
+[robot_state_publisher-2] [INFO] [1795805750.052897686] [robot_state_publisher]: got segment zed2_camera_link
+[robot_state_publisher-2] [INFO] [1795805750.052900336] [robot_state_publisher]: got segment zed2_left_camera_frame
+[robot_state_publisher-2] [INFO] [1795805750.052903419] [robot_state_publisher]: got segment zed2_left_camera_optical_frame
+[robot_state_publisher-2] [INFO] [1795805750.052906110] [robot_state_publisher]: got segment zed2_right_camera_frame
+[robot_state_publisher-2] [INFO] [1795805750.052910448] [robot_state_publisher]: got segment zed2_right_camera_optical_frame
+[odom_eval.py-9] [INFO] [1795805750.271338997] [odom_eval_wheel]: Karsilastirma: /wheel/odometry vs ground truth -> /home/th3g3ntl3man/Desktop/Dematal-YZT/mergen_ws/results/eval_20261127_2155
+[odom_eval.py-11] [INFO] [1795805750.280994448] [odom_eval_global]: Karsilastirma: /odometry/global vs ground truth -> /home/th3g3ntl3man/Desktop/Dematal-YZT/mergen_ws/results/eval_20261127_2155
+[gzserver-1] Gazebo multi-robot simulator, version 11.10.2
+[gzserver-1] Copyright (C) 2012 Open Source Robotics Foundation.
+[gzserver-1] Released under the Apache 2 License.
+[gzserver-1] http://gazebosim.org
+[gzserver-1] 
+[geojson_goals.py-12] [INFO] [1795805750.294385817] [geojson_goals]: 5 hedef okundu: test_goals_flat.geojson
+[goal_eval.py-13] [INFO] [1795805750.333318917] [goal_eval]: 5 hedef, gercek yerler GEOJSON sim_world_x/y alanlarindan
+[gps_heading.py-7] [INFO] [1795805750.356205435] [gps_heading]: GPS yon tespiti: duz hatta en az 15 m surun...
+[spawn_entity.py-3] [INFO] [1795805750.357841900] [spawn_entity]: Spawn Entity started
+[odom_eval.py-10] [INFO] [1795805750.357951731] [odom_eval_local]: Karsilastirma: /odometry/local vs ground truth -> /home/th3g3ntl3man/Desktop/Dematal-YZT/mergen_ws/results/eval_20261127_2155
+[spawn_entity.py-3] [INFO] [1795805750.358067076] [spawn_entity]: Loading entity published on topic robot_description
+[spawn_entity.py-3] [INFO] [1795805750.359306301] [spawn_entity]: Waiting for entity xml on robot_description
+[spawn_entity.py-3] [INFO] [1795805750.372186460] [spawn_entity]: Waiting for service /spawn_entity, timeout = 30
+[spawn_entity.py-3] [INFO] [1795805750.372502739] [spawn_entity]: Waiting for service /spawn_entity
+[wheel_odometry.py-4] [INFO] [1795805750.403366153] [wheel_odometry]: Tekerlek odometrisi: r=0.2575 m, iz=1.07112 m, joint=(rear_left_wheel_joint, rear_right_wheel_joint), publish_tf=False
+[gzserver-1] [1;33m[Wrn] [gazebo_ros_init.cpp:178] [0m[1;33m
+[gzserver-1] #     # ####### ####### ###  #####  #######
+[gzserver-1] ##    # #     #    #     #  #     # #
+[gzserver-1] # #   # #     #    #     #  #       #
+[gzserver-1] #  #  # #     #    #     #  #       #####
+[gzserver-1] #   # # #     #    #     #  #       #
+[gzserver-1] #    ## #     #    #     #  #     # #
+[gzserver-1] #     # #######    #    ###  #####  #######
+[gzserver-1] 
+[gzserver-1] This version of Gazebo, now called Gazebo classic, reaches end-of-life
+[gzserver-1] in January 2025. Users are highly encouraged to migrate to the new Gazebo
+[gzserver-1] using our migration guides (https://gazebosim.org/docs/latest/gazebo_classic_migration?utm_source=gazebo_ros_pkgs&utm_medium=cli)
+[gzserver-1] 
+[gzserver-1] [0m[1;33m
+[spawn_entity.py-3] [INFO] [1795805750.876047341] [spawn_entity]: Calling service /spawn_entity
+[geojson_goals.py-12] [INFO] [1795805751.135575667] [geojson_goals]: Koordinat sirasi kontrolu bitti
+[gzserver-1] [1;32m[Msg] [0m[1;32mWaiting for master.[0m[1;32m
+[gzserver-1] [0m[1;32m[0m[1;32m[0m[1;32m[Msg] [0m[1;32mConnected to gazebo master @ [0m[1;32mhttp://127.0.0.1:11345[0m[1;32m
+[gzserver-1] [0m[1;32m[0m[1;32m[0m[1;32m[Msg] [0m[1;32mPublicized address: [0m[1;32m10.94.55.131[0m[1;32m
+[gzserver-1] [0m[1;32m[0m[1;32m[0m[1;32m[Msg] [0m[1;32mLoading world file [[0m[1;32m/home/th3g3ntl3man/Desktop/Dematal-YZT/mergen_ws/install/cart_sim/share/cart_sim/worlds/flat.world[0m[1;32m][0m[1;32m
+[gzserver-1] [0m[1;33m[0m[1;33m[0m[1;33m[Wrn] [Event.cc:61] [0m[1;33mWarning: Deleting a connection right after creation. [0m[1;33mMake sure to save the ConnectionPtr from a Connect call
+[gzserver-1] [0m[INFO] [1795805751.666808746] [zed2.zed2_left_controller]: Publishing camera info to [/zed2/left/camera_info]
+[spawn_entity.py-3] [INFO] [1795805751.672078986] [spawn_entity]: Spawn status: SpawnEntity: Successfully spawned entity [golf]
+[gzserver-1] [INFO] [1795805751.678195610] [zed2.zed2_right_controller]: Publishing camera info to [/zed2/right/camera_info]
+[gzserver-1] [1;33m[Wrn] [CartPlugin.cc:356] [0m[1;33mCartPlugin loading params[0m[1;33m
+[gzserver-1] [0m[1;33m[0m[1;33m[0m[INFO] [1795805751.792616457] [cartplugin]: CartPlugin hazir: /cart (cart_sim_msgs/CartControl) dinleniyor
+[INFO] [spawn_entity.py-3]: process has finished cleanly [pid 33565]
+[gzserver-1] [INFO] [1795805751.801901861] [joint_state_publisher]: Going to publish joint [rear_right_wheel_joint]
+[gzserver-1] [INFO] [1795805751.801929801] [joint_state_publisher]: Going to publish joint [rear_left_wheel_joint]
+[gzserver-1] [INFO] [1795805751.801934918] [joint_state_publisher]: Going to publish joint [front_right_wheel_joint]
+[gzserver-1] [INFO] [1795805751.801938634] [joint_state_publisher]: Going to publish joint [front_left_wheel_joint]
+[gzserver-1] [INFO] [1795805751.801942365] [joint_state_publisher]: Going to publish joint [front_right_steer_joint]
+[gzserver-1] [INFO] [1795805751.801945938] [joint_state_publisher]: Going to publish joint [front_left_steer_joint]
+[gzserver-1] [INFO] [1795805751.801949714] [joint_state_publisher]: Going to publish joint [steering_joint]
+[navsat_transform_node-8] [INFO] [1795805751.901940776] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 2.11)
+[navsat_transform_node-8] [INFO] [1795805751.902020895] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805752.001987327] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 2.02)
+[navsat_transform_node-8] [INFO] [1795805752.002025905] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805752.101974129] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805752.102016892] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805752.201907929] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805752.201958235] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805752.302740654] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805752.302788892] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805752.402941955] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805752.402990522] [navsat_transform]: Datum UTM coordinate is (31U, 409539.65, 5386620.25)
+[odom_eval.py-9] [INFO] [1795805752.426409697] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.00 deg
+[odom_eval.py-10] [INFO] [1795805752.426519224] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.00 deg
+[odom_eval.py-11] [INFO] [1795805752.426835389] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.00 deg
+[navsat_transform_node-8] [INFO] [1795805752.502799579] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805752.502837883] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805752.602983060] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805752.603040105] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805752.702912112] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805752.702944098] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805752.803018216] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.95)
+[navsat_transform_node-8] [INFO] [1795805752.803068102] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805752.903006541] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805752.903048937] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805753.003096338] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805753.003139057] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805753.104176599] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805753.104221744] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.21)
+[navsat_transform_node-8] [INFO] [1795805753.205015687] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805753.205061164] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.22)
+[navsat_transform_node-8] [INFO] [1795805753.304911752] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.83)
+[navsat_transform_node-8] [INFO] [1795805753.304942967] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805753.405091771] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805753.405131652] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.22)
+[odom_eval.py-9] [INFO] [1795805753.428395893] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.00 deg
+[odom_eval.py-10] [INFO] [1795805753.428470026] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[odom_eval.py-11] [INFO] [1795805753.428475099] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[navsat_transform_node-8] [INFO] [1795805753.505059963] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805753.505098845] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805753.604964829] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805753.605008650] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805753.705551399] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805753.705603017] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805753.805956354] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.93)
+[navsat_transform_node-8] [INFO] [1795805753.806030462] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805753.905975651] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805753.906023167] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.19)
+[navsat_transform_node-8] [INFO] [1795805754.006058473] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805754.006113806] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805754.105839225] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805754.105882881] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805754.206040749] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805754.206070679] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805754.306167405] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805754.306211968] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.20)
+[navsat_transform_node-8] [INFO] [1795805754.405962488] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805754.406008500] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.23)
+[odom_eval.py-9] [INFO] [1795805754.429565636] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.00 deg
+[odom_eval.py-11] [INFO] [1795805754.429914534] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[odom_eval.py-10] [INFO] [1795805754.429923968] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[navsat_transform_node-8] [INFO] [1795805754.506082945] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805754.506129719] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805754.606228776] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805754.606276799] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805754.706261686] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805754.706296896] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805754.806017385] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.81)
+[navsat_transform_node-8] [INFO] [1795805754.806070601] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.29)
+[navsat_transform_node-8] [INFO] [1795805754.906259061] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805754.906301204] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805755.006154943] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.83)
+[navsat_transform_node-8] [INFO] [1795805755.006205084] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805755.106026909] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805755.106073334] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805755.206122174] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.96)
+[navsat_transform_node-8] [INFO] [1795805755.206169124] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805755.306316603] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805755.306352369] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.21)
+[navsat_transform_node-8] [INFO] [1795805755.406038971] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805755.406098891] [navsat_transform]: Datum UTM coordinate is (31U, 409539.75, 5386620.20)
+[odom_eval.py-11] [INFO] [1795805755.429440001] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[odom_eval.py-10] [INFO] [1795805755.429572447] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[odom_eval.py-9] [INFO] [1795805755.430044734] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.00 deg
+[navsat_transform_node-8] [INFO] [1795805755.506126297] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.80)
+[navsat_transform_node-8] [INFO] [1795805755.506172942] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805755.606008845] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.83)
+[navsat_transform_node-8] [INFO] [1795805755.606053709] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805755.706203980] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.95)
+[navsat_transform_node-8] [INFO] [1795805755.706244183] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805755.806217471] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.81)
+[navsat_transform_node-8] [INFO] [1795805755.806250108] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805755.906156991] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805755.906239842] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805756.007046899] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.98)
+[navsat_transform_node-8] [INFO] [1795805756.007090536] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805756.107009325] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805756.107046931] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805756.207127880] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805756.207171162] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805756.307146355] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.96)
+[navsat_transform_node-8] [INFO] [1795805756.307188931] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805756.407077378] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805756.407118931] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.24)
+[odom_eval.py-10] [INFO] [1795805756.430660108] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[odom_eval.py-9] [INFO] [1795805756.430663350] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.01 deg
+[odom_eval.py-11] [INFO] [1795805756.430725261] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[navsat_transform_node-8] [INFO] [1795805756.507055135] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805756.507096187] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805756.607222839] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805756.607264757] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805756.706975907] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805756.707010237] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805756.806968320] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805756.807013610] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805756.907159140] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805756.907214581] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805757.007066612] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.78)
+[navsat_transform_node-8] [INFO] [1795805757.007137948] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805757.107919763] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805757.107959884] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805757.207999417] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805757.208036537] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805757.308064281] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805757.308106353] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805757.408133200] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805757.408171058] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.29)
+[odom_eval.py-9] [INFO] [1795805757.431597158] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.01 deg
+[odom_eval.py-11] [INFO] [1795805757.431741170] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.01 deg
+[odom_eval.py-10] [INFO] [1795805757.431799137] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.01 deg
+[navsat_transform_node-8] [INFO] [1795805757.508097893] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805757.508127354] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805757.608134181] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805757.608184287] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805757.708319582] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805757.708360784] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805757.808160651] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.81)
+[navsat_transform_node-8] [INFO] [1795805757.808210360] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805757.908019466] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.83)
+[navsat_transform_node-8] [INFO] [1795805757.908063011] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805758.008204690] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805758.008262515] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805758.108124961] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805758.108168807] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.22)
+[navsat_transform_node-8] [INFO] [1795805758.208195257] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805758.208240860] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805758.308025538] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.95)
+[navsat_transform_node-8] [INFO] [1795805758.308065151] [navsat_transform]: Datum UTM coordinate is (31U, 409539.76, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805758.408659393] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805758.408698325] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.28)
+[odom_eval.py-10] [INFO] [1795805758.432301815] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[odom_eval.py-9] [INFO] [1795805758.432434632] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.01 deg
+[odom_eval.py-11] [INFO] [1795805758.432435197] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[navsat_transform_node-8] [INFO] [1795805758.509370122] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805758.509399861] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805758.609094087] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805758.609142258] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805758.709170945] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805758.709209924] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805758.809159305] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.94)
+[navsat_transform_node-8] [INFO] [1795805758.809193893] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805758.909358331] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.93)
+[navsat_transform_node-8] [INFO] [1795805758.909437079] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805759.009290505] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805759.009342157] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805759.109233420] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.95)
+[navsat_transform_node-8] [INFO] [1795805759.109278058] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805759.209080500] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.93)
+[navsat_transform_node-8] [INFO] [1795805759.209146354] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.22)
+[navsat_transform_node-8] [INFO] [1795805759.309085758] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.93)
+[navsat_transform_node-8] [INFO] [1795805759.309118880] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805759.409110609] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805759.409142491] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.27)
+[odom_eval.py-10] [INFO] [1795805759.432644394] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[odom_eval.py-9] [INFO] [1795805759.432672335] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.02 deg
+[odom_eval.py-11] [INFO] [1795805759.432686155] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[navsat_transform_node-8] [INFO] [1795805759.509070451] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805759.509114729] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805759.610001013] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805759.610042455] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805759.709892316] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.78)
+[navsat_transform_node-8] [INFO] [1795805759.709926178] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805759.809911659] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805759.809950836] [navsat_transform]: Datum UTM coordinate is (31U, 409539.76, 5386620.22)
+[navsat_transform_node-8] [INFO] [1795805759.910201516] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805759.910248499] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805760.010053414] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805760.010097496] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805760.110035225] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.80)
+[navsat_transform_node-8] [INFO] [1795805760.110067277] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805760.210586947] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805760.210633533] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805760.311025882] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.79)
+[navsat_transform_node-8] [INFO] [1795805760.311065589] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805760.411108391] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805760.411166261] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.28)
+[odom_eval.py-11] [INFO] [1795805760.434512667] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[odom_eval.py-10] [INFO] [1795805760.434565106] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[odom_eval.py-9] [INFO] [1795805760.434863334] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.02 deg
+[navsat_transform_node-8] [INFO] [1795805760.510929344] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805760.511006550] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805760.611172055] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805760.611212879] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.28)
+[navsat_transform_node-8] [INFO] [1795805760.711176670] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805760.711220840] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.28)
+[navsat_transform_node-8] [INFO] [1795805760.811052468] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.95)
+[navsat_transform_node-8] [INFO] [1795805760.811101979] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805760.911207876] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805760.911253205] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805761.011083062] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805761.011124121] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805761.111150951] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805761.111203192] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805761.210952166] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805761.210982271] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805761.311179313] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.93)
+[navsat_transform_node-8] [INFO] [1795805761.311220816] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805761.411001385] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805761.411042008] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.25)
+[odom_eval.py-10] [INFO] [1795805761.434481093] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.02 deg
+[odom_eval.py-9] [INFO] [1795805761.434516985] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[goal_eval.py-13] [INFO] [1795805761.434566264] [goal_eval]: /goals bekleniyor (harita henuz kurulmadi?)
+[odom_eval.py-11] [INFO] [1795805761.434836345] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.02 deg
+[navsat_transform_node-8] [INFO] [1795805761.511219557] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805761.511263587] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805761.611575657] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805761.611640684] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805761.712159377] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805761.712203749] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.21)
+[navsat_transform_node-8] [INFO] [1795805761.812282749] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805761.812325405] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805761.912174051] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805761.912220059] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805762.012005306] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805762.012081339] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805762.112261981] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805762.112298801] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805762.212032507] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805762.212084208] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805762.312153404] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805762.312198923] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805762.412139916] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805762.412171154] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.24)
+[odom_eval.py-10] [INFO] [1795805762.435412987] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.02 deg
+[odom_eval.py-11] [INFO] [1795805762.435441105] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.02 deg
+[odom_eval.py-9] [INFO] [1795805762.435489456] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[navsat_transform_node-8] [INFO] [1795805762.512217846] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805762.512263351] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805762.612064628] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805762.612099976] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.28)
+[navsat_transform_node-8] [INFO] [1795805762.712075278] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805762.712123162] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805762.811981687] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805762.812018636] [navsat_transform]: Datum UTM coordinate is (31U, 409539.67, 5386620.28)
+[navsat_transform_node-8] [INFO] [1795805762.912377173] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805762.912417063] [navsat_transform]: Datum UTM coordinate is (31U, 409539.67, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805763.012838602] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805763.012871617] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805763.113395892] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805763.113429803] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805763.214011552] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.95)
+[navsat_transform_node-8] [INFO] [1795805763.214051531] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805763.314118792] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805763.314164704] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.21)
+[navsat_transform_node-8] [INFO] [1795805763.413877462] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.83)
+[navsat_transform_node-8] [INFO] [1795805763.413936289] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.24)
+[odom_eval.py-10] [INFO] [1795805763.437746272] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[odom_eval.py-9] [INFO] [1795805763.437839400] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[odom_eval.py-11] [INFO] [1795805763.438007314] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[navsat_transform_node-8] [INFO] [1795805763.514013704] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805763.514055221] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805763.614266155] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.82)
+[navsat_transform_node-8] [INFO] [1795805763.614311532] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.28)
+[navsat_transform_node-8] [INFO] [1795805763.714015177] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.82)
+[navsat_transform_node-8] [INFO] [1795805763.714068072] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805763.814040474] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.95)
+[navsat_transform_node-8] [INFO] [1795805763.814087567] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805763.914003008] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805763.914087957] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805764.014100156] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805764.014135014] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.22)
+[navsat_transform_node-8] [INFO] [1795805764.114051822] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805764.114090694] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805764.214152878] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.94)
+[navsat_transform_node-8] [INFO] [1795805764.214199821] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805764.314012961] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805764.314057264] [navsat_transform]: Datum UTM coordinate is (31U, 409539.76, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805764.415280592] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805764.415321967] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.25)
+[odom_eval.py-9] [INFO] [1795805764.438505641] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.04 deg
+[odom_eval.py-10] [INFO] [1795805764.438617918] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.04 deg
+[odom_eval.py-11] [INFO] [1795805764.439322631] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.04 deg
+[navsat_transform_node-8] [INFO] [1795805764.515117521] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805764.515148622] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805764.615127176] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.82)
+[navsat_transform_node-8] [INFO] [1795805764.615171061] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805764.714995350] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805764.715038775] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805764.815773556] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.94)
+[navsat_transform_node-8] [INFO] [1795805764.815822037] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805764.916036447] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805764.916083901] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805765.016142432] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805765.016191828] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805765.116020627] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805765.116063894] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805765.216093452] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.83)
+[navsat_transform_node-8] [INFO] [1795805765.216124163] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805765.315999366] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805765.316037982] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805765.416047095] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.82)
+[navsat_transform_node-8] [INFO] [1795805765.416080307] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.26)
+[odom_eval.py-9] [INFO] [1795805765.439617548] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.04 deg
+[odom_eval.py-11] [INFO] [1795805765.439804451] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[odom_eval.py-10] [INFO] [1795805765.439806773] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[navsat_transform_node-8] [INFO] [1795805765.515960327] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805765.516006636] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805765.615884152] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805765.615932904] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805765.716172664] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805765.716213767] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.22)
+[navsat_transform_node-8] [INFO] [1795805765.816685957] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805765.816733399] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805765.916935381] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805765.916978977] [navsat_transform]: Datum UTM coordinate is (31U, 409539.76, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805766.016919918] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805766.016951997] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805766.116971043] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805766.117002185] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805766.217173804] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805766.217208481] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805766.317030400] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.94)
+[navsat_transform_node-8] [INFO] [1795805766.317072894] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805766.417028167] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.93)
+[navsat_transform_node-8] [INFO] [1795805766.417065609] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.26)
+[odom_eval.py-11] [INFO] [1795805766.440471103] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.02 deg
+[odom_eval.py-9] [INFO] [1795805766.440608497] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.04 deg
+[odom_eval.py-10] [INFO] [1795805766.440820700] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.02 deg
+[navsat_transform_node-8] [INFO] [1795805766.517011217] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805766.517043516] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805766.617175525] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805766.617220423] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805766.717202242] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805766.717244382] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805766.817146747] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805766.817188718] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805766.917171972] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805766.917207503] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805767.017118303] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805767.017199552] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.22)
+[navsat_transform_node-8] [INFO] [1795805767.117158807] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805767.117212514] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805767.217188759] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805767.217234744] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805767.318066413] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805767.318108365] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805767.417994026] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.83)
+[navsat_transform_node-8] [INFO] [1795805767.418033687] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.28)
+[odom_eval.py-9] [INFO] [1795805767.441785358] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.05 deg
+[odom_eval.py-11] [INFO] [1795805767.441838541] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[odom_eval.py-10] [INFO] [1795805767.442095918] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[navsat_transform_node-8] [INFO] [1795805767.518227942] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.93)
+[navsat_transform_node-8] [INFO] [1795805767.518267385] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805767.618006815] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805767.618058156] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805767.718127527] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805767.718174934] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.21)
+[navsat_transform_node-8] [INFO] [1795805767.818253836] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.82)
+[navsat_transform_node-8] [INFO] [1795805767.818290858] [navsat_transform]: Datum UTM coordinate is (31U, 409539.67, 5386620.22)
+[navsat_transform_node-8] [INFO] [1795805767.918105973] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.82)
+[navsat_transform_node-8] [INFO] [1795805767.918144802] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805768.018350370] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805768.018392312] [navsat_transform]: Datum UTM coordinate is (31U, 409539.66, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805768.119053883] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.93)
+[navsat_transform_node-8] [INFO] [1795805768.119099496] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.28)
+[navsat_transform_node-8] [INFO] [1795805768.219014835] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805768.219059505] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.21)
+[navsat_transform_node-8] [INFO] [1795805768.319081594] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805768.319116276] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805768.419050444] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.77)
+[navsat_transform_node-8] [INFO] [1795805768.419094931] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.25)
+[odom_eval.py-10] [INFO] [1795805768.442503267] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.04 deg
+[odom_eval.py-11] [INFO] [1795805768.442562723] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.04 deg
+[odom_eval.py-9] [INFO] [1795805768.442796751] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.06 deg
+[navsat_transform_node-8] [INFO] [1795805768.519155964] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805768.519200454] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.30)
+[navsat_transform_node-8] [INFO] [1795805768.619038191] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805768.619076894] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805768.719019192] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805768.719055015] [navsat_transform]: Datum UTM coordinate is (31U, 409539.75, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805768.818993469] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805768.819031821] [navsat_transform]: Datum UTM coordinate is (31U, 409539.75, 5386620.22)
+[navsat_transform_node-8] [INFO] [1795805768.918962276] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805768.919050132] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805769.019099596] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.95)
+[navsat_transform_node-8] [INFO] [1795805769.019145388] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.28)
+[navsat_transform_node-8] [INFO] [1795805769.118955613] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805769.118982018] [navsat_transform]: Datum UTM coordinate is (31U, 409539.75, 5386620.28)
+[navsat_transform_node-8] [INFO] [1795805769.219029898] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.93)
+[navsat_transform_node-8] [INFO] [1795805769.219074174] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805769.319831994] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.96)
+[navsat_transform_node-8] [INFO] [1795805769.319878970] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805769.419986445] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.93)
+[navsat_transform_node-8] [INFO] [1795805769.420031213] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.27)
+[odom_eval.py-10] [INFO] [1795805769.443421606] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[odom_eval.py-9] [INFO] [1795805769.443938794] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.06 deg
+[odom_eval.py-11] [INFO] [1795805769.443954951] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.03 deg
+[navsat_transform_node-8] [INFO] [1795805769.519896885] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805769.519939694] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805769.619958635] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805769.620002921] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805769.719959309] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805769.719995273] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805769.820989028] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805769.821035493] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.28)
+[navsat_transform_node-8] [INFO] [1795805769.920798706] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.80)
+[navsat_transform_node-8] [INFO] [1795805769.920842290] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805770.020928163] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805770.020973465] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805770.121013768] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805770.121047769] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805770.221065831] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805770.221096688] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805770.321032351] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805770.321071968] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805770.421049894] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805770.421089081] [navsat_transform]: Datum UTM coordinate is (31U, 409539.65, 5386620.26)
+[odom_eval.py-9] [INFO] [1795805770.444445243] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.07 deg
+[odom_eval.py-11] [INFO] [1795805770.444527156] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.05 deg
+[odom_eval.py-10] [INFO] [1795805770.444726859] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.05 deg
+[navsat_transform_node-8] [INFO] [1795805770.521135602] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805770.521168347] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.28)
+[navsat_transform_node-8] [INFO] [1795805770.621103483] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.93)
+[navsat_transform_node-8] [INFO] [1795805770.621143958] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.29)
+[navsat_transform_node-8] [INFO] [1795805770.720990887] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805770.721023531] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805770.821020890] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805770.821067763] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.22)
+[navsat_transform_node-8] [INFO] [1795805770.921014140] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805770.921061085] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805771.021971104] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805771.022000784] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805771.122286535] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805771.122319334] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805771.221895363] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805771.221938493] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.21)
+[navsat_transform_node-8] [INFO] [1795805771.321933396] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805771.321982872] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805771.422053847] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805771.422097429] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.24)
+[odom_eval.py-9] [INFO] [1795805771.445494165] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.07 deg
+[odom_eval.py-11] [INFO] [1795805771.445498702] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.08 deg
+[goal_eval.py-13] [INFO] [1795805771.445512095] [goal_eval]: /goals bekleniyor (harita henuz kurulmadi?)
+[odom_eval.py-10] [INFO] [1795805771.445600087] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.08 deg
+[navsat_transform_node-8] [INFO] [1795805771.522064243] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805771.522111050] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805771.622123117] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.94)
+[navsat_transform_node-8] [INFO] [1795805771.622155096] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805771.723442732] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.94)
+[navsat_transform_node-8] [INFO] [1795805771.723472698] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805771.822868470] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805771.822907537] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.22)
+[navsat_transform_node-8] [INFO] [1795805771.922854378] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805771.922897049] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.21)
+[navsat_transform_node-8] [INFO] [1795805772.022949495] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805772.023014328] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.21)
+[navsat_transform_node-8] [INFO] [1795805772.123077289] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805772.123126189] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805772.223029442] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805772.223072973] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805772.322948882] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805772.322997417] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805772.422948727] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805772.422978885] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.26)
+[odom_eval.py-10] [INFO] [1795805772.446572825] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.08 deg
+[odom_eval.py-9] [INFO] [1795805772.446704646] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.07 deg
+[odom_eval.py-11] [INFO] [1795805772.446914951] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.08 deg
+[navsat_transform_node-8] [INFO] [1795805772.523141286] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805772.523179220] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805772.623145940] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.81)
+[navsat_transform_node-8] [INFO] [1795805772.623182629] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805772.723039246] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805772.723078808] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805772.823184045] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805772.823227471] [navsat_transform]: Datum UTM coordinate is (31U, 409539.74, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805772.923432100] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805772.923473121] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805773.023132998] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805773.023170076] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805773.123275007] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805773.123321805] [navsat_transform]: Datum UTM coordinate is (31U, 409539.69, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805773.223083472] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.83)
+[navsat_transform_node-8] [INFO] [1795805773.223122737] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.20)
+[navsat_transform_node-8] [INFO] [1795805773.323017450] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805773.323050507] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805773.423089452] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805773.423140089] [navsat_transform]: Datum UTM coordinate is (31U, 409539.72, 5386620.25)
+[odom_eval.py-10] [INFO] [1795805773.446553292] [odom_eval_local]: [local] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.06 deg
+[odom_eval.py-9] [INFO] [1795805773.446804897] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.07 deg
+[odom_eval.py-11] [INFO] [1795805773.446815992] [odom_eval_global]: [global] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.06 deg
+[navsat_transform_node-8] [INFO] [1795805773.523485913] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805773.523530807] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805773.623864663] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805773.623912600] [navsat_transform]: Datum UTM coordinate is (31U, 409539.68, 5386620.22)
+[navsat_transform_node-8] [INFO] [1795805773.724124215] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.93)
+[navsat_transform_node-8] [INFO] [1795805773.724155824] [navsat_transform]: Datum UTM coordinate is (31U, 409539.71, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805773.824045673] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.95)
+[navsat_transform_node-8] [INFO] [1795805773.824099052] [navsat_transform]: Datum UTM coordinate is (31U, 409539.70, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805773.924064923] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805773.924149545] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805774.024026645] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805774.024057585] [navsat_transform]: Datum UTM coordinate is (31U, 409539.73, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805774.124096405] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805774.124128841] [navsat_transform]: Datum UTM coordinate is (31U, 409539.65, 5386620.26)
+[gps_heading.py-7] [INFO] [1795805774.125351635] [gps_heading]: Baslangic konumu: 50 duran GPS ornegi ortalandi
+[navsat_transform_node-8] [INFO] [1795805774.224053697] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.83)
+[navsat_transform_node-8] [INFO] [1795805774.224108977] [navsat_transform]: Datum UTM coordinate is (31U, 409539.56, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805774.324023945] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.92)
+[navsat_transform_node-8] [INFO] [1795805774.324072700] [navsat_transform]: Datum UTM coordinate is (31U, 409539.44, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805774.424071262] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805774.424112535] [navsat_transform]: Datum UTM coordinate is (31U, 409539.29, 5386620.27)
+[odom_eval.py-11] [INFO] [1795805774.447549436] [odom_eval_global]: [global] yol=   0.5 m | konum hatasi= 0.02 m ( nan%) max= 0.02 m | yaw hatasi= +0.03 deg
+[odom_eval.py-9] [INFO] [1795805774.447617437] [odom_eval_wheel]: [wheel] yol=   0.5 m | konum hatasi= 0.03 m ( nan%) max= 0.03 m | yaw hatasi= +0.12 deg
+[odom_eval.py-10] [INFO] [1795805774.447884902] [odom_eval_local]: [local] yol=   0.5 m | konum hatasi= 0.02 m ( nan%) max= 0.02 m | yaw hatasi= +0.03 deg
+[navsat_transform_node-8] [INFO] [1795805774.524251598] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.78)
+[navsat_transform_node-8] [INFO] [1795805774.524292168] [navsat_transform]: Datum UTM coordinate is (31U, 409539.15, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805774.625200544] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805774.625243294] [navsat_transform]: Datum UTM coordinate is (31U, 409538.87, 5386620.25)
+[navsat_transform_node-8] [INFO] [1795805774.725126083] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805774.725161069] [navsat_transform]: Datum UTM coordinate is (31U, 409538.63, 5386620.28)
+[navsat_transform_node-8] [INFO] [1795805774.825256846] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805774.825298843] [navsat_transform]: Datum UTM coordinate is (31U, 409538.32, 5386620.23)
+[navsat_transform_node-8] [INFO] [1795805774.924959588] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.82)
+[navsat_transform_node-8] [INFO] [1795805774.924998769] [navsat_transform]: Datum UTM coordinate is (31U, 409538.01, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805775.025167193] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805775.025206529] [navsat_transform]: Datum UTM coordinate is (31U, 409537.68, 5386620.26)
+[navsat_transform_node-8] [INFO] [1795805775.125008763] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805775.125041907] [navsat_transform]: Datum UTM coordinate is (31U, 409537.30, 5386620.31)
+[navsat_transform_node-8] [INFO] [1795805775.225373621] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805775.225416575] [navsat_transform]: Datum UTM coordinate is (31U, 409536.90, 5386620.27)
+[navsat_transform_node-8] [INFO] [1795805775.325220705] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805775.325257417] [navsat_transform]: Datum UTM coordinate is (31U, 409536.48, 5386620.31)
+[navsat_transform_node-8] [INFO] [1795805775.426072535] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805775.426113089] [navsat_transform]: Datum UTM coordinate is (31U, 409536.06, 5386620.33)
+[odom_eval.py-10] [INFO] [1795805775.449442271] [odom_eval_local]: [local] yol=   3.8 m | konum hatasi= 0.05 m ( 1.3%) max= 0.05 m | yaw hatasi= +0.02 deg
+[odom_eval.py-11] [INFO] [1795805775.449794258] [odom_eval_global]: [global] yol=   3.8 m | konum hatasi= 0.05 m ( 1.3%) max= 0.05 m | yaw hatasi= +0.02 deg
+[odom_eval.py-9] [INFO] [1795805775.449894149] [odom_eval_wheel]: [wheel] yol=   3.8 m | konum hatasi= 0.07 m ( 2.0%) max= 0.07 m | yaw hatasi= +1.01 deg
+[navsat_transform_node-8] [INFO] [1795805775.526161413] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805775.526196795] [navsat_transform]: Datum UTM coordinate is (31U, 409535.60, 5386620.32)
+[navsat_transform_node-8] [INFO] [1795805775.626218121] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.89)
+[navsat_transform_node-8] [INFO] [1795805775.626257796] [navsat_transform]: Datum UTM coordinate is (31U, 409535.19, 5386620.33)
+[navsat_transform_node-8] [INFO] [1795805775.726023019] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805775.726063724] [navsat_transform]: Datum UTM coordinate is (31U, 409534.73, 5386620.37)
+[navsat_transform_node-8] [INFO] [1795805775.826072153] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805775.826105663] [navsat_transform]: Datum UTM coordinate is (31U, 409534.28, 5386620.35)
+[navsat_transform_node-8] [INFO] [1795805775.926229101] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805775.926274987] [navsat_transform]: Datum UTM coordinate is (31U, 409533.87, 5386620.34)
+[navsat_transform_node-8] [INFO] [1795805776.026041487] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.94)
+[navsat_transform_node-8] [INFO] [1795805776.026096589] [navsat_transform]: Datum UTM coordinate is (31U, 409533.39, 5386620.36)
+[navsat_transform_node-8] [INFO] [1795805776.125992827] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.94)
+[navsat_transform_node-8] [INFO] [1795805776.126041948] [navsat_transform]: Datum UTM coordinate is (31U, 409532.96, 5386620.35)
+[navsat_transform_node-8] [INFO] [1795805776.227189602] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805776.227229378] [navsat_transform]: Datum UTM coordinate is (31U, 409532.46, 5386620.34)
+[navsat_transform_node-8] [INFO] [1795805776.327103110] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805776.327144271] [navsat_transform]: Datum UTM coordinate is (31U, 409531.98, 5386620.40)
+[navsat_transform_node-8] [INFO] [1795805776.427021548] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.83)
+[navsat_transform_node-8] [INFO] [1795805776.427055568] [navsat_transform]: Datum UTM coordinate is (31U, 409531.54, 5386620.38)
+[odom_eval.py-9] [INFO] [1795805776.450466422] [odom_eval_wheel]: [wheel] yol=   8.2 m | konum hatasi= 0.16 m ( 2.0%) max= 0.16 m | yaw hatasi= +1.93 deg
+[odom_eval.py-10] [INFO] [1795805776.450466513] [odom_eval_local]: [local] yol=   8.2 m | konum hatasi= 0.06 m ( 0.7%) max= 0.06 m | yaw hatasi= +0.03 deg
+[odom_eval.py-11] [INFO] [1795805776.450750801] [odom_eval_global]: [global] yol=   8.2 m | konum hatasi= 0.06 m ( 0.7%) max= 0.06 m | yaw hatasi= +0.03 deg
+[navsat_transform_node-8] [INFO] [1795805776.527144037] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.86)
+[navsat_transform_node-8] [INFO] [1795805776.527187795] [navsat_transform]: Datum UTM coordinate is (31U, 409531.11, 5386620.37)
+[navsat_transform_node-8] [INFO] [1795805776.627047081] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805776.627085363] [navsat_transform]: Datum UTM coordinate is (31U, 409530.64, 5386620.31)
+[navsat_transform_node-8] [INFO] [1795805776.727074938] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.80)
+[navsat_transform_node-8] [INFO] [1795805776.727112662] [navsat_transform]: Datum UTM coordinate is (31U, 409530.21, 5386620.42)
+[navsat_transform_node-8] [INFO] [1795805776.827084272] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.87)
+[navsat_transform_node-8] [INFO] [1795805776.827115202] [navsat_transform]: Datum UTM coordinate is (31U, 409529.74, 5386620.40)
+[navsat_transform_node-8] [INFO] [1795805776.927827004] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805776.927866844] [navsat_transform]: Datum UTM coordinate is (31U, 409529.27, 5386620.43)
+[navsat_transform_node-8] [INFO] [1795805777.028246543] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805777.028331339] [navsat_transform]: Datum UTM coordinate is (31U, 409528.80, 5386620.43)
+[navsat_transform_node-8] [INFO] [1795805777.128053573] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805777.128104199] [navsat_transform]: Datum UTM coordinate is (31U, 409528.37, 5386620.41)
+[navsat_transform_node-8] [INFO] [1795805777.228003289] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.82)
+[navsat_transform_node-8] [INFO] [1795805777.228041670] [navsat_transform]: Datum UTM coordinate is (31U, 409527.88, 5386620.46)
+[navsat_transform_node-8] [INFO] [1795805777.328056475] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805777.328088959] [navsat_transform]: Datum UTM coordinate is (31U, 409527.40, 5386620.47)
+[navsat_transform_node-8] [INFO] [1795805777.427920830] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.94)
+[navsat_transform_node-8] [INFO] [1795805777.427968324] [navsat_transform]: Datum UTM coordinate is (31U, 409527.01, 5386620.49)
+[odom_eval.py-10] [INFO] [1795805777.451492114] [odom_eval_local]: [local] yol=  12.8 m | konum hatasi= 0.07 m ( 0.5%) max= 0.07 m | yaw hatasi= +0.02 deg
+[odom_eval.py-11] [INFO] [1795805777.451535342] [odom_eval_global]: [global] yol=  12.8 m | konum hatasi= 0.07 m ( 0.5%) max= 0.07 m | yaw hatasi= +0.02 deg
+[odom_eval.py-9] [INFO] [1795805777.451671521] [odom_eval_wheel]: [wheel] yol=  12.8 m | konum hatasi= 0.33 m ( 2.6%) max= 0.33 m | yaw hatasi= +2.55 deg
+[navsat_transform_node-8] [INFO] [1795805777.528082436] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.85)
+[navsat_transform_node-8] [INFO] [1795805777.528114028] [navsat_transform]: Datum UTM coordinate is (31U, 409526.52, 5386620.47)
+[navsat_transform_node-8] [INFO] [1795805777.628160689] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.83)
+[navsat_transform_node-8] [INFO] [1795805777.628207490] [navsat_transform]: Datum UTM coordinate is (31U, 409526.07, 5386620.47)
+[navsat_transform_node-8] [INFO] [1795805777.728073695] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.84)
+[navsat_transform_node-8] [INFO] [1795805777.728107683] [navsat_transform]: Datum UTM coordinate is (31U, 409525.57, 5386620.44)
+[navsat_transform_node-8] [INFO] [1795805777.828151563] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805777.828198774] [navsat_transform]: Datum UTM coordinate is (31U, 409525.13, 5386620.46)
+[navsat_transform_node-8] [INFO] [1795805777.927928948] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.91)
+[navsat_transform_node-8] [INFO] [1795805777.927994720] [navsat_transform]: Datum UTM coordinate is (31U, 409524.68, 5386620.50)
+[navsat_transform_node-8] [INFO] [1795805778.028287323] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.90)
+[navsat_transform_node-8] [INFO] [1795805778.028336594] [navsat_transform]: Datum UTM coordinate is (31U, 409524.24, 5386620.48)
+[gps_heading.py-7] [INFO] [1795805778.028673610] [gps_heading]: Yon bulundu: theta0 = +179.93 deg (38 GPS ornegi, 15.2 m). Su anki mutlak yon (ENU, dogu=0): +180.0 deg
+[gps_heading.py-7] [INFO] [1795805778.029654960] [gps_heading]: Datum gonderildi (base_link): (48.6261047, 1.7723875), map x ekseni +179.93 deg ENU, anten ofseti (0.30, 0.00) m cikarildi
+[navsat_transform_node-8] [INFO] [1795805778.056216955] [navsat_transform]: Datum (latitude, longitude, altitude) is (48.63, 1.77, 1.88)
+[navsat_transform_node-8] [INFO] [1795805778.056265472] [navsat_transform]: Datum UTM coordinate is (31U, 409540.01, 5386620.24)
+[navsat_transform_node-8] [INFO] [1795805778.056313817] [navsat_transform]: Corrected for magnetic declination of 0, user-specified offset of 0 and meridian convergence of -0.0160793. Transform heading factor is now 3.12434
+[geojson_goals.py-12] [INFO] [1795805778.090310258] [geojson_goals]: Harita hazir (navsat datum kuruldu) -> hedefler ceviriliyor
+[odom_eval.py-9] [INFO] [1795805778.452426327] [odom_eval_wheel]: [wheel] yol=  17.4 m | konum hatasi= 0.56 m ( 3.2%) max= 0.56 m | yaw hatasi= +3.15 deg
+[odom_eval.py-11] [INFO] [1795805778.452425880] [odom_eval_global]: [global] yol=  17.4 m | konum hatasi= 0.14 m ( 0.8%) max= 0.21 m | yaw hatasi= -0.17 deg
+[odom_eval.py-10] [INFO] [1795805778.452797145] [odom_eval_local]: [local] yol=  17.4 m | konum hatasi= 0.07 m ( 0.4%) max= 0.07 m | yaw hatasi= +0.01 deg
+[geojson_goals.py-12] [INFO] [1795805778.453668272] [geojson_goals]: hedef_1: (48.6261035, 1.7720856) -> map (   22.24,     0.16)
+[geojson_goals.py-12] [INFO] [1795805778.454004266] [geojson_goals]: hedef_2: (48.6261012, 1.7718120) -> map (   42.41,     0.44)
+[geojson_goals.py-12] [INFO] [1795805778.454269191] [geojson_goals]: hedef_3: (48.6260261, 1.7718065) -> map (   42.81,     8.79)
+[geojson_goals.py-12] [INFO] [1795805778.454503118] [geojson_goals]: hedef_4: (48.6258717, 1.7717130) -> map (   49.67,    25.96)
+[geojson_goals.py-12] [INFO] [1795805778.454735907] [geojson_goals]: hedef_5: (48.6257890, 1.7712609) -> map (   82.98,    35.19)
+[geojson_goals.py-12] [INFO] [1795805778.455264004] [geojson_goals]: 5 hedef /goals uzerinde yayinlandi (map cercevesi)
+[goal_eval.py-13] [INFO] [1795805778.455495765] [goal_eval]: /goals alindi (5 hedef, map)
+[goal_eval.py-13] [INFO] [1795805778.473509043] [goal_eval]: front_tip ofseti (TF): (2.082, 0.000) m
+[odom_eval.py-11] [INFO] [1795805779.452538052] [odom_eval_global]: [global] yol=  22.0 m | konum hatasi= 0.13 m ( 0.6%) max= 0.21 m | yaw hatasi= -0.05 deg
+[odom_eval.py-9] [INFO] [1795805779.452540780] [odom_eval_wheel]: [wheel] yol=  22.0 m | konum hatasi= 0.83 m ( 3.8%) max= 0.83 m | yaw hatasi= +3.76 deg
+[odom_eval.py-10] [INFO] [1795805779.453279920] [odom_eval_local]: [local] yol=  22.0 m | konum hatasi= 0.08 m ( 0.4%) max= 0.08 m | yaw hatasi= +0.01 deg
+[odom_eval.py-10] [INFO] [1795805780.454546902] [odom_eval_local]: [local] yol=  26.6 m | konum hatasi= 0.08 m ( 0.3%) max= 0.08 m | yaw hatasi= +0.01 deg
+[odom_eval.py-9] [INFO] [1795805780.454593323] [odom_eval_wheel]: [wheel] yol=  26.6 m | konum hatasi= 1.15 m ( 4.3%) max= 1.15 m | yaw hatasi= +4.37 deg
+[odom_eval.py-11] [INFO] [1795805780.454745246] [odom_eval_global]: [global] yol=  26.6 m | konum hatasi= 0.09 m ( 0.3%) max= 0.21 m | yaw hatasi= +0.15 deg
+[odom_eval.py-9] [INFO] [1795805781.455468577] [odom_eval_wheel]: [wheel] yol=  31.2 m | konum hatasi= 1.53 m ( 4.9%) max= 1.53 m | yaw hatasi= +4.98 deg
+[odom_eval.py-10] [INFO] [1795805781.455531102] [odom_eval_local]: [local] yol=  31.2 m | konum hatasi= 0.09 m ( 0.3%) max= 0.09 m | yaw hatasi= -0.01 deg
+[goal_eval.py-13] [INFO] [1795805781.455609478] [goal_eval]: hedef    | gercekte en yakin |  o anki hata ileri/yanal | 5 m icinde max (ileri/yanal @mesafe) |  tahmine gore en yakin -> gercek
+[goal_eval.py-13] [INFO] [1795805781.455848842] [goal_eval]: hedef_1  |            0.14 m |    +0.097 /  +0.002 m | 0.124 m (+0.124/+0.003 @1.5 m) |   0.17 m ->   0.16 m  OK
+[odom_eval.py-11] [INFO] [1795805781.455715779] [odom_eval_global]: [global] yol=  31.2 m | konum hatasi= 0.16 m ( 0.5%) max= 0.21 m | yaw hatasi= -0.01 deg
+[goal_eval.py-13] [INFO] [1795805781.456041296] [goal_eval]: hedef_2  |            9.26 m |    +0.140 /  +0.016 m | 0.000 m (+0.000/+0.000 @0.0 m) |   9.40 m ->   9.26 m  KACIRDI
+[goal_eval.py-13] [INFO] [1795805781.456229413] [goal_eval]: hedef_3  |           13.03 m |    +0.129 /  +0.014 m | 0.000 m (+0.000/+0.000 @0.0 m) |  13.13 m ->  13.03 m  KACIRDI
+[goal_eval.py-13] [INFO] [1795805781.456392980] [goal_eval]: hedef_4  |           30.74 m |    +0.105 /  +0.017 m | 0.000 m (+0.000/+0.000 @0.0 m) |  30.81 m ->  30.74 m  KACIRDI
+[goal_eval.py-13] [INFO] [1795805781.456554421] [goal_eval]: hedef_5  |           61.00 m |    +0.084 /  +0.057 m | 0.000 m (+0.000/+0.000 @0.0 m) |  61.10 m ->  61.00 m  KACIRDI
+[odom_eval.py-9] [INFO] [1795805782.456517933] [odom_eval_wheel]: [wheel] yol=  35.8 m | konum hatasi= 1.95 m ( 5.4%) max= 1.95 m | yaw hatasi= +5.57 deg
+[odom_eval.py-11] [INFO] [1795805782.456545536] [odom_eval_global]: [global] yol=  35.8 m | konum hatasi= 0.10 m ( 0.3%) max= 0.21 m | yaw hatasi= -0.10 deg
+[odom_eval.py-10] [INFO] [1795805782.457001922] [odom_eval_local]: [local] yol=  35.8 m | konum hatasi= 0.10 m ( 0.3%) max= 0.10 m | yaw hatasi= -0.01 deg
+[odom_eval.py-10] [INFO] [1795805783.456583099] [odom_eval_local]: [local] yol=  40.3 m | konum hatasi= 0.10 m ( 0.3%) max= 0.10 m | yaw hatasi= +0.00 deg
+[odom_eval.py-9] [INFO] [1795805783.456663999] [odom_eval_wheel]: [wheel] yol=  40.3 m | konum hatasi= 2.42 m ( 6.0%) max= 2.42 m | yaw hatasi= +6.17 deg
+[odom_eval.py-11] [INFO] [1795805783.456913571] [odom_eval_global]: [global] yol=  40.3 m | konum hatasi= 0.12 m ( 0.3%) max= 0.21 m | yaw hatasi= +0.12 deg
+[odom_eval.py-9] [INFO] [1795805784.457813336] [odom_eval_wheel]: [wheel] yol=  44.4 m | konum hatasi= 2.87 m ( 6.5%) max= 2.87 m | yaw hatasi= +6.51 deg
+[odom_eval.py-10] [INFO] [1795805784.457820805] [odom_eval_local]: [local] yol=  44.4 m | konum hatasi= 0.10 m ( 0.2%) max= 0.11 m | yaw hatasi= -0.21 deg
+[odom_eval.py-11] [INFO] [1795805784.457844107] [odom_eval_global]: [global] yol=  44.4 m | konum hatasi= 0.05 m ( 0.1%) max= 0.21 m | yaw hatasi= -0.14 deg
+[odom_eval.py-10] [INFO] [1795805785.458467217] [odom_eval_local]: [local] yol=  47.1 m | konum hatasi= 0.13 m ( 0.3%) max= 0.13 m | yaw hatasi= -0.12 deg
+[odom_eval.py-11] [INFO] [1795805785.458485655] [odom_eval_global]: [global] yol=  47.1 m | konum hatasi= 0.08 m ( 0.2%) max= 0.21 m | yaw hatasi= -0.10 deg
+[odom_eval.py-9] [INFO] [1795805785.458937902] [odom_eval_wheel]: [wheel] yol=  47.1 m | konum hatasi= 3.16 m ( 6.7%) max= 3.16 m | yaw hatasi= +5.62 deg
+[odom_eval.py-11] [INFO] [1795805786.459696762] [odom_eval_global]: [global] yol=  49.8 m | konum hatasi= 0.08 m ( 0.2%) max= 0.21 m | yaw hatasi= -0.18 deg
+[odom_eval.py-9] [INFO] [1795805786.459691588] [odom_eval_wheel]: [wheel] yol=  49.8 m | konum hatasi= 3.32 m ( 6.7%) max= 3.32 m | yaw hatasi= +5.47 deg
+[odom_eval.py-10] [INFO] [1795805786.459802301] [odom_eval_local]: [local] yol=  49.8 m | konum hatasi= 0.18 m ( 0.4%) max= 0.18 m | yaw hatasi= -0.23 deg
+[odom_eval.py-11] [INFO] [1795805787.460135255] [odom_eval_global]: [global] yol=  52.4 m | konum hatasi= 0.07 m ( 0.1%) max= 0.21 m | yaw hatasi= -0.02 deg
+[odom_eval.py-10] [INFO] [1795805787.460208973] [odom_eval_local]: [local] yol=  52.4 m | konum hatasi= 0.21 m ( 0.4%) max= 0.21 m | yaw hatasi= -0.30 deg
+[odom_eval.py-9] [INFO] [1795805787.460436401] [odom_eval_wheel]: [wheel] yol=  52.4 m | konum hatasi= 3.34 m ( 6.4%) max= 3.35 m | yaw hatasi= +5.34 deg
+[odom_eval.py-10] [INFO] [1795805788.461055619] [odom_eval_local]: [local] yol=  55.1 m | konum hatasi= 0.23 m ( 0.4%) max= 0.23 m | yaw hatasi= -0.41 deg
+[odom_eval.py-9] [INFO] [1795805788.461368042] [odom_eval_wheel]: [wheel] yol=  55.1 m | konum hatasi= 3.23 m ( 5.9%) max= 3.35 m | yaw hatasi= +5.21 deg
+[odom_eval.py-11] [INFO] [1795805788.461408440] [odom_eval_global]: [global] yol=  55.1 m | konum hatasi= 0.04 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.19 deg
+[odom_eval.py-10] [INFO] [1795805789.461558002] [odom_eval_local]: [local] yol=  57.7 m | konum hatasi= 0.24 m ( 0.4%) max= 0.24 m | yaw hatasi= -0.66 deg
+[odom_eval.py-9] [INFO] [1795805789.461816337] [odom_eval_wheel]: [wheel] yol=  57.7 m | konum hatasi= 3.01 m ( 5.2%) max= 3.35 m | yaw hatasi= +5.10 deg
+[odom_eval.py-11] [INFO] [1795805789.461870194] [odom_eval_global]: [global] yol=  57.7 m | konum hatasi= 0.06 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.04 deg
+[odom_eval.py-9] [INFO] [1795805790.462638647] [odom_eval_wheel]: [wheel] yol=  60.4 m | konum hatasi= 2.80 m ( 4.6%) max= 3.35 m | yaw hatasi= +4.33 deg
+[odom_eval.py-11] [INFO] [1795805790.462645905] [odom_eval_global]: [global] yol=  60.4 m | konum hatasi= 0.06 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.22 deg
+[odom_eval.py-10] [INFO] [1795805790.462783242] [odom_eval_local]: [local] yol=  60.4 m | konum hatasi= 0.25 m ( 0.4%) max= 0.25 m | yaw hatasi= -0.58 deg
+[odom_eval.py-11] [INFO] [1795805791.463645068] [odom_eval_global]: [global] yol=  63.0 m | konum hatasi= 0.03 m ( 0.0%) max= 0.21 m | yaw hatasi= +0.52 deg
+[goal_eval.py-13] [INFO] [1795805791.463714275] [goal_eval]: hedef    | gercekte en yakin |  o anki hata ileri/yanal | 5 m icinde max (ileri/yanal @mesafe) |  tahmine gore en yakin -> gercek
+[odom_eval.py-9] [INFO] [1795805791.463822403] [odom_eval_wheel]: [wheel] yol=  63.0 m | konum hatasi= 2.68 m ( 4.3%) max= 3.35 m | yaw hatasi= +4.15 deg
+[goal_eval.py-13] [INFO] [1795805791.463931452] [goal_eval]: hedef_1  |            0.14 m |    +0.097 /  +0.002 m | 0.124 m (+0.124/+0.003 @1.5 m) |   0.17 m ->   0.16 m  OK
+[goal_eval.py-13] [INFO] [1795805791.464122863] [goal_eval]: hedef_2  |            0.38 m |    +0.097 /  -0.009 m | 0.123 m (+0.123/-0.012 @0.7 m) |   0.38 m ->   0.38 m  OK
+[goal_eval.py-13] [INFO] [1795805791.464278741] [goal_eval]: hedef_3  |            0.24 m |    -0.008 /  +0.021 m | 0.068 m (-0.039/+0.055 @1.2 m) |   0.22 m ->   0.24 m  OK
+[odom_eval.py-10] [INFO] [1795805791.464337124] [odom_eval_local]: [local] yol=  63.0 m | konum hatasi= 0.24 m ( 0.4%) max= 0.25 m | yaw hatasi= -0.56 deg
+[goal_eval.py-13] [INFO] [1795805791.464427469] [goal_eval]: hedef_4  |           18.12 m |    +0.040 /  +0.041 m | 0.000 m (+0.000/+0.000 @0.0 m) |  18.09 m ->  18.12 m  KACIRDI
+[goal_eval.py-13] [INFO] [1795805791.464561908] [goal_eval]: hedef_5  |           45.55 m |    +0.022 /  +0.038 m | 0.000 m (+0.000/+0.000 @0.0 m) |  45.53 m ->  45.55 m  KACIRDI
+[odom_eval.py-11] [INFO] [1795805792.464557986] [odom_eval_global]: [global] yol=  65.7 m | konum hatasi= 0.05 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.47 deg
+[odom_eval.py-10] [INFO] [1795805792.464569529] [odom_eval_local]: [local] yol=  65.7 m | konum hatasi= 0.19 m ( 0.3%) max= 0.25 m | yaw hatasi= -0.55 deg
+[odom_eval.py-9] [INFO] [1795805792.464681022] [odom_eval_wheel]: [wheel] yol=  65.7 m | konum hatasi= 2.68 m ( 4.1%) max= 3.35 m | yaw hatasi= +3.99 deg
+[odom_eval.py-10] [INFO] [1795805793.466505216] [odom_eval_local]: [local] yol=  68.3 m | konum hatasi= 0.12 m ( 0.2%) max= 0.25 m | yaw hatasi= -0.51 deg
+[odom_eval.py-9] [INFO] [1795805793.466553013] [odom_eval_wheel]: [wheel] yol=  68.3 m | konum hatasi= 2.80 m ( 4.1%) max= 3.35 m | yaw hatasi= +4.02 deg
+[odom_eval.py-11] [INFO] [1795805793.466630910] [odom_eval_global]: [global] yol=  68.3 m | konum hatasi= 0.02 m ( 0.0%) max= 0.21 m | yaw hatasi= +0.14 deg
+[odom_eval.py-10] [INFO] [1795805794.466580734] [odom_eval_local]: [local] yol=  71.0 m | konum hatasi= 0.10 m ( 0.1%) max= 0.25 m | yaw hatasi= -0.43 deg
+[odom_eval.py-11] [INFO] [1795805794.466612429] [odom_eval_global]: [global] yol=  71.0 m | konum hatasi= 0.07 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.42 deg
+[odom_eval.py-9] [INFO] [1795805794.467068733] [odom_eval_wheel]: [wheel] yol=  71.0 m | konum hatasi= 2.99 m ( 4.2%) max= 3.35 m | yaw hatasi= +3.93 deg
+[odom_eval.py-11] [INFO] [1795805795.467668268] [odom_eval_global]: [global] yol=  73.6 m | konum hatasi= 0.05 m ( 0.1%) max= 0.21 m | yaw hatasi= -0.17 deg
+[odom_eval.py-10] [INFO] [1795805795.467667214] [odom_eval_local]: [local] yol=  73.6 m | konum hatasi= 0.14 m ( 0.2%) max= 0.25 m | yaw hatasi= -0.46 deg
+[odom_eval.py-9] [INFO] [1795805795.468026541] [odom_eval_wheel]: [wheel] yol=  73.6 m | konum hatasi= 3.20 m ( 4.3%) max= 3.35 m | yaw hatasi= +4.42 deg
+[odom_eval.py-9] [INFO] [1795805796.468511658] [odom_eval_wheel]: [wheel] yol=  76.7 m | konum hatasi= 3.32 m ( 4.3%) max= 3.35 m | yaw hatasi= +4.19 deg
+[odom_eval.py-11] [INFO] [1795805796.468700439] [odom_eval_global]: [global] yol=  76.7 m | konum hatasi= 0.09 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.45 deg
+[odom_eval.py-10] [INFO] [1795805796.468852243] [odom_eval_local]: [local] yol=  76.7 m | konum hatasi= 0.19 m ( 0.2%) max= 0.25 m | yaw hatasi= -0.19 deg
+[odom_eval.py-11] [INFO] [1795805797.469493914] [odom_eval_global]: [global] yol=  81.1 m | konum hatasi= 0.05 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.02 deg
+[odom_eval.py-10] [INFO] [1795805797.469815597] [odom_eval_local]: [local] yol=  81.1 m | konum hatasi= 0.21 m ( 0.3%) max= 0.25 m | yaw hatasi= -0.18 deg
+[odom_eval.py-9] [INFO] [1795805797.470103319] [odom_eval_wheel]: [wheel] yol=  81.1 m | konum hatasi= 3.43 m ( 4.2%) max= 3.43 m | yaw hatasi= +4.18 deg
+[odom_eval.py-11] [INFO] [1795805798.470883960] [odom_eval_global]: [global] yol=  85.6 m | konum hatasi= 0.05 m ( 0.1%) max= 0.21 m | yaw hatasi= -0.17 deg
+[odom_eval.py-9] [INFO] [1795805798.470891997] [odom_eval_wheel]: [wheel] yol=  85.6 m | konum hatasi= 3.55 m ( 4.1%) max= 3.55 m | yaw hatasi= +4.18 deg
+[odom_eval.py-10] [INFO] [1795805798.471093137] [odom_eval_local]: [local] yol=  85.6 m | konum hatasi= 0.22 m ( 0.3%) max= 0.25 m | yaw hatasi= -0.19 deg
+[odom_eval.py-10] [INFO] [1795805799.471478699] [odom_eval_local]: [local] yol=  90.2 m | konum hatasi= 0.23 m ( 0.3%) max= 0.25 m | yaw hatasi= -0.18 deg
+[odom_eval.py-11] [INFO] [1795805799.471512126] [odom_eval_global]: [global] yol=  90.2 m | konum hatasi= 0.09 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.37 deg
+[odom_eval.py-9] [INFO] [1795805799.471942200] [odom_eval_wheel]: [wheel] yol=  90.2 m | konum hatasi= 3.69 m ( 4.1%) max= 3.69 m | yaw hatasi= +4.18 deg
+[odom_eval.py-9] [INFO] [1795805800.472554845] [odom_eval_wheel]: [wheel] yol=  94.8 m | konum hatasi= 3.86 m ( 4.1%) max= 3.86 m | yaw hatasi= +4.18 deg
+[odom_eval.py-10] [INFO] [1795805800.472567906] [odom_eval_local]: [local] yol=  94.8 m | konum hatasi= 0.24 m ( 0.3%) max= 0.25 m | yaw hatasi= -0.17 deg
+[odom_eval.py-11] [INFO] [1795805800.472705059] [odom_eval_global]: [global] yol=  94.8 m | konum hatasi= 0.11 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.15 deg
+[odom_eval.py-9] [INFO] [1795805801.473521350] [odom_eval_wheel]: [wheel] yol=  99.4 m | konum hatasi= 4.04 m ( 4.1%) max= 4.04 m | yaw hatasi= +4.18 deg
+[goal_eval.py-13] [INFO] [1795805801.473524617] [goal_eval]: hedef    | gercekte en yakin |  o anki hata ileri/yanal | 5 m icinde max (ileri/yanal @mesafe) |  tahmine gore en yakin -> gercek
+[odom_eval.py-10] [INFO] [1795805801.473572921] [odom_eval_local]: [local] yol=  99.4 m | konum hatasi= 0.24 m ( 0.2%) max= 0.25 m | yaw hatasi= -0.15 deg
+[odom_eval.py-11] [INFO] [1795805801.473590323] [odom_eval_global]: [global] yol=  99.4 m | konum hatasi= 0.06 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.09 deg
+[goal_eval.py-13] [INFO] [1795805801.473776495] [goal_eval]: hedef_1  |            0.14 m |    +0.097 /  +0.002 m | 0.124 m (+0.124/+0.003 @1.5 m) |   0.17 m ->   0.16 m  OK
+[goal_eval.py-13] [INFO] [1795805801.473963239] [goal_eval]: hedef_2  |            0.38 m |    +0.097 /  -0.009 m | 0.123 m (+0.123/-0.012 @0.7 m) |   0.38 m ->   0.38 m  OK
+[goal_eval.py-13] [INFO] [1795805801.474141543] [goal_eval]: hedef_3  |            0.24 m |    -0.008 /  +0.021 m | 0.068 m (-0.039/+0.055 @1.2 m) |   0.22 m ->   0.24 m  OK
+[goal_eval.py-13] [INFO] [1795805801.474305329] [goal_eval]: hedef_4  |            0.36 m |    -0.031 /  +0.033 m | 0.058 m (-0.006/-0.058 @2.6 m) |   0.32 m ->   0.36 m  OK
+[goal_eval.py-13] [INFO] [1795805801.474442118] [goal_eval]: hedef_5  |           33.85 m |    -0.003 /  +0.008 m | 0.000 m (+0.000/+0.000 @0.0 m) |  33.85 m ->  33.85 m  KACIRDI
+[odom_eval.py-9] [INFO] [1795805802.473476909] [odom_eval_wheel]: [wheel] yol= 103.4 m | konum hatasi= 4.22 m ( 4.1%) max= 4.22 m | yaw hatasi= +4.24 deg
+[odom_eval.py-10] [INFO] [1795805802.473569399] [odom_eval_local]: [local] yol= 103.4 m | konum hatasi= 0.24 m ( 0.2%) max= 0.25 m | yaw hatasi= +0.25 deg
+[odom_eval.py-11] [INFO] [1795805802.473907370] [odom_eval_global]: [global] yol= 103.4 m | konum hatasi= 0.05 m ( 0.0%) max= 0.21 m | yaw hatasi= +0.15 deg
+[odom_eval.py-9] [INFO] [1795805803.475214608] [odom_eval_wheel]: [wheel] yol= 106.2 m | konum hatasi= 4.49 m ( 4.2%) max= 4.49 m | yaw hatasi= +6.22 deg
+[odom_eval.py-10] [INFO] [1795805803.475307247] [odom_eval_local]: [local] yol= 106.2 m | konum hatasi= 0.29 m ( 0.3%) max= 0.29 m | yaw hatasi= +0.18 deg
+[odom_eval.py-11] [INFO] [1795805803.475376310] [odom_eval_global]: [global] yol= 106.2 m | konum hatasi= 0.07 m ( 0.1%) max= 0.21 m | yaw hatasi= -0.07 deg
+[odom_eval.py-10] [INFO] [1795805804.475595489] [odom_eval_local]: [local] yol= 108.8 m | konum hatasi= 0.34 m ( 0.3%) max= 0.34 m | yaw hatasi= +0.08 deg
+[odom_eval.py-9] [INFO] [1795805804.475948676] [odom_eval_wheel]: [wheel] yol= 108.8 m | konum hatasi= 4.79 m ( 4.4%) max= 4.79 m | yaw hatasi= +6.81 deg
+[odom_eval.py-11] [INFO] [1795805804.476522763] [odom_eval_global]: [global] yol= 108.8 m | konum hatasi= 0.06 m ( 0.1%) max= 0.21 m | yaw hatasi= -0.32 deg
+[odom_eval.py-10] [INFO] [1795805805.476519211] [odom_eval_local]: [local] yol= 111.5 m | konum hatasi= 0.36 m ( 0.3%) max= 0.36 m | yaw hatasi= +0.11 deg
+[odom_eval.py-9] [INFO] [1795805805.476745509] [odom_eval_wheel]: [wheel] yol= 111.5 m | konum hatasi= 4.96 m ( 4.4%) max= 4.96 m | yaw hatasi= +6.96 deg
+[odom_eval.py-11] [INFO] [1795805805.476841456] [odom_eval_global]: [global] yol= 111.5 m | konum hatasi= 0.04 m ( 0.0%) max= 0.21 m | yaw hatasi= -0.24 deg
+[odom_eval.py-11] [INFO] [1795805806.477626503] [odom_eval_global]: [global] yol= 114.1 m | konum hatasi= 0.08 m ( 0.1%) max= 0.21 m | yaw hatasi= -0.21 deg
+[odom_eval.py-10] [INFO] [1795805806.477801626] [odom_eval_local]: [local] yol= 114.1 m | konum hatasi= 0.36 m ( 0.3%) max= 0.36 m | yaw hatasi= +0.08 deg
+[odom_eval.py-9] [INFO] [1795805806.477938672] [odom_eval_wheel]: [wheel] yol= 114.1 m | konum hatasi= 4.94 m ( 4.3%) max= 4.97 m | yaw hatasi= +6.95 deg
+[odom_eval.py-9] [INFO] [1795805807.479434236] [odom_eval_wheel]: [wheel] yol= 116.8 m | konum hatasi= 4.76 m ( 4.1%) max= 4.97 m | yaw hatasi= +6.90 deg
+[odom_eval.py-10] [INFO] [1795805807.479485772] [odom_eval_local]: [local] yol= 116.8 m | konum hatasi= 0.33 m ( 0.3%) max= 0.36 m | yaw hatasi= -0.02 deg
+[odom_eval.py-11] [INFO] [1795805807.479852304] [odom_eval_global]: [global] yol= 116.8 m | konum hatasi= 0.09 m ( 0.1%) max= 0.21 m | yaw hatasi= -0.15 deg
+[odom_eval.py-9] [INFO] [1795805808.479527872] [odom_eval_wheel]: [wheel] yol= 119.4 m | konum hatasi= 4.49 m ( 3.8%) max= 4.97 m | yaw hatasi= +6.18 deg
+[odom_eval.py-11] [INFO] [1795805808.479768996] [odom_eval_global]: [global] yol= 119.4 m | konum hatasi= 0.09 m ( 0.1%) max= 0.21 m | yaw hatasi= -0.08 deg
+[odom_eval.py-10] [INFO] [1795805808.479848332] [odom_eval_local]: [local] yol= 119.4 m | konum hatasi= 0.27 m ( 0.2%) max= 0.36 m | yaw hatasi= +0.01 deg
+[odom_eval.py-11] [INFO] [1795805809.480735885] [odom_eval_global]: [global] yol= 122.1 m | konum hatasi= 0.07 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.05 deg
+[odom_eval.py-9] [INFO] [1795805809.481004884] [odom_eval_wheel]: [wheel] yol= 122.1 m | konum hatasi= 4.23 m ( 3.5%) max= 4.97 m | yaw hatasi= +6.37 deg
+[odom_eval.py-10] [INFO] [1795805809.481160556] [odom_eval_local]: [local] yol= 122.1 m | konum hatasi= 0.22 m ( 0.2%) max= 0.36 m | yaw hatasi= +0.08 deg
+[odom_eval.py-11] [INFO] [1795805810.481563451] [odom_eval_global]: [global] yol= 124.7 m | konum hatasi= 0.05 m ( 0.0%) max= 0.21 m | yaw hatasi= -0.14 deg
+[odom_eval.py-9] [INFO] [1795805810.481648745] [odom_eval_wheel]: [wheel] yol= 124.7 m | konum hatasi= 4.09 m ( 3.3%) max= 4.97 m | yaw hatasi= +6.62 deg
+[odom_eval.py-10] [INFO] [1795805810.481878948] [odom_eval_local]: [local] yol= 124.7 m | konum hatasi= 0.21 m ( 0.2%) max= 0.36 m | yaw hatasi= +0.14 deg
+[odom_eval.py-11] [INFO] [1795805811.482505420] [odom_eval_global]: [global] yol= 127.4 m | konum hatasi= 0.06 m ( 0.0%) max= 0.21 m | yaw hatasi= +0.42 deg
+[odom_eval.py-9] [INFO] [1795805811.482705551] [odom_eval_wheel]: [wheel] yol= 127.4 m | konum hatasi= 4.17 m ( 3.3%) max= 4.97 m | yaw hatasi= +6.91 deg
+[goal_eval.py-13] [INFO] [1795805811.482738826] [goal_eval]: hedef    | gercekte en yakin |  o anki hata ileri/yanal | 5 m icinde max (ileri/yanal @mesafe) |  tahmine gore en yakin -> gercek
+[goal_eval.py-13] [INFO] [1795805811.483063729] [goal_eval]: hedef_1  |            0.14 m |    +0.097 /  +0.002 m | 0.124 m (+0.124/+0.003 @1.5 m) |   0.17 m ->   0.16 m  OK
+[odom_eval.py-10] [INFO] [1795805811.482836809] [odom_eval_local]: [local] yol= 127.4 m | konum hatasi= 0.24 m ( 0.2%) max= 0.36 m | yaw hatasi= +0.30 deg
+[goal_eval.py-13] [INFO] [1795805811.483258381] [goal_eval]: hedef_2  |            0.38 m |    +0.097 /  -0.009 m | 0.123 m (+0.123/-0.012 @0.7 m) |   0.38 m ->   0.38 m  OK
+[goal_eval.py-13] [INFO] [1795805811.483421441] [goal_eval]: hedef_3  |            0.24 m |    -0.008 /  +0.021 m | 0.068 m (-0.039/+0.055 @1.2 m) |   0.22 m ->   0.24 m  OK
+[goal_eval.py-13] [INFO] [1795805811.483572738] [goal_eval]: hedef_4  |            0.36 m |    -0.031 /  +0.033 m | 0.095 m (+0.028/-0.090 @3.3 m) |   0.32 m ->   0.36 m  OK
+[goal_eval.py-13] [INFO] [1795805811.483712063] [goal_eval]: hedef_5  |           24.96 m |    -0.097 /  +0.001 m | 0.000 m (+0.000/+0.000 @0.0 m) |  24.92 m ->  24.96 m  KACIRDI
+[odom_eval.py-10] [INFO] [1795805812.483511454] [odom_eval_local]: [local] yol= 130.0 m | konum hatasi= 0.30 m ( 0.2%) max= 0.36 m | yaw hatasi= +0.53 deg
+[odom_eval.py-9] [INFO] [1795805812.483841435] [odom_eval_wheel]: [wheel] yol= 130.0 m | konum hatasi= 4.44 m ( 3.4%) max= 4.97 m | yaw hatasi= +7.23 deg
+[odom_eval.py-11] [INFO] [1795805812.483909813] [odom_eval_global]: [global] yol= 130.0 m | konum hatasi= 0.08 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.57 deg
+[odom_eval.py-10] [INFO] [1795805813.484504986] [odom_eval_local]: [local] yol= 132.7 m | konum hatasi= 0.38 m ( 0.3%) max= 0.38 m | yaw hatasi= +0.35 deg
+[odom_eval.py-9] [INFO] [1795805813.484631645] [odom_eval_wheel]: [wheel] yol= 132.7 m | konum hatasi= 4.82 m ( 3.6%) max= 4.97 m | yaw hatasi= +8.19 deg
+[odom_eval.py-11] [INFO] [1795805813.484822636] [odom_eval_global]: [global] yol= 132.7 m | konum hatasi= 0.12 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.20 deg
+[odom_eval.py-10] [INFO] [1795805814.485508297] [odom_eval_local]: [local] yol= 135.7 m | konum hatasi= 0.41 m ( 0.3%) max= 0.41 m | yaw hatasi= +0.11 deg
+[odom_eval.py-11] [INFO] [1795805814.485779790] [odom_eval_global]: [global] yol= 135.7 m | konum hatasi= 0.13 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.01 deg
+[odom_eval.py-9] [INFO] [1795805814.485790512] [odom_eval_wheel]: [wheel] yol= 135.7 m | konum hatasi= 5.22 m ( 3.8%) max= 5.22 m | yaw hatasi= +8.49 deg
+[odom_eval.py-11] [INFO] [1795805815.485779737] [odom_eval_global]: [global] yol= 140.1 m | konum hatasi= 0.18 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.37 deg
+[odom_eval.py-10] [INFO] [1795805815.485876261] [odom_eval_local]: [local] yol= 140.1 m | konum hatasi= 0.42 m ( 0.3%) max= 0.42 m | yaw hatasi= +0.09 deg
+[odom_eval.py-9] [INFO] [1795805815.486122945] [odom_eval_wheel]: [wheel] yol= 140.1 m | konum hatasi= 5.79 m ( 4.1%) max= 5.79 m | yaw hatasi= +8.49 deg
+[odom_eval.py-9] [INFO] [1795805816.486553743] [odom_eval_wheel]: [wheel] yol= 144.7 m | konum hatasi= 6.40 m ( 4.4%) max= 6.40 m | yaw hatasi= +8.49 deg
+[odom_eval.py-10] [INFO] [1795805816.486582448] [odom_eval_local]: [local] yol= 144.7 m | konum hatasi= 0.43 m ( 0.3%) max= 0.43 m | yaw hatasi= +0.13 deg
+[odom_eval.py-11] [INFO] [1795805816.486583643] [odom_eval_global]: [global] yol= 144.7 m | konum hatasi= 0.17 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.10 deg
+[odom_eval.py-9] [INFO] [1795805817.487636740] [odom_eval_wheel]: [wheel] yol= 149.3 m | konum hatasi= 7.03 m ( 4.7%) max= 7.03 m | yaw hatasi= +8.49 deg
+[odom_eval.py-11] [INFO] [1795805817.487978861] [odom_eval_global]: [global] yol= 149.3 m | konum hatasi= 0.14 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.03 deg
+[odom_eval.py-10] [INFO] [1795805817.488142682] [odom_eval_local]: [local] yol= 149.3 m | konum hatasi= 0.44 m ( 0.3%) max= 0.44 m | yaw hatasi= +0.12 deg
+[odom_eval.py-9] [INFO] [1795805818.488653387] [odom_eval_wheel]: [wheel] yol= 153.9 m | konum hatasi= 7.66 m ( 5.0%) max= 7.66 m | yaw hatasi= +8.49 deg
+[odom_eval.py-11] [INFO] [1795805818.488831977] [odom_eval_global]: [global] yol= 153.9 m | konum hatasi= 0.18 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.03 deg
+[odom_eval.py-10] [INFO] [1795805818.489282530] [odom_eval_local]: [local] yol= 153.9 m | konum hatasi= 0.45 m ( 0.3%) max= 0.45 m | yaw hatasi= +0.13 deg
+[odom_eval.py-10] [INFO] [1795805819.489488805] [odom_eval_local]: [local] yol= 158.4 m | konum hatasi= 0.46 m ( 0.3%) max= 0.46 m | yaw hatasi= +0.12 deg
+[odom_eval.py-11] [INFO] [1795805819.489510870] [odom_eval_global]: [global] yol= 158.4 m | konum hatasi= 0.20 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.15 deg
+[odom_eval.py-9] [INFO] [1795805819.489819418] [odom_eval_wheel]: [wheel] yol= 158.4 m | konum hatasi= 8.30 m ( 5.2%) max= 8.30 m | yaw hatasi= +8.49 deg
+[odom_eval.py-9] [INFO] [1795805820.490685875] [odom_eval_wheel]: [wheel] yol= 163.0 m | konum hatasi= 8.95 m ( 5.5%) max= 8.95 m | yaw hatasi= +8.48 deg
+[odom_eval.py-11] [INFO] [1795805820.490782395] [odom_eval_global]: [global] yol= 163.0 m | konum hatasi= 0.16 m ( 0.1%) max= 0.21 m | yaw hatasi= +0.02 deg
+[odom_eval.py-10] [INFO] [1795805820.490938175] [odom_eval_local]: [local] yol= 163.0 m | konum hatasi= 0.47 m ( 0.3%) max= 0.47 m | yaw hatasi= +0.11 deg
+[odom_eval.py-11] [INFO] [1795805821.491389024] [odom_eval_global]: [global] yol= 167.6 m | konum hatasi= 0.19 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.10 deg
+[goal_eval.py-13] [INFO] [1795805821.491459497] [goal_eval]: hedef    | gercekte en yakin |  o anki hata ileri/yanal | 5 m icinde max (ileri/yanal @mesafe) |  tahmine gore en yakin -> gercek
+[goal_eval.py-13] [INFO] [1795805821.491734954] [goal_eval]: hedef_1  |            0.14 m |    +0.097 /  +0.002 m | 0.124 m (+0.124/+0.003 @1.5 m) |   0.17 m ->   0.16 m  OK
+[odom_eval.py-10] [INFO] [1795805821.491782332] [odom_eval_local]: [local] yol= 167.6 m | konum hatasi= 0.48 m ( 0.3%) max= 0.48 m | yaw hatasi= +0.11 deg
+[odom_eval.py-9] [INFO] [1795805821.491902859] [odom_eval_wheel]: [wheel] yol= 167.6 m | konum hatasi= 9.60 m ( 5.7%) max= 9.60 m | yaw hatasi= +8.48 deg
+[goal_eval.py-13] [INFO] [1795805821.492228019] [goal_eval]: hedef_2  |            0.38 m |    +0.097 /  -0.009 m | 0.123 m (+0.123/-0.012 @0.7 m) |   0.38 m ->   0.38 m  OK
+[goal_eval.py-13] [INFO] [1795805821.492612358] [goal_eval]: hedef_3  |            0.24 m |    -0.008 /  +0.021 m | 0.068 m (-0.039/+0.055 @1.2 m) |   0.22 m ->   0.24 m  OK
+[goal_eval.py-13] [INFO] [1795805821.492907264] [goal_eval]: hedef_4  |            0.36 m |    -0.031 /  +0.033 m | 0.095 m (+0.028/-0.090 @3.3 m) |   0.32 m ->   0.36 m  OK
+[goal_eval.py-13] [INFO] [1795805821.493120526] [goal_eval]: hedef_5  |            0.25 m |    +0.084 /  +0.004 m | 0.138 m (+0.137/-0.011 @4.1 m) |   0.25 m ->   0.25 m  OK
+[odom_eval.py-9] [INFO] [1795805822.491569570] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.28 deg
+[odom_eval.py-11] [INFO] [1795805822.491608049] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.16 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.09 deg
+[odom_eval.py-10] [INFO] [1795805822.492220480] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.10 deg
+[odom_eval.py-10] [INFO] [1795805823.492535495] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.10 deg
+[odom_eval.py-11] [INFO] [1795805823.492606945] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.11 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.05 deg
+[odom_eval.py-9] [INFO] [1795805823.492873986] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.28 deg
+[odom_eval.py-11] [INFO] [1795805824.493479143] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.14 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.05 deg
+[odom_eval.py-9] [INFO] [1795805824.493510351] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.28 deg
+[odom_eval.py-10] [INFO] [1795805824.493782824] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.10 deg
+[odom_eval.py-9] [INFO] [1795805825.495403923] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.29 deg
+[odom_eval.py-10] [INFO] [1795805825.495528108] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.11 deg
+[odom_eval.py-11] [INFO] [1795805825.495799549] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.14 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.06 deg
+[odom_eval.py-10] [INFO] [1795805826.496637149] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.13 deg
+[odom_eval.py-9] [INFO] [1795805826.496776394] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.29 deg
+[odom_eval.py-11] [INFO] [1795805826.496925600] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.13 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.08 deg
+[odom_eval.py-11] [INFO] [1795805827.497563784] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.11 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.10 deg
+[odom_eval.py-10] [INFO] [1795805827.497569378] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.15 deg
+[odom_eval.py-9] [INFO] [1795805827.497603284] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.29 deg
+[odom_eval.py-10] [INFO] [1795805828.498370573] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.17 deg
+[odom_eval.py-11] [INFO] [1795805828.498476028] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.10 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.12 deg
+[odom_eval.py-9] [INFO] [1795805828.498733398] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.30 deg
+[odom_eval.py-10] [INFO] [1795805829.500716850] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.16 deg
+[odom_eval.py-11] [INFO] [1795805829.500844006] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.12 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.11 deg
+[odom_eval.py-9] [INFO] [1795805829.500865480] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.30 deg
+[odom_eval.py-10] [INFO] [1795805830.501147757] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.17 deg
+[odom_eval.py-9] [INFO] [1795805830.501488092] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.30 deg
+[odom_eval.py-11] [INFO] [1795805830.501806732] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.12 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.12 deg
+[odom_eval.py-9] [INFO] [1795805831.502427893] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.31 deg
+[odom_eval.py-10] [INFO] [1795805831.502449018] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.17 deg
+[goal_eval.py-13] [INFO] [1795805831.502616226] [goal_eval]: hedef    | gercekte en yakin |  o anki hata ileri/yanal | 5 m icinde max (ileri/yanal @mesafe) |  tahmine gore en yakin -> gercek
+[goal_eval.py-13] [INFO] [1795805831.502858909] [goal_eval]: hedef_1  |            0.14 m |    +0.097 /  +0.002 m | 0.124 m (+0.124/+0.003 @1.5 m) |   0.17 m ->   0.16 m  OK
+[odom_eval.py-11] [INFO] [1795805831.502890492] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.11 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.12 deg
+[goal_eval.py-13] [INFO] [1795805831.503051162] [goal_eval]: hedef_2  |            0.38 m |    +0.097 /  -0.009 m | 0.123 m (+0.123/-0.012 @0.7 m) |   0.38 m ->   0.38 m  OK
+[goal_eval.py-13] [INFO] [1795805831.503214635] [goal_eval]: hedef_3  |            0.24 m |    -0.008 /  +0.021 m | 0.068 m (-0.039/+0.055 @1.2 m) |   0.22 m ->   0.24 m  OK
+[goal_eval.py-13] [INFO] [1795805831.503387933] [goal_eval]: hedef_4  |            0.36 m |    -0.031 /  +0.033 m | 0.095 m (+0.028/-0.090 @3.3 m) |   0.32 m ->   0.36 m  OK
+[goal_eval.py-13] [INFO] [1795805831.503550661] [goal_eval]: hedef_5  |            0.25 m |    +0.084 /  +0.004 m | 0.138 m (+0.137/-0.011 @4.1 m) |   0.25 m ->   0.25 m  OK
+[odom_eval.py-9] [INFO] [1795805832.502558269] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.31 deg
+[odom_eval.py-11] [INFO] [1795805832.502575374] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.11 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.13 deg
+[odom_eval.py-10] [INFO] [1795805832.502903867] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.18 deg
+[odom_eval.py-9] [INFO] [1795805833.503590253] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.31 deg
+[odom_eval.py-10] [INFO] [1795805833.503643098] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.18 deg
+[odom_eval.py-11] [INFO] [1795805833.503887438] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.12 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.13 deg
+[odom_eval.py-10] [INFO] [1795805834.504634360] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.18 deg
+[odom_eval.py-11] [INFO] [1795805834.504724733] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.08 m ( 0.0%) max= 0.23 m | yaw hatasi= +0.13 deg
+[odom_eval.py-9] [INFO] [1795805834.504856085] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.32 deg
+[odom_eval.py-10] [INFO] [1795805835.505514636] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.20 deg
+[odom_eval.py-9] [INFO] [1795805835.505656436] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.32 deg
+[odom_eval.py-11] [INFO] [1795805835.505797434] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.13 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.15 deg
+[odom_eval.py-11] [INFO] [1795805836.506536386] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.10 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.15 deg
+[odom_eval.py-9] [INFO] [1795805836.506757896] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.32 deg
+[odom_eval.py-10] [INFO] [1795805836.506814051] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.20 deg
+[odom_eval.py-10] [INFO] [1795805837.506633990] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.22 deg
+[odom_eval.py-9] [INFO] [1795805837.506632818] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.33 deg
+[odom_eval.py-11] [INFO] [1795805837.506829589] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.12 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.17 deg
+[odom_eval.py-10] [INFO] [1795805838.507551157] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.22 deg
+[odom_eval.py-11] [INFO] [1795805838.507668223] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.14 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.17 deg
+[odom_eval.py-9] [INFO] [1795805838.507867435] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.33 deg
+[odom_eval.py-10] [INFO] [1795805839.508736392] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.22 deg
+[odom_eval.py-11] [INFO] [1795805839.508800212] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.13 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.17 deg
+[odom_eval.py-9] [INFO] [1795805839.509204849] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.12 m ( 5.9%) max=10.12 m | yaw hatasi= +8.33 deg
+[goal_eval.py-13] [INFO] [1795805839.909570315] [goal_eval]: hedef    | gercekte en yakin |  o anki hata ileri/yanal | 5 m icinde max (ileri/yanal @mesafe) |  tahmine gore en yakin -> gercek
+[goal_eval.py-13] [INFO] [1795805839.909957230] [goal_eval]: hedef_1  |            0.14 m |    +0.097 /  +0.002 m | 0.124 m (+0.124/+0.003 @1.5 m) |   0.17 m ->   0.16 m  OK
+[goal_eval.py-13] [INFO] [1795805839.910300970] [goal_eval]: hedef_2  |            0.38 m |    +0.097 /  -0.009 m | 0.123 m (+0.123/-0.012 @0.7 m) |   0.38 m ->   0.38 m  OK
+[goal_eval.py-13] [INFO] [1795805839.910627628] [goal_eval]: hedef_3  |            0.24 m |    -0.008 /  +0.021 m | 0.068 m (-0.039/+0.055 @1.2 m) |   0.22 m ->   0.24 m  OK
+[goal_eval.py-13] [INFO] [1795805839.910968767] [goal_eval]: hedef_4  |            0.36 m |    -0.031 /  +0.033 m | 0.095 m (+0.028/-0.090 @3.3 m) |   0.32 m ->   0.36 m  OK
+[goal_eval.py-13] [INFO] [1795805839.911293720] [goal_eval]: hedef_5  |            0.25 m |    +0.084 /  +0.004 m | 0.138 m (+0.137/-0.011 @4.1 m) |   0.25 m ->   0.25 m  OK
+[goal_eval.py-13] [INFO] [1795805839.912171278] [goal_eval]: CSV: /home/th3g3ntl3man/Desktop/Dematal-YZT/mergen_ws/results/goal_eval_20261127_215719.csv
+[INFO] [goal_eval.py-13]: process has finished cleanly [pid 33585]
+[odom_eval.py-9] [INFO] [1795805840.510471087] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.34 deg
+[odom_eval.py-11] [INFO] [1795805840.510469558] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.13 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.16 deg
+[odom_eval.py-10] [INFO] [1795805840.510637571] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.21 deg
+[odom_eval.py-10] [INFO] [1795805841.510550415] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.23 deg
+[odom_eval.py-9] [INFO] [1795805841.510642215] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.34 deg
+[odom_eval.py-11] [INFO] [1795805841.510811080] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.09 m ( 0.0%) max= 0.23 m | yaw hatasi= +0.18 deg
+[odom_eval.py-10] [INFO] [1795805842.511492547] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.23 deg
+[odom_eval.py-9] [INFO] [1795805842.511570238] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.34 deg
+[odom_eval.py-11] [INFO] [1795805842.512050559] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.12 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.19 deg
+[odom_eval.py-9] [INFO] [1795805843.512332796] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.34 deg
+[odom_eval.py-11] [INFO] [1795805843.512525960] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.13 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.17 deg
+[odom_eval.py-10] [INFO] [1795805843.512835683] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.49 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.22 deg
+[odom_eval.py-11] [INFO] [1795805844.514528756] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.08 m ( 0.0%) max= 0.23 m | yaw hatasi= +0.19 deg
+[odom_eval.py-9] [INFO] [1795805844.514544521] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.35 deg
+[odom_eval.py-10] [INFO] [1795805844.514812487] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.24 deg
+[odom_eval.py-10] [INFO] [1795805845.514540600] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.24 deg
+[odom_eval.py-11] [INFO] [1795805845.514556668] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.11 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.19 deg
+[odom_eval.py-9] [INFO] [1795805845.514866650] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.35 deg
+[odom_eval.py-11] [INFO] [1795805846.515551413] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.14 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.19 deg
+[odom_eval.py-10] [INFO] [1795805846.515699646] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.24 deg
+[odom_eval.py-9] [INFO] [1795805846.515765573] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.35 deg
+[odom_eval.py-11] [INFO] [1795805847.516628191] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.16 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.18 deg
+[odom_eval.py-10] [INFO] [1795805847.516683317] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.23 deg
+[odom_eval.py-9] [INFO] [1795805847.516930803] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.36 deg
+[odom_eval.py-9] [INFO] [1795805848.517413958] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.36 deg
+[odom_eval.py-11] [INFO] [1795805848.517542309] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.14 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.18 deg
+[odom_eval.py-10] [INFO] [1795805848.517809451] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.23 deg
+[odom_eval.py-10] [INFO] [1795805849.519286047] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.24 deg
+[odom_eval.py-9] [INFO] [1795805849.519283806] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.36 deg
+[odom_eval.py-11] [INFO] [1795805849.519502121] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.10 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.19 deg
+[odom_eval.py-11] [INFO] [1795805850.519696222] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.06 m ( 0.0%) max= 0.23 m | yaw hatasi= +0.19 deg
+[odom_eval.py-10] [INFO] [1795805850.519784529] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.24 deg
+[odom_eval.py-9] [INFO] [1795805850.519859388] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.37 deg
+[odom_eval.py-9] [INFO] [1795805851.520753603] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.37 deg
+[odom_eval.py-10] [INFO] [1795805851.520808673] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.27 deg
+[odom_eval.py-11] [INFO] [1795805851.521158775] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.18 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.22 deg
+[odom_eval.py-9] [INFO] [1795805852.521380551] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.37 deg
+[odom_eval.py-10] [INFO] [1795805852.521471408] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.26 deg
+[odom_eval.py-11] [INFO] [1795805852.521866659] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.13 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.21 deg
+[odom_eval.py-10] [INFO] [1795805853.521533467] [odom_eval_local]: [local] yol= 171.1 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.26 deg
+[odom_eval.py-11] [INFO] [1795805853.521571366] [odom_eval_global]: [global] yol= 171.1 m | konum hatasi= 0.13 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.21 deg
+[odom_eval.py-9] [INFO] [1795805853.521979018] [odom_eval_wheel]: [wheel] yol= 171.1 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.38 deg
+[odom_eval.py-9] [INFO] [1795805854.522686703] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.38 deg
+[odom_eval.py-11] [INFO] [1795805854.522846652] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.12 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.21 deg
+[odom_eval.py-10] [INFO] [1795805854.522950264] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.26 deg
+[odom_eval.py-11] [INFO] [1795805855.524994181] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.10 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.22 deg
+[odom_eval.py-9] [INFO] [1795805855.525097157] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.38 deg
+[odom_eval.py-10] [INFO] [1795805855.525265118] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.26 deg
+[odom_eval.py-10] [INFO] [1795805856.524617532] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.29 deg
+[odom_eval.py-11] [INFO] [1795805856.524859588] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.14 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.24 deg
+[odom_eval.py-9] [INFO] [1795805856.524859595] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.38 deg
+[odom_eval.py-11] [INFO] [1795805857.525414087] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.14 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.23 deg
+[odom_eval.py-9] [INFO] [1795805857.525456814] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.39 deg
+[odom_eval.py-10] [INFO] [1795805857.525725126] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.28 deg
+[odom_eval.py-10] [INFO] [1795805858.526409858] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.27 deg
+[odom_eval.py-9] [INFO] [1795805858.526480558] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.39 deg
+[odom_eval.py-11] [INFO] [1795805858.526847374] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.13 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.22 deg
+[odom_eval.py-11] [INFO] [1795805859.527473063] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.11 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.20 deg
+[odom_eval.py-9] [INFO] [1795805859.527521954] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.39 deg
+[odom_eval.py-10] [INFO] [1795805859.527699356] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.25 deg
+[odom_eval.py-10] [INFO] [1795805860.528423648] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.25 deg
+[odom_eval.py-9] [INFO] [1795805860.528479863] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.40 deg
+[odom_eval.py-11] [INFO] [1795805860.528748874] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.11 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.20 deg
+[odom_eval.py-9] [INFO] [1795805861.528652536] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.40 deg
+[odom_eval.py-10] [INFO] [1795805861.528656378] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.24 deg
+[odom_eval.py-11] [INFO] [1795805861.528665863] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.13 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.20 deg
+[odom_eval.py-11] [INFO] [1795805862.529547632] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.11 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.19 deg
+[odom_eval.py-10] [INFO] [1795805862.529670401] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.24 deg
+[odom_eval.py-9] [INFO] [1795805862.529973928] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.40 deg
+[odom_eval.py-9] [INFO] [1795805863.530446185] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.41 deg
+[odom_eval.py-10] [INFO] [1795805863.530578862] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.23 deg
+[odom_eval.py-11] [INFO] [1795805863.530985133] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.09 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.18 deg
+[odom_eval.py-11] [INFO] [1795805864.531754729] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.09 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.17 deg
+[odom_eval.py-10] [INFO] [1795805864.531754999] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.22 deg
+[odom_eval.py-9] [INFO] [1795805864.531907086] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.41 deg
+[odom_eval.py-9] [INFO] [1795805865.532516748] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.41 deg
+[odom_eval.py-11] [INFO] [1795805865.532580868] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.11 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.18 deg
+[odom_eval.py-10] [INFO] [1795805865.532583309] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.22 deg
+[odom_eval.py-9] [INFO] [1795805866.533289814] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.42 deg
+[odom_eval.py-11] [INFO] [1795805866.533290185] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.14 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.18 deg
+[odom_eval.py-10] [INFO] [1795805866.533519617] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.23 deg
+[odom_eval.py-9] [INFO] [1795805867.534557109] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.42 deg
+[odom_eval.py-11] [INFO] [1795805867.534878608] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.10 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.18 deg
+[odom_eval.py-10] [INFO] [1795805867.535352435] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.22 deg
+[odom_eval.py-11] [INFO] [1795805868.534681282] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.14 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.16 deg
+[odom_eval.py-9] [INFO] [1795805868.535209734] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.42 deg
+[odom_eval.py-10] [INFO] [1795805868.535415279] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.21 deg
+[odom_eval.py-10] [INFO] [1795805869.535641148] [odom_eval_local]: [local] yol= 171.2 m | konum hatasi= 0.48 m ( 0.3%) max= 0.49 m | yaw hatasi= +0.23 deg
+[odom_eval.py-9] [INFO] [1795805869.535725432] [odom_eval_wheel]: [wheel] yol= 171.2 m | konum hatasi=10.11 m ( 5.9%) max=10.12 m | yaw hatasi= +8.42 deg
+[odom_eval.py-11] [INFO] [1795805869.535735708] [odom_eval_global]: [global] yol= 171.2 m | konum hatasi= 0.14 m ( 0.1%) max= 0.23 m | yaw hatasi= +0.18 deg

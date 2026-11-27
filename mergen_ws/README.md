@@ -60,6 +60,11 @@ Argümanlar: `gui:=false rviz:=false use_lidar:=true use_depth:=false use_front_
 | `config/dual_ekf.yaml` | Dual-EKF: `ekf_local` (odom→base_link) + `ekf_global` (GPS dahil, map→odom) + `navsat_transform`. |
 | `gps_heading.py` | Manyetometre yerine **GPS hareketinden yön**: 15 m düz hatta GPS yönü ile odometri yönünü kıyaslar. Varsayılan `mode:=datum`: araç dururken GPS ortalaması + yön → `navsat_transform` `/datum` servisi (anten ofseti TF'ten çıkarılır). |
 | `yaw_rate_check.py` | Yaw hızı kaynaklarını (IMU, teker, EKF, fizik motoru) ground truth ile kıyaslar: dururken bias, hareket hatası, kümülatif yön hatası; CSV kaydeder. |
+| `geojson_goals.py` | GEOJSON hedeflerini `navsat_transform` `fromLL` ile `map`'e çevirir (aracın konumuyla **aynı kapı**), `/goals` + `/goals/markers` yayınlar. `[boylam, enlem]` sırası ters girilmişse uyarır. |
+| `goal_eval.py` | (sim) Hedefleri aracın gövde çerçevesinde tahmin vs gerçek karşılaştırır; "tahmine göre hedefteyken gerçekte ne kadar uzak" sorusunu cevaplar. |
+| `make_test_geojson.py`, `geo_utils.py` | Sim test hedefleri üretir (Gazebo dünyası → `[boylam, enlem]`); WGS84 ↔ ENU dönüşümleri (harici kütüphanesiz). |
+| `err_record.py`, `err_analyze.py` | (sim) Hata **zaman serisi**: tahmin, GPS, teker ve GT'yi tam hızda kaydeder; gövde çerçevesinde ileri/yanal/yön hatası, gecikme testi, GPS fazı, yayın hızları. Koşu: `tools/run_err_test.sh <etiket>`. |
+| `rec_to_tum.py` | `err_record` kaydını `evo`'nun okuduğu TUM dosyalarına çevirir (gt, global, local, wheel, gps). |
 | `traj_align.py` | Kayıtlı yörüngeleri rijit hizalayıp gerçek mutlak hatayı verir (`evo_ape -a` gibi). |
 
 ```bash
@@ -70,6 +75,8 @@ ros2 launch mergen_localization ekf_test.launch.py
 # 3) GPS'li global lokalizasyon (Dual-EKF + navsat_transform)
 ros2 launch mergen_localization gps_test.launch.py            # yaw:=2.0 ile başka başlangıç yönü
 # sonra: ros2 run mergen_localization traj_align.py results/<klasör> global
+# 4) GEOJSON hedefleri (gps_test + geojson_goals + goal_eval)
+ros2 launch mergen_localization goals_test.launch.py gui:=false eval_duration:=88.0
 # her ikisinde de, ayrı terminalde:
 ros2 run mergen_localization drive_pattern.py --ros-args -p use_sim_time:=true
 ```
@@ -130,6 +137,55 @@ Yerel EKF'in yön kaymasının kaynağı **sim fiziği**: GT'yi konumdan türeti
 Duran araçtaki artefaktlar da azaldı: sahte dikey hız −0,38 → −0,06 m/s, sahte pitch hızı −0,079 → −0,017 rad/s.
 Regresyon (GPS testi, yaw 2,0): global EKF hizalamalı ort 3,1 cm / max 0,10 m (değişmedi); **yerel EKF 171 m sonunda 3,76 → 0,82 m** (hizalamasız). Ham veri: `results/imu_erp_deney_20261127/`, `results/gps_erp017_yaw2/`.
 **Not:** 27.11 öncesi tüm sonuçlar (teker, yerel EKF tabloları) eski temas ayarıyla alındı; yenileriyle doğrudan karşılaştırma.
+
+### GEOJSON hedefleri (27.11.2026, `goals_test.launch.py`, düz dünya, 5 hedef, 2 koşu)
+`front_tip` artık URDF'te gerçek bir TF çerçevesi: sim aracında `base_link`'ten **2,082 m** ileride (`chassis.dae` mesh'inden ölçüldü). Gerçek araçta metreyle ölçülüp `golf.urdf.xacro`'daki `front_tip_x`'e yazılacak.
+
+| Ölçü | Sonuç (2 koşu) |
+|---|---|
+| Gövde çerçevesinde hedef hatası, araç hedefin yanındayken | ≤ 0,08 m (ileri/geri ve yanal) |
+| Hedefe 5 m'den yaklaşırken en kötü an | 0,14–0,46 m |
+| "Tahmine göre hedefteyken gerçekte uzaklık" | 0,11–0,39 m, 5/5 hedef ±1 m içinde |
+
+- Son satır büyük ölçüde rota farkı: hedefler eski bir koşunun rotasından alındı, `drive_pattern` hedefe gitmiyor, yanından geçiyor. Tahmin–gerçek farkı ≤ 0,05 m.
+- Yaklaşırken anlık sapmalar (0,14–0,46 m) **çözüldü**, bkz. aşağıdaki bölüm (yön titremesi; düzeltmeden sonra 0,06–0,13 m).
+- `[boylam, enlem]` sırası ters girilince `geojson_goals` hatayı yakalıyor ("araca 6251 km uzak → SIRA TERS olabilir").
+
+### Yaklaşırken anlık sapma: kök neden (27.11.2026, `err_record.py` + `err_analyze.py`)
+Hata tam hızda kaydedilip gövde çerçevesinde zaman serisi olarak incelendi (`results/err_20261127/`).
+
+1. **Gecikme değil.** Tahmin(t) en iyi GT(t + 0 ms) ile örtüşüyor; ileri/geri hata hızla orantılı değil. GPS fazına göre (son ölçümden beri geçen süre) hata değişmiyor.
+2. **Sim saati 10 Hz'di.** `gazebo_ros_init` `/clock`'u varsayılan 10 Hz yayınlıyor; EKF'in 50 Hz döngüsü dahil sim saatli tüm zamanlayıcılar 10 Hz'e kilitliydi. `cart_sim/config/gazebo_params.yaml` ile `publish_rate: 100` → EKF artık 50 Hz. (Konum hatasına etkisi küçük; ama kontrolcü testleri için önemli.)
+3. **Asıl neden: global EKF'in yön titremesi.** Yön hatası std 1,1° (GPS'siz yerel EKF'te 0,25°). Yön süreç gürültüsü 0,06 iken filtre yönüne güvenmiyor; her GPS ölçümü (2 cm gürültü, 4,6 m/s'de iki ölçüm arası 46 cm) yönü 2–4° çekiyor. Konum hatası küçük kalıyor (~3 cm), ama hedefe `d` metre kala gövde çerçevesindeki hedef vektörü `(d + front_tip) · Δψ` kadar yana kayıyor: 5 m'de 2,4° → 0,29 m. Görülen "anlık sapma" buydu.
+
+**Düzeltme:** `ekf_global` yön süreç gürültüsü 0,06 → **0,001**. `robot_localization` jiroskop sapmasını tahmin etmediği için sim IMU'suna geçici 0,29°/s sapma eklenerek de denendi:
+
+| Yön Q | Jiroskop | Yön hatası ort / std | Hedefe 5 m'den yaklaşırken en kötü | Konum (ileri/yanal std) |
+|---|---|---|---|---|
+| 0,06 (eski) | kusursuz | −0,06° / 1,11° | 0,21–0,32 m | 3,2 / 2,3 cm |
+| 0,0001 | kusursuz | +0,01° / 0,25° | 0,07–0,08 m | 3,4 / 1,9 cm |
+| **0,001** | kusursuz | +0,07° / 0,23° | **0,06–0,13 m** | 3,3 / 1,9 cm |
+| 0,06 | 0,29°/s sapma | +0,16° / 1,09° | 0,14–0,33 m | 4,7 / 2,4 cm |
+| 0,0001 | 0,29°/s sapma | **+1,55°** / 0,74° | 0,14–0,32 m | 4,0 / 2,1 cm |
+| **0,001** | 0,29°/s sapma | +0,54° / 0,32° | **0,08–0,14 m** | 4,0 / 2,2 cm |
+
+Çok düşük Q sapmayı düzeltemiyor, yüksek Q titriyor; 0,001 iki durumda da en iyisi. **Gerçek araçta:** WT901'in dururken jiroskop sapması ölçülmeli; büyükse başlangıçta (datum beklerken) sapma kalibrasyonu eklenip Q yeniden ayarlanmalı. 27.11 öncesi GPS tabloları 10 Hz saat ve Q 0,06 ile.
+
+### evo ile 5 koşu (27.11.2026, son ayarlar: kd 5000, `/clock` 100 Hz, global yön Q 0,001)
+Koşu: `tools/run_err_test.sh evo_20261127/kosuN` (×5), rapor: `tools/evo_report.sh mergen_ws/results/evo_20261127`.
+Çıktı `results/evo_20261127/evo/`: `ozet.txt`, kosu başına tablolar (`tablo_*.csv`), evo sonuç zip'leri, grafikler (`yorunge_trajectories.png`, `ape_global_map.png`, …). `evo` ayrı virtualenv'de: `~/.venvs/evo` (kurulum `setup/install_ubuntu.sh`'de).
+
+| Kaynak | APE RMSE (5 koşu ort ± std) | APE max (en kötü koşu) | RPE 10 m RMSE |
+|---|---|---|---|
+| **Global EKF (GPS + teker + IMU)** | **0,036 ± 0,006 m** | 0,20 m | 0,061 m |
+| Ham GPS ölçümü (`/odometry/gps`) | 0,030 ± 0,001 m | 0,09 m | — |
+| Yerel EKF (teker + IMU) | 0,32 ± 0,03 m | 0,49 m | 0,098 m |
+| Sadece teker | 3,6 ± 3,0 m | 10,0 m | 0,138 m |
+
+- Global/GPS: SE(3) Umeyama hizalamalı (`-a`, map ≠ Gazebo dünyası). Yerel/teker: başlangıca hizalı (`--align_origin`), kayma hata sayılır.
+- **Global EKF, ham GPS'ten konumda daha iyi değil.** Sim GPS'i 2 cm beyaz gürültü, gerçek RTK'dan iyimser. EKF'in kazancı konum değil: 50 Hz çıktı, yön, GPS kesintisinde köprü. Bunu ölçmek GPS kesintisi testinin işi.
+- **Sadece teker iki gruba ayrılıyor:** 3 koşuda 1,4 m, 2 koşuda 6,7–7,2 m. Teker yönü koşudan koşuya rastgele kayıyor (26.11'deki bulgu); IMU'nun gerekliliğinin kanıtı. Yerel EKF'te bu yayılma yok (±3 cm).
+- Global hatanın en büyük olduğu yer (~0,13–0,20 m): ilk döngüden çıkıp çapraz düzlüğe girilen kısım.
 
 ## Bilinen sorunlar
 - **Gazebo, sabit eklemli link'leri birleştirirken sensörün `<pose>` etiketini eziyor.** Bu yüzden her sensör kendi link'ine bağlı. Yeni sensör eklerken de `<pose>` kullanma, link aç.

@@ -1,0 +1,90 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1.772085648,
+          48.626103475
+        ]
+      },
+      "properties": {
+        "name": "hedef_1",
+        "note": "ilk duzluk, 20. m",
+        "sim_world_x": 22.25,
+        "sim_world_y": 0.14,
+        "sim_approach_deg": 0.6
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1.771812038,
+          48.626101227
+        ]
+      },
+      "properties": {
+        "name": "hedef_2",
+        "note": "ilk duzluk sonu, 40. m",
+        "sim_world_x": 42.42,
+        "sim_world_y": 0.39,
+        "sim_approach_deg": 0.7
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1.771806476,
+          48.626026139
+        ]
+      },
+      "properties": {
+        "name": "hedef_3",
+        "note": "sol donguenin icinde, 55. m",
+        "sim_world_x": 42.83,
+        "sim_world_y": 8.74,
+        "sim_approach_deg": 165.3
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1.771713012,
+          48.625871736
+        ]
+      },
+      "properties": {
+        "name": "hedef_4",
+        "note": "ikinci duzluk, 95. m",
+        "sim_world_x": 49.72,
+        "sim_world_y": 25.91,
+        "sim_approach_deg": 85.9
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1.771260883,
+          48.625789004
+        ]
+      },
+      "properties": {
+        "name": "hedef_5",
+        "note": "son duzluk, 160. m",
+        "sim_world_x": 83.05,
+        "sim_world_y": 35.11,
+        "sim_approach_deg": 0.9
+      }
+    }
+  ]
+}
