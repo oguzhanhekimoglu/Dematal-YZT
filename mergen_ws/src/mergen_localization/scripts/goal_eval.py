@@ -16,6 +16,7 @@ Iki olcu:
 Tahmin (50 Hz) ile GT (100 Hz) ayni ana interpolasyonla esitlenir (5 m/s'de 10 ms = 5 cm).
 """
 import bisect
+from collections import deque
 import json
 import math
 import os
@@ -76,6 +77,8 @@ class GoalEval(Node):
         self.best_est = [None] * n             # tahmini mesafe min aninda: (d_est, d_true, t)
         self.worst_near = [(0.0, 0.0, 0.0, 0.0)] * n  # near_m icinde en buyuk |hata|: (|h|, ileri, yanal, o anki d_true)
         self.t0 = None
+        self.miss = {'once': 0, 'tamam': 0}   # 'once': tahmin GT penceresinden eski (atilir)
+        self.pending = deque()               # GT'den once gelen tahminler: (t, x, y, yaw)
         self.tf_buf = Buffer()
         self.tf_lis = TransformListener(self.tf_buf, self)
         self.create_subscription(PoseArray, '/goals', self.on_goals, LATCHED)
@@ -95,12 +98,20 @@ class GoalEval(Node):
             self.t0 = self.gt[-1][0]
         if len(self.gt) > 400:
             del self.gt[:200]
+        # bekleyen tahminler: artik GT ile kapsananlar islenir (tahmin GT'den once gelebiliyor)
+        while self.pending and self.pending[0][0] <= self.gt[-1][0]:
+            self.process(*self.pending.popleft())
 
     def gt_at(self, t):
         ts = [g[0] for g in self.gt]
         i = bisect.bisect_left(ts, t)
         if i == 0 or i >= len(ts):
+            self.miss['once'] += 1
+            if self.miss['once'] % 500 == 1:
+                self.get_logger().warn(f'GT eslesmedi: tahmin t={t:.3f}, GT [{ts[0] if ts else 0:.3f}, '
+                                       f'{ts[-1] if ts else 0:.3f}] {self.miss}')
             return None
+        self.miss['tamam'] += 1
         a, b = self.gt[i - 1], self.gt[i]
         w = (t - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0.0
         dyaw = math.atan2(math.sin(b[3] - a[3]), math.cos(b[3] - a[3]))
@@ -116,15 +127,18 @@ class GoalEval(Node):
                 self.get_logger().info(f'front_tip ofseti (TF): ({self.front[0]:.3f}, {self.front[1]:.3f}) m')
             except Exception:  # noqa: BLE001
                 return
-        t = stamp(m.header)
+        p = m.pose.pose
+        self.pending.append((stamp(m.header), p.position.x, p.position.y, yaw_of(p.orientation)))
+        if self.gt and self.pending[0][0] <= self.gt[-1][0]:
+            self.process(*self.pending.popleft())
+
+    def process(self, t, px, py, ye):
         g = self.gt_at(t)
         if g is None:
             return
-        p = m.pose.pose
-        ye = yaw_of(p.orientation)
         fx, fy = self.front
-        fex = p.position.x + fx * math.cos(ye) - fy * math.sin(ye)
-        fey = p.position.y + fx * math.sin(ye) + fy * math.cos(ye)
+        fex = px + fx * math.cos(ye) - fy * math.sin(ye)
+        fey = py + fx * math.sin(ye) + fy * math.cos(ye)
         gx, gy, yg = g
         fgx = gx + fx * math.cos(yg) - fy * math.sin(yg)
         fgy = gy + fx * math.sin(yg) + fy * math.cos(yg)

@@ -1,0 +1,15 @@
+
+== APE: mutlak konum hatasi [m] ==
+kaynak                    n   RMSE ort ± std         ortalama              max  en kotu kosu max
+global EKF (GPS)          3    0.043 ± 0.002    0.036 ± 0.002    0.156 ± 0.043             0.201
+ham GPS olcumu            3    0.038 ± 0.005    0.033 ± 0.004    0.104 ± 0.011             0.112
+yerel EKF (teker+IMU)     3    1.192 ± 0.481    1.024 ± 0.395    1.652 ± 0.531             2.026
+sadece teker              3   15.242 ± 0.853   12.527 ± 0.660   21.505 ± 1.367            22.432
+
+== RPE: 10 m basina goreli hata [m] ==
+kaynak                    n   RMSE ort ± std         ortalama              max  en kotu kosu max
+global EKF (GPS)          3    0.092 ± 0.002    0.082 ± 0.003    0.168 ± 0.027             0.197
+yerel EKF (teker+IMU)     3    0.108 ± 0.003    0.092 ± 0.004    0.206 ± 0.002             0.207
+sadece teker              3    0.182 ± 0.008    0.175 ± 0.007    0.292 ± 0.012             0.305
+
+grafikler: ape_global_map.png, ape_global_raw.png, ape_local_map.png, ape_local_raw.png, yorunge_rpy.png, yorunge_speeds.png, yorunge_trajectories.png, yorunge_xyz.png

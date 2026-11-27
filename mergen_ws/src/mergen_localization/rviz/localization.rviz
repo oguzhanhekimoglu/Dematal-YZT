@@ -1,0 +1,153 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid (map, 5 m)
+      Enabled: true
+      Reference Frame: map
+      Plane Cell Count: 40
+      Cell Size: 5
+      Color: 160; 160; 164
+      Alpha: 0.4
+    - Class: rviz_default_plugins/RobotModel
+      Name: Arac
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+      Alpha: 0.6
+    - Class: rviz_default_plugins/TF
+      Name: TF (map, odom, base_link, front_tip, gps_link, imu_link)
+      Enabled: true
+      Show Names: true
+      Show Arrows: false
+      Marker Scale: 2
+      Frames:
+        All Enabled: false
+        map:
+          Value: true
+        odom:
+          Value: true
+        base_link:
+          Value: true
+        front_tip:
+          Value: true
+        gps_link:
+          Value: true
+        imu_link:
+          Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Name: GEOJSON hedefleri (/goals/markers, 1 m tolerans)
+      Enabled: true
+      Topic:
+        Value: /goals/markers
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 5
+    - Class: rviz_default_plugins/Odometry
+      Name: Gercek konum (GT, gri)
+      Enabled: true
+      Topic:
+        Value: /base_pose_ground_truth
+        Depth: 5
+        Reliability Policy: Best Effort
+      Keep: 300
+      Position Tolerance: 0.5
+      Angle Tolerance: 0.5
+      Shape:
+        Value: Arrow
+        Color: 150; 150; 150
+        Shaft Length: 0.6
+        Shaft Radius: 0.05
+        Head Length: 0.2
+        Head Radius: 0.12
+      Covariance:
+        Value: false
+    - Class: rviz_default_plugins/Odometry
+      Name: Global EKF (yesil)
+      Enabled: true
+      Topic:
+        Value: /odometry/global
+        Depth: 5
+        Reliability Policy: Reliable
+      Keep: 300
+      Position Tolerance: 0.5
+      Angle Tolerance: 0.5
+      Shape:
+        Value: Arrow
+        Color: 40; 200; 70
+        Shaft Length: 0.6
+        Shaft Radius: 0.05
+        Head Length: 0.2
+        Head Radius: 0.12
+      Covariance:
+        Value: true
+        Position:
+          Value: true
+          Scale: 3
+          Color: 40; 200; 70
+          Alpha: 0.3
+        Orientation:
+          Value: false
+    - Class: rviz_default_plugins/Odometry
+      Name: Yerel EKF - GPS'siz (mavi)
+      Enabled: true
+      Topic:
+        Value: /odometry/local
+        Depth: 5
+        Reliability Policy: Reliable
+      Keep: 300
+      Position Tolerance: 0.5
+      Angle Tolerance: 0.5
+      Shape:
+        Value: Arrow
+        Color: 50; 120; 230
+        Shaft Length: 0.6
+        Shaft Radius: 0.05
+        Head Length: 0.2
+        Head Radius: 0.12
+      Covariance:
+        Value: false
+    - Class: rviz_default_plugins/Odometry
+      Name: GPS olcumu (kirmizi)
+      Enabled: true
+      Topic:
+        Value: /odometry/gps
+        Depth: 5
+        Reliability Policy: Reliable
+      Keep: 500
+      Position Tolerance: 0.1
+      Angle Tolerance: 10
+      Shape:
+        Value: Axes
+        Axes Length: 0.15
+        Axes Radius: 0.05
+      Covariance:
+        Value: false
+    - Class: rviz_default_plugins/Image
+      Name: ZED sol kamera
+      Enabled: true
+      Topic:
+        Value: /zed2/left/image_raw
+        Reliability Policy: Best Effort
+  Enabled: true
+  Global Options:
+    Fixed Frame: map
+    Background Color: 48; 48; 48
+    Frame Rate: 30
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/ThirdPersonFollower
+      Target Frame: base_link
+      Distance: 25
+      Pitch: 0.9
+      Yaw: 3.14
+    Saved: ~
+Window Geometry:
+  Width: 1500
+  Height: 950

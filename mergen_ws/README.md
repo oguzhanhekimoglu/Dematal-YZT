@@ -64,6 +64,9 @@ Argümanlar: `gui:=false rviz:=false use_lidar:=true use_depth:=false use_front_
 | `goal_eval.py` | (sim) Hedefleri aracın gövde çerçevesinde tahmin vs gerçek karşılaştırır; "tahmine göre hedefteyken gerçekte ne kadar uzak" sorusunu cevaplar. |
 | `make_test_geojson.py`, `geo_utils.py` | Sim test hedefleri üretir (Gazebo dünyası → `[boylam, enlem]`); WGS84 ↔ ENU dönüşümleri (harici kütüphanesiz). |
 | `err_record.py`, `err_analyze.py` | (sim) Hata **zaman serisi**: tahmin, GPS, teker ve GT'yi tam hızda kaydeder; gövde çerçevesinde ileri/yanal/yön hatası, gecikme testi, GPS fazı, yayın hızları. Koşu: `tools/run_err_test.sh <etiket>`. |
+| `sensor_model.py` | (sadece sim) **Gerçekçi sensör modu**: `/imu`, `/joint_states`, `/gps/fix`'e gerçek hatalar ekleyip `/real/...` yayınlar. Launch'ta `realistic:=true`. |
+| `imu_bias.py` | Araç **dururken** jiroskop sapmasını ölçüp çıkarır → `/imu/corrected` (EKF'ler bunu okur). Gerçek araçta da çalışır. |
+| `gps_stamp_fix.py` | GPS zaman damgasından bilinen sürücü gecikmesini düşer → `/gps/fix_corrected` (navsat, gps_heading). Gerçek araçta da çalışır. |
 | `rec_to_tum.py` | `err_record` kaydını `evo`'nun okuduğu TUM dosyalarına çevirir (gt, global, local, wheel, gps). |
 | `traj_align.py` | Kayıtlı yörüngeleri rijit hizalayıp gerçek mutlak hatayı verir (`evo_ape -a` gibi). |
 
@@ -77,6 +80,8 @@ ros2 launch mergen_localization gps_test.launch.py            # yaw:=2.0 ile ba�
 # sonra: ros2 run mergen_localization traj_align.py results/<klasör> global
 # 4) GEOJSON hedefleri (gps_test + geojson_goals + goal_eval)
 ros2 launch mergen_localization goals_test.launch.py gui:=false eval_duration:=88.0
+# görsel: Gazebo + lokalizasyon RViz'i (GT gri, global EKF yeşil, yerel mavi, GPS kırmızı, hedefler turuncu)
+ros2 launch mergen_localization goals_test.launch.py rviz:=true realistic:=true
 # her ikisinde de, ayrı terminalde:
 ros2 run mergen_localization drive_pattern.py --ros-args -p use_sim_time:=true
 ```
@@ -186,6 +191,34 @@ Koşu: `tools/run_err_test.sh evo_20261127/kosuN` (×5), rapor: `tools/evo_repor
 - **Global EKF, ham GPS'ten konumda daha iyi değil.** Sim GPS'i 2 cm beyaz gürültü, gerçek RTK'dan iyimser. EKF'in kazancı konum değil: 50 Hz çıktı, yön, GPS kesintisinde köprü. Bunu ölçmek GPS kesintisi testinin işi.
 - **Sadece teker iki gruba ayrılıyor:** 3 koşuda 1,4 m, 2 koşuda 6,7–7,2 m. Teker yönü koşudan koşuya rastgele kayıyor (26.11'deki bulgu); IMU'nun gerekliliğinin kanıtı. Yerel EKF'te bu yayılma yok (±3 cm).
 - Global hatanın en büyük olduğu yer (~0,13–0,20 m): ilk döngüden çıkıp çapraz düzlüğe girilen kısım.
+
+### Gerçekçi sensör modu (27.11.2026, `realistic:=true`)
+Sim sensörleri neredeyse kusursuz; sonuçlar iyimser çıkıyordu. `sensor_model.py` tahmini (veri sayfası / tipik) hatalar ekler. Gerçek ölçüler gelince sadece parametreleri değişir:
+
+| Sensör | Eklenen hata (varsayılan) |
+|---|---|
+| IMU (WT901) | jiroskop z sapması 0,29°/s + yavaş kayma, ölçek %0,5, gürültü 0,003 rad/s |
+| Teker / enkoder | yarıçap hatası sol %0,5, sağ %0,2; 2000 PPR nicemleme |
+| GPS (ZED-F9P) | durum tablosu FIX (~2 cm) / FLOAT (~0,3 m) / SINGLE (~1,5 m) / NONE; **ilintili** (yavaş kayan) hata + beyaz gürültü; gerçekçi kovaryans; sürücü gecikmesi 50 ms (mesaj geldiği an damgalanır) |
+
+Gerçekçi mod iki gerçek sorunu ortaya çıkardı; ikisi için de gerçek araçta da çalışacak düğüm yazıldı:
+1. **GPS gecikmesi:** ölçüm 45 ms eski damgalanıyor → global EKF aracı sürekli 16 cm geride sanıyor (hedeflerde ileri/geri +0,27–0,36 m). Düzeltme: `gps_stamp_fix.py` (damga − gecikme) + `ekf_global` `smooth_lagged_data: true`, `history_length: 1.0`.
+2. **Jiroskop sapması:** GPS'siz yerel EKF'in yönü 90 s'de ~10° kayıyor. Düzeltme: `imu_bias.py` (her duruşta sapmayı ölç, ölçüm ~0,30°/s, gerçek 0,29°/s).
+
+| (`evo`, 171 m rota) | Düzeltmesiz (1 koşu) | **Düzeltmeli (3 koşu)** | Kusursuz sensör (5 koşu) |
+|---|---|---|---|
+| Global EKF APE RMSE | 0,152 m (max 0,33) | **0,043 ± 0,002 m** (max 0,20) | 0,036 m |
+| Global EKF ileri/geri hata ort. | −0,160 m | **+0,000 ± 0,01 m** | −0,011 m |
+| Global yön hatası std | 0,99° | **0,32–0,46°** | 0,23° |
+| Yerel EKF (GPS'siz) APE RMSE | 11,5 m | **1,19 ± 0,48 m** | 0,32 m |
+| Sadece teker APE RMSE | 16,1 m | 15,2 ± 0,9 m | 3,6 m |
+| Hedefe yaklaşırken en kötü (5 m içinde) | 0,24–0,36 m | **0,07–0,14 m** | 0,06–0,13 m |
+| Hedefler ±1 m içinde | 5/5 | 5/5 (×3) | 5/5 |
+
+- Düzeltmeler kusursuz modda da zincirde (`imu_bias` sapmayı ~0 ölçüyor, gecikme 0); gerileme yok (kontrol koşusu: global APE 0,031 m).
+- Sadece teker gerçekçi modda 15 m: sol–sağ %0,3 yarıçap farkı düzde sahte dönüş üretiyor. Gerçek araçta teker yarıçapları ayrı ayrı kalibre edilmeli (100 m düz yol).
+- `goal_eval.py` hatası düzeltildi: tahmin bazen GT'den 1 ms önce geliyor ve koşunun tamamında eşleşme kayboluyordu ("veri yok"). Artık tahminler GT gelene kadar bekletiliyor.
+- Koşu: `tools/run_err_test.sh <etiket> realistic:=true [gps_schedule:=0:FIX,60:NONE,75:FIX]`. Sonuçlar `results/gercekci_20261127/`.
 
 ## Bilinen sorunlar
 - **Gazebo, sabit eklemli link'leri birleştirirken sensörün `<pose>` etiketini eziyor.** Bu yüzden her sensör kendi link'ine bağlı. Yeni sensör eklerken de `<pose>` kullanma, link aç.

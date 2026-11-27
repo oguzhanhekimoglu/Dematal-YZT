@@ -1,13 +1,15 @@
 #!/bin/bash
 # Hata zaman serisi testi: goals_test + err_record (tam hiz) + drive_pattern, sonra err_analyze.
 # Kullanim:  tools/clean_sim.sh   (once, ayri komut olarak)
+#            tools/run_err_test.sh <etiket> [ek launch argumanlari]
+#            ornek: tools/run_err_test.sh gercekci/kosu1 realistic:=true gps_schedule:=0:FIX,60:NONE,70:FIX
 #            tools/run_err_test.sh <etiket>      -> mergen_ws/results/<etiket>/{kayit.csv.gz,analiz.txt,seri.csv,goal_eval.csv}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-WS=$REPO/mergen_ws; LABEL=${1:-err_test}; OUT=results/$LABEL
+WS=$REPO/mergen_ws; LABEL=${1:-err_test}; shift; OUT=results/$LABEL
 LOG=${TMPDIR:-/tmp}/mergen_err_${LABEL//\//_}.log
 cd "$WS" && source install/setup.bash && mkdir -p "$OUT"
 BEFORE=$(ls -d results/goal_eval_*.csv results/eval_* 2>/dev/null)
-timeout 120 ros2 launch mergen_localization goals_test.launch.py gui:=false eval_duration:=88.0 > "$LOG" 2>&1 &
+timeout 120 ros2 launch mergen_localization goals_test.launch.py gui:=false eval_duration:=88.0 "$@" > "$LOG" 2>&1 &
 sleep 20
 pgrep -x gzserver >/dev/null || { echo "HATA: sim baslamadi, log: $LOG"; tail -5 "$LOG"; exit 1; }
 timeout 100 ros2 run mergen_localization err_record.py --ros-args -p use_sim_time:=true \

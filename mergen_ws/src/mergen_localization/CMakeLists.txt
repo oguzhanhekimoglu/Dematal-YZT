@@ -16,9 +16,12 @@ install(PROGRAMS
   scripts/err_record.py
   scripts/err_analyze.py
   scripts/rec_to_tum.py
+  scripts/sensor_model.py
+  scripts/imu_bias.py
+  scripts/gps_stamp_fix.py
   DESTINATION lib/${PROJECT_NAME})
 # geo_utils.py: scriptlerin ortak modulu (calistirilabilir degil, yanlarina kurulur)
 install(FILES scripts/geo_utils.py DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY config launch rviz DESTINATION share/${PROJECT_NAME})
 
 ament_package()
