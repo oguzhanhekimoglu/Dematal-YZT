@@ -1,0 +1,27 @@
+# ROS 2 / colcon derleme ciktilari (her makinede yeniden uretilir)
+mergen_ws/build/
+mergen_ws/install/
+mergen_ws/log/
+
+# Python
+__pycache__/
+*.pyc
+
+# Isletim sistemi / editor artiklari
+.DS_Store
+Thumbs.db
+desktop.ini
+*Zone.Identifier
+*~
+*.swp
+.vscode/
+.idea/
+
+# Buyuk / kullanilmayan dosyalar repoya girmez -> ~/Desktop/Dematal-YZT-arsiv/
+# (senaryo2'nin 319 MB'lik eski mesh'i oraya tasindi)
+mergen_ws/src/cart_sim/models/senaryo2/meshes/TEXTURE/
+
+# Ileride: rosbag kayitlari git'e girmez (cok buyuk)
+*.db3
+*.mcap
+*.bag

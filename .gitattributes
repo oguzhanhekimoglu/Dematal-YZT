@@ -1,0 +1,13 @@
+# Metin dosyalari repoda her zaman LF. Windows'ta da LF kalir; boylece
+# Python/bash shebang satirlari (#!/usr/bin/env python3) Linux'ta bozulmaz.
+* text=auto eol=lf
+
+# Ikili dosyalar: satir sonu donusumu yapma
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.JPG  binary
+*.jpeg binary
+*.stl  binary
+*.STL  binary
+*.zip  binary

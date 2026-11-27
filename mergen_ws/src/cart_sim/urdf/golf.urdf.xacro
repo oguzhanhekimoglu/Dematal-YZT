@@ -1,0 +1,570 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TALOS golf cart - ROS 2 Humble + Gazebo 11 portu (Demetal-YZT)
+  Kaynak: talos sim v 0.2 / cart_sim/urdf/golf.urdf (ROS 1 Noetic)
+
+  ROS 1'e gore degisenler:
+   * base_link = ARKA AKS ORTASI, YER SEVIYESI (takim karari, REP-105).
+     Eskiden sasi orijinindeydi. chassis artik base_link'e gore +0.6018 m ileride.
+   * Tum gazebo_ros plugin'leri ROS 2 sozdizimine (<ros> etiketi) cevrildi.
+   * ZED2 stereo: multicamera yerine 2 ayri kamera sensoru (her biri kendi optik frame'i).
+   * GPS (ZED-F9P benzeri, 10 Hz) eklendi.
+   * LiDAR opsiyonel (use_lidar:=true). Takimin tezi LiDAR'siz oldugu icin varsayilan KAPALI.
+-->
+<robot name="golf" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:arg name="use_lidar" default="false"/>
+  <xacro:arg name="use_front_camera" default="true"/>
+  <xacro:arg name="use_depth" default="true"/>
+
+  <!-- Arka aks merkezinin sasi frame'indeki yeri (orijinal URDF'ten):
+       arka teker ekseni x=-0.601769, z=0.272108 ; teker yaricapi 0.2575
+       -> yer seviyesi sasi frame'inde z = 0.272108 - 0.2575 = 0.014608 -->
+  <xacro:property name="rear_axle_x" value="-0.601769"/>
+  <xacro:property name="ground_z" value="0.014608"/>
+
+  <!-- ===================== base_link ===================== -->
+  <link name="base_link"/>
+
+  <joint name="base_link_to_chassis_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="chassis"/>
+    <origin xyz="${-rear_axle_x} 0 ${-ground_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================== Gazebo model plugin'leri ===================== -->
+  <!-- Ground truth (kusursuz konum) : /base_pose_ground_truth (nav_msgs/Odometry), frame: world -->
+  <gazebo>
+    <plugin filename="libgazebo_ros_p3d.so" name="p3d">
+      <ros>
+        <remapping>odom:=base_pose_ground_truth</remapping>
+      </ros>
+      <update_rate>100.0</update_rate>
+      <body_name>base_link</body_name>
+      <gaussian_noise>0.0</gaussian_noise>
+      <xyz_offset>0 0 0</xyz_offset>
+      <rpy_offset>0 0 0</rpy_offset>
+    </plugin>
+  </gazebo>
+
+  <!-- Arac dinamigi: /cart (cart_sim_msgs/CartControl) dinler + gzclient klavyesi -->
+  <gazebo>
+    <plugin name="cartplugin" filename="libcartplugin.so">
+      <chassis>base_link</chassis>
+      <front_left_wheel>front_left_wheel_joint</front_left_wheel>
+      <front_right_wheel>front_right_wheel_joint</front_right_wheel>
+      <front_left_wheel_steering>front_left_steer_joint</front_left_wheel_steering>
+      <front_right_wheel_steering>front_right_steer_joint</front_right_wheel_steering>
+      <back_left_wheel>rear_left_wheel_joint</back_left_wheel>
+      <back_right_wheel>rear_right_wheel_joint</back_right_wheel>
+      <steering_wheel>steering_joint</steering_wheel>
+      <chassis_aero_force_gain>0.63045</chassis_aero_force_gain>
+      <front_torque>0.0</front_torque>
+      <back_torque>400.4004393000001</back_torque>
+      <front_brake_torque>331.28052716</front_brake_torque>
+      <back_brake_torque>187.5203514400001</back_brake_torque>
+      <max_speed>37.998337013956565</max_speed>
+      <min_gas_flow>0.0</min_gas_flow>
+      <gas_efficiency>0.371</gas_efficiency>
+      <battery_charge_watt_hours>291</battery_charge_watt_hours>
+      <battery_discharge_watt_hours>214</battery_discharge_watt_hours>
+      <max_steer>0.6458</max_steer>
+      <flwheel_steering_p_gain>1e4</flwheel_steering_p_gain>
+      <frwheel_steering_p_gain>1e4</frwheel_steering_p_gain>
+      <flwheel_steering_i_gain>0</flwheel_steering_i_gain>
+      <frwheel_steering_i_gain>0</frwheel_steering_i_gain>
+      <flwheel_steering_d_gain>3e2</flwheel_steering_d_gain>
+      <frwheel_steering_d_gain>3e2</frwheel_steering_d_gain>
+    </plugin>
+  </gazebo>
+
+  <!-- /joint_states : teker hizlari (enkoder yerine) + direksiyon acisi -->
+  <gazebo>
+    <plugin filename="libgazebo_ros_joint_state_publisher.so" name="joint_state_publisher">
+      <update_rate>100.0</update_rate>
+      <joint_name>rear_right_wheel_joint</joint_name>
+      <joint_name>rear_left_wheel_joint</joint_name>
+      <joint_name>front_right_wheel_joint</joint_name>
+      <joint_name>front_left_wheel_joint</joint_name>
+      <joint_name>front_right_steer_joint</joint_name>
+      <joint_name>front_left_steer_joint</joint_name>
+      <joint_name>steering_joint</joint_name>
+    </plugin>
+  </gazebo>
+
+  <!-- ===================== Teker surtunmeleri ===================== -->
+  <xacro:macro name="wheel_friction" params="link">
+    <gazebo reference="${link}">
+      <mu1>0.9</mu1>
+      <mu2>0.9</mu2>
+      <minDepth>0.005</minDepth>
+      <kp>1000000.0</kp>
+      <kd>100.0</kd>
+    </gazebo>
+  </xacro:macro>
+  <xacro:wheel_friction link="front_left_wheel"/>
+  <xacro:wheel_friction link="front_right_wheel"/>
+  <xacro:wheel_friction link="rear_left_wheel"/>
+  <xacro:wheel_friction link="rear_right_wheel"/>
+
+  <!-- ===================== Sasi ===================== -->
+  <link name="chassis">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="250"/>
+      <inertia ixx="258.113354740" ixy="0.0" ixz="0.0" iyy="59.130846112" iyz="0.0" izz="268.195008628"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://cart_sim/models/golf/meshes/chassis.dae" scale="1 1 1"/>
+      </geometry>
+    </visual>
+    <collision name="sub">
+      <origin xyz="0.215994 0 0.246225" rpy="0 0 0"/>
+      <geometry><box size="1 0.6 0.2"/></geometry>
+    </collision>
+    <collision name="subf">
+      <origin xyz="1.17696 0 0.242774" rpy="0 0 0"/>
+      <geometry><box size="0.6 0.55 0.1"/></geometry>
+    </collision>
+    <collision name="subb">
+      <origin xyz="-0.600259 0 0.242774" rpy="0 0 0"/>
+      <geometry><box size="0.6 0.65 0.1"/></geometry>
+    </collision>
+    <collision name="front_chas">
+      <origin xyz="0.862069 0 0.697802" rpy="0 0 0"/>
+      <geometry><box size="0.7 0.5 0.3"/></geometry>
+    </collision>
+    <collision name="bumper">
+      <origin xyz="1.18666 -0.00473 0.394144" rpy="0 0 0"/>
+      <geometry><box size="0.2 0.35 0.2"/></geometry>
+    </collision>
+    <collision name="back_chas">
+      <origin xyz="-0.558996 0 0.631874" rpy="0 0 0"/>
+      <geometry><box size="1.2 0.7 0.15"/></geometry>
+    </collision>
+    <collision name="back_bumper">
+      <origin xyz="-1.06928 0 0.409309" rpy="0 0 0"/>
+      <geometry><box size="0.25 0.8 0.3"/></geometry>
+    </collision>
+    <collision name="seats">
+      <origin xyz="-0.453409 0 0.965925" rpy="0 0 0"/>
+      <geometry><box size="0.13 0.7 0.5"/></geometry>
+    </collision>
+    <collision name="roof">
+      <origin xyz="-0.301688 0 1.81143" rpy="0 0 0"/>
+      <geometry><box size="2.2 1.3 0.1"/></geometry>
+    </collision>
+    <collision name="steering">
+      <origin xyz="0.472249 0.251507 0.94451" rpy="0 -0.6981317008 0"/>
+      <geometry><cylinder length="0.4" radius="0.035"/></geometry>
+    </collision>
+  </link>
+
+  <!-- ===================== Tekerler ===================== -->
+  <xacro:macro name="wheel_link" params="name">
+    <link name="${name}">
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="11"/>
+        <inertia ixx="0.22" ixy="0.0" ixz="0.0" iyy="0.36" iyz="0.0" izz="0.22"/>
+      </inertial>
+      <visual>
+        <geometry><mesh filename="package://cart_sim/models/golf/meshes/whl.dae" scale="1 1 1"/></geometry>
+      </visual>
+      <collision name="${name}_collision">
+        <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+        <geometry><cylinder length="0.202" radius="0.2575"/></geometry>
+      </collision>
+    </link>
+  </xacro:macro>
+  <xacro:wheel_link name="front_left_wheel"/>
+  <xacro:wheel_link name="front_right_wheel"/>
+  <xacro:wheel_link name="rear_left_wheel"/>
+  <xacro:wheel_link name="rear_right_wheel"/>
+
+  <link name="fl_axle">
+    <inertial>
+      <mass value="1"/>
+      <origin xyz="0 0 0"/>
+      <inertia ixx="0.04" ixy="0.0" ixz="0.0" iyy="0.04" iyz="0.0" izz="0.04"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://cart_sim/models/golf/meshes/susp.dae" scale="1 1 1"/></geometry>
+    </visual>
+  </link>
+
+  <link name="fr_axle">
+    <inertial>
+      <mass value="1"/>
+      <origin xyz="0 0 0"/>
+      <inertia ixx="0.04" ixy="0.0" ixz="0.0" iyy="0.04" iyz="0.0" izz="0.04"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 3.14"/>
+      <geometry><mesh filename="package://cart_sim/models/golf/meshes/susp.dae" scale="1 1 1"/></geometry>
+    </visual>
+  </link>
+
+  <link name="steering_wheel">
+    <inertial>
+      <mass value="1.0"/>
+      <inertia ixx="0.14583300" ixy="0.0" ixz="0.0" iyy="0.14583300" iyz="0.0" izz="0.125"/>
+    </inertial>
+    <visual>
+      <geometry><mesh filename="package://cart_sim/models/golf/meshes/steer.dae" scale="1 1 1"/></geometry>
+    </visual>
+  </link>
+
+  <joint name="steering_joint" type="continuous">
+    <origin xyz="0.287517 0.252014 1.16092" rpy="0 -0.6981317008 0"/>
+    <parent link="chassis"/>
+    <child link="steering_wheel"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14" upper="3.14" effort="10000000" velocity="1000000"/>
+  </joint>
+
+  <joint name="front_left_steer_joint" type="revolute">
+    <parent link="chassis"/>
+    <child link="fl_axle"/>
+    <origin xyz="0.997567 0.464828 0.284127" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <dynamics damping="0.5" friction="0.1"/>
+    <limit lower="-0.6109" upper="0.6109" effort="10000000" velocity="1000000"/>
+  </joint>
+
+  <joint name="front_right_steer_joint" type="revolute">
+    <parent link="chassis"/>
+    <child link="fr_axle"/>
+    <origin xyz="0.997567 -0.464828 0.284127" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <dynamics damping="0.5" friction="0.1"/>
+    <limit lower="-0.6109" upper="0.6109" effort="10000000" velocity="1000000"/>
+  </joint>
+
+  <joint type="continuous" name="front_left_wheel_joint">
+    <parent link="fl_axle"/>
+    <child link="front_left_wheel"/>
+    <origin xyz="0.0001 0.045269 -0.009017" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <dynamics damping="1.0" friction="2.0"/>
+  </joint>
+
+  <joint type="continuous" name="front_right_wheel_joint">
+    <parent link="fr_axle"/>
+    <child link="front_right_wheel"/>
+    <origin xyz="0.0001 -0.045269 -0.009017" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <dynamics damping="1.0" friction="2.0"/>
+  </joint>
+
+  <joint type="continuous" name="rear_left_wheel_joint">
+    <origin xyz="-0.601769 0.53556 0.272108" rpy="0 0 0"/>
+    <parent link="chassis"/>
+    <child link="rear_left_wheel"/>
+    <axis xyz="0 1 0"/>
+    <dynamics damping="1.0" friction="2.0"/>
+  </joint>
+
+  <joint type="continuous" name="rear_right_wheel_joint">
+    <origin xyz="-0.601769 -0.53556 0.272108" rpy="0 0 0"/>
+    <parent link="chassis"/>
+    <child link="rear_right_wheel"/>
+    <axis xyz="0 1 0"/>
+    <dynamics damping="1.0" friction="2.0"/>
+  </joint>
+
+  <!-- ===================== ZED2 stereo kamera ===================== -->
+  <link name="zed2_camera_link">
+    <inertial>
+      <mass value="0.5"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <inertia ixx="0.001" ixy="0.0" ixz="0.0" iyy="0.001" iyz="0.0" izz="0.001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="1.5707 0 1.5707"/>
+      <geometry>
+        <mesh filename="package://cart_sim/models/golf/meshes/zed2_camera.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="zed2_dark_grey"><color rgba="0.2 0.2 0.2 1.0"/></material>
+    </visual>
+  </link>
+
+  <joint name="zed2_camera_joint" type="fixed">
+    <parent link="chassis"/>
+    <child link="zed2_camera_link"/>
+    <origin xyz="1.35 0 1.1" rpy="0 0 0"/>
+  </joint>
+
+  <gazebo reference="zed2_camera_link">
+    <material>Gazebo/DarkGrey</material>
+  </gazebo>
+
+  <!-- Optik frame'ler (z ileri, x sag, y asagi) -->
+  <link name="zed2_left_camera_frame"><inertial><mass value="0.001"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial></link>
+  <joint name="zed2_left_camera_joint" type="fixed">
+    <parent link="zed2_camera_link"/>
+    <child link="zed2_left_camera_frame"/>
+    <origin xyz="0 0.06 0" rpy="0 0 0"/>
+  </joint>
+  <link name="zed2_left_camera_optical_frame"/>
+  <joint name="zed2_left_camera_optical_joint" type="fixed">
+    <parent link="zed2_left_camera_frame"/>
+    <child link="zed2_left_camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.5707963 0 -1.5707963"/>
+  </joint>
+
+  <link name="zed2_right_camera_frame"><inertial><mass value="0.001"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial></link>
+  <joint name="zed2_right_camera_joint" type="fixed">
+    <parent link="zed2_camera_link"/>
+    <child link="zed2_right_camera_frame"/>
+    <origin xyz="0 -0.06 0" rpy="0 0 0"/>
+  </joint>
+  <link name="zed2_right_camera_optical_frame"/>
+  <joint name="zed2_right_camera_optical_joint" type="fixed">
+    <parent link="zed2_right_camera_frame"/>
+    <child link="zed2_right_camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.5707963 0 -1.5707963"/>
+  </joint>
+
+  <!-- DIKKAT: Gazebo sabit eklemli link'leri birlestirirken sensor <pose> etiketini EZER.
+       Bu yuzden her sensor kendi link'ine bagli ve <pose> kullanilmiyor. -->
+  <!-- ZED2 benzeri: 110 derece HFOV, 1280x720, 30 Hz, 12 cm baseline -->
+  <xacro:macro name="zed_eye" params="side baseline">
+    <gazebo reference="zed2_${side}_camera_frame">
+      <sensor type="camera" name="zed2_${side}">
+        <always_on>true</always_on>
+        <update_rate>30.0</update_rate>
+        <camera name="${side}">
+          <horizontal_fov>1.91986</horizontal_fov>
+          <image><width>1280</width><height>720</height><format>R8G8B8</format></image>
+          <clip><near>0.3</near><far>20.0</far></clip>
+          <noise><type>gaussian</type><mean>0.0</mean><stddev>0.007</stddev></noise>
+        </camera>
+        <plugin name="zed2_${side}_controller" filename="libgazebo_ros_camera.so">
+          <ros><namespace>zed2</namespace></ros>
+          <camera_name>${side}</camera_name>
+          <frame_name>zed2_${side}_camera_optical_frame</frame_name>
+          <hack_baseline>${baseline}</hack_baseline>
+        </plugin>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+  <!-- /zed2/left/image_raw , /zed2/left/camera_info -->
+  <xacro:zed_eye side="left" baseline="0.0"/>
+  <!-- /zed2/right/image_raw , /zed2/right/camera_info (P[3] = -fx*0.12) -->
+  <xacro:zed_eye side="right" baseline="0.12"/>
+
+  <!-- Derinlik: sol goz ile ayni yerde. Performans icin 640x360 @ 15 Hz
+       /zed2/rgb/image_raw, /zed2/depth/image_raw, /zed2/point_cloud/cloud_registered -->
+  <xacro:if value="$(arg use_depth)">
+    <gazebo reference="zed2_left_camera_frame">
+      <sensor type="depth" name="zed2_depth_sensor">
+        <always_on>true</always_on>
+        <update_rate>15.0</update_rate>
+        <camera name="zed2_depth">
+          <horizontal_fov>1.91986</horizontal_fov>
+          <image><width>640</width><height>360</height><format>R8G8B8</format></image>
+          <clip><near>0.3</near><far>20.0</far></clip>
+          <noise><type>gaussian</type><mean>0.0</mean><stddev>0.01</stddev></noise>
+        </camera>
+        <plugin name="zed2_depth_controller" filename="libgazebo_ros_camera.so">
+          <ros>
+            <namespace>zed2</namespace>
+            <remapping>zed2_depth/image_raw:=rgb/image_raw</remapping>
+            <remapping>zed2_depth/camera_info:=rgb/camera_info</remapping>
+            <remapping>zed2_depth/depth/image_raw:=depth/image_raw</remapping>
+            <remapping>zed2_depth/depth/camera_info:=depth/camera_info</remapping>
+            <remapping>zed2_depth/points:=point_cloud/cloud_registered</remapping>
+          </ros>
+          <camera_name>zed2_depth</camera_name>
+          <frame_name>zed2_left_camera_optical_frame</frame_name>
+          <min_depth>0.3</min_depth>
+          <max_depth>20.0</max_depth>
+        </plugin>
+      </sensor>
+    </gazebo>
+  </xacro:if>
+
+  <!-- On kamera (serit/levha ekibi icin, eski topic adi korundu):
+       /cart/front_camera/image_raw -->
+  <xacro:if value="$(arg use_front_camera)">
+    <link name="front_camera_link_optical"/>
+    <joint name="front_camera_optical_joint" type="fixed">
+      <parent link="zed2_camera_link"/>
+      <child link="front_camera_link_optical"/>
+      <origin xyz="0 0 0" rpy="-1.5707963 0 -1.5707963"/>
+    </joint>
+    <gazebo reference="zed2_camera_link">
+      <sensor type="camera" name="front_camera_sensor">
+        <always_on>true</always_on>
+        <update_rate>30.0</update_rate>
+        <camera name="front_camera">
+          <horizontal_fov>1.91986</horizontal_fov>
+          <image><width>1280</width><height>720</height><format>R8G8B8</format></image>
+          <clip><near>0.3</near><far>20.0</far></clip>
+          <noise><type>gaussian</type><mean>0.0</mean><stddev>0.007</stddev></noise>
+        </camera>
+        <plugin name="front_camera_controller" filename="libgazebo_ros_camera.so">
+          <ros><namespace>cart</namespace></ros>
+          <camera_name>front_camera</camera_name>
+          <frame_name>front_camera_link_optical</frame_name>
+        </plugin>
+      </sensor>
+    </gazebo>
+  </xacro:if>
+
+  <!-- ===================== IMU (WT901 benzeri, 100 Hz) : /imu ===================== -->
+  <!-- Not: montaj yeri orijinal dosyadan (sasiye gore 1 1 1). Gercek montaj olculunce guncellenecek. -->
+  <joint name="imu_joint" type="fixed">
+    <parent link="chassis"/>
+    <child link="imu_link"/>
+    <origin xyz="1 1 1" rpy="0 0 0"/>
+  </joint>
+  <link name="imu_link">
+    <inertial>
+      <mass value="0.1"/>
+      <origin xyz="0 0 0"/>
+      <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+    </inertial>
+  </link>
+  <gazebo reference="imu_link">
+    <gravity>true</gravity>
+    <sensor name="imu_sensor" type="imu">
+      <always_on>true</always_on>
+      <update_rate>100</update_rate>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0</mean><stddev>0.02</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>0.02</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>0.02</stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+      <plugin filename="libgazebo_ros_imu_sensor.so" name="imu_plugin">
+        <ros><remapping>~/out:=/imu</remapping></ros>
+        <frame_name>imu_link</frame_name>
+        <initial_orientation_as_reference>false</initial_orientation_as_reference>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+  <!-- ===================== GPS (ZED-F9P RTK benzeri, 10 Hz) ===================== -->
+  <!-- /gps/fix (sensor_msgs/NavSatFix), /gps/vel. Anten tavanda. -->
+  <joint name="gps_joint" type="fixed">
+    <parent link="chassis"/>
+    <child link="gps_link"/>
+    <origin xyz="-0.3 0 1.9" rpy="0 0 0"/>
+  </joint>
+  <link name="gps_link"><inertial><mass value="0.001"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial></link>
+  <gazebo reference="gps_link">
+    <sensor name="gps_sensor" type="gps">
+      <always_on>true</always_on>
+      <update_rate>10</update_rate>
+      <gps>
+        <position_sensing>
+          <horizontal><noise type="gaussian"><mean>0</mean><stddev>0.02</stddev></noise></horizontal>
+          <vertical><noise type="gaussian"><mean>0</mean><stddev>0.04</stddev></noise></vertical>
+        </position_sensing>
+      </gps>
+      <plugin name="gps_plugin" filename="libgazebo_ros_gps_sensor.so">
+        <ros>
+          <namespace>gps</namespace>
+          <remapping>~/out:=fix</remapping>
+          <remapping>~/vel:=vel</remapping>
+        </ros>
+        <frame_name>gps_link</frame_name>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+  <!-- ===================== LiDAR (opsiyonel, VLP-16) ===================== -->
+  <!-- use_lidar:=true icin: sudo apt install ros-humble-velodyne-description ros-humble-velodyne-gazebo-plugins -->
+  <xacro:if value="$(arg use_lidar)">
+    <link name="lidar_link">
+      <visual>
+        <geometry><box size="0.1 0.1 0.1"/></geometry>
+      </visual>
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="1.0"/>
+        <inertia ixx="0.01" ixy="0.0" ixz="0.0" iyy="0.01" iyz="0.0" izz="0.01"/>
+      </inertial>
+    </link>
+    <joint name="lidar_to_body" type="fixed">
+      <parent link="chassis"/>
+      <child link="lidar_link"/>
+      <origin rpy="0 0.02 0" xyz="0.9 0 0.92"/>
+    </joint>
+    <link name="velodyne_base_link">
+      <inertial>
+        <mass value="0.83"/>
+        <origin xyz="0 0 0"/>
+        <inertia ixx="0.000908059425" ixy="0" ixz="0" iyy="0.000908059425" iyz="0" izz="0.0011049624"/>
+      </inertial>
+      <visual><geometry><mesh filename="package://velodyne_description/meshes/VLP16_base_1.dae"/></geometry></visual>
+      <visual><geometry><mesh filename="package://velodyne_description/meshes/VLP16_base_2.dae"/></geometry></visual>
+      <collision>
+        <origin rpy="0 0 0" xyz="0 0 0.03585"/>
+        <geometry><cylinder length="0.0717" radius="0.0516"/></geometry>
+      </collision>
+    </link>
+    <joint name="velodyne_base_mount_joint" type="fixed">
+      <origin rpy="0 0 0" xyz="0 0 0.05"/>
+      <parent link="lidar_link"/>
+      <child link="velodyne_base_link"/>
+    </joint>
+    <link name="velodyne">
+      <inertial>
+        <mass value="0.01"/>
+        <origin xyz="0 0 0"/>
+        <inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 -0.0377"/>
+        <geometry><mesh filename="package://velodyne_description/meshes/VLP16_scan.dae"/></geometry>
+      </visual>
+    </link>
+    <joint name="velodyne_base_scan_joint" type="fixed">
+      <origin rpy="0 0 0" xyz="0 0 0.0377"/>
+      <parent link="velodyne_base_link"/>
+      <child link="velodyne"/>
+    </joint>
+    <gazebo reference="velodyne">
+      <sensor name="velodyne-VLP16" type="gpu_ray">
+        <pose>0 0 0 0 0 0</pose>
+        <visualize>false</visualize>
+        <update_rate>10</update_rate>
+        <ray>
+          <scan>
+            <horizontal>
+              <samples>440</samples><resolution>1</resolution>
+              <min_angle>-1.57</min_angle><max_angle>1.57</max_angle>
+            </horizontal>
+            <vertical>
+              <samples>16</samples><resolution>1</resolution>
+              <min_angle>-0.261799387799</min_angle><max_angle>0.261799387799</max_angle>
+            </vertical>
+          </scan>
+          <range><min>0.3</min><max>131.0</max><resolution>0.001</resolution></range>
+          <noise><type>gaussian</type><mean>0.0</mean><stddev>0.0</stddev></noise>
+        </ray>
+        <!-- /cart/center_laser/scan (sensor_msgs/PointCloud2) -->
+        <plugin name="gazebo_ros_laser_controller" filename="libgazebo_ros_velodyne_laser.so">
+          <ros><remapping>~/out:=/cart/center_laser/scan</remapping></ros>
+          <frame_name>velodyne</frame_name>
+          <organize_cloud>false</organize_cloud>
+          <min_range>0.9</min_range>
+          <max_range>100.0</max_range>
+          <gaussian_noise>0.008</gaussian_noise>
+        </plugin>
+      </sensor>
+    </gazebo>
+  </xacro:if>
+
+</robot>

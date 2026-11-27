@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>cart_sim</name>
+  <version>0.2.0</version>
+  <description>TALOS autonomous cart simulation - ROS 2 Humble + Gazebo 11 port (Demetal-YZT)</description>
+  <maintainer email="demetal@todo.todo">Demetal-YZT</maintainer>
+  <license>NONE</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>gazebo_dev</depend>
+  <depend>gazebo_ros</depend>
+  <depend>cart_sim_msgs</depend>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>gazebo_plugins</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>xacro</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+    <gazebo_ros gazebo_model_path="${prefix}/models"/>
+  </export>
+</package>

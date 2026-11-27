@@ -1,0 +1,268 @@
+[INFO] [launch]: All log files can be found below /home/th3g3ntl3man/.ros/log/2026-11-26-21-57-53-909392-th3g3ntl3man-40445
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [gzserver-1]: process started with pid [40447]
+[INFO] [robot_state_publisher-2]: process started with pid [40449]
+[INFO] [spawn_entity.py-3]: process started with pid [40451]
+[INFO] [static_transform_publisher-4]: process started with pid [40453]
+[INFO] [wheel_odometry.py-5]: process started with pid [40455]
+[INFO] [ekf_node-6]: process started with pid [40457]
+[INFO] [odom_eval.py-7]: process started with pid [40459]
+[INFO] [odom_eval.py-8]: process started with pid [40461]
+[static_transform_publisher-4] [INFO] [1795719474.182479492] [static_transform_publisher_0wSF0TlLOYQaukwq]: Spinning until stopped - publishing transform
+[static_transform_publisher-4] translation: ('0.000000', '0.000000', '0.000000')
+[static_transform_publisher-4] rotation: ('0.000000', '0.000000', '0.000000', '1.000000')
+[static_transform_publisher-4] from 'map' to 'odom'
+[robot_state_publisher-2] [INFO] [1795719474.185922250] [robot_state_publisher]: got segment base_link
+[robot_state_publisher-2] [INFO] [1795719474.185993656] [robot_state_publisher]: got segment chassis
+[robot_state_publisher-2] [INFO] [1795719474.185998541] [robot_state_publisher]: got segment fl_axle
+[robot_state_publisher-2] [INFO] [1795719474.186001853] [robot_state_publisher]: got segment fr_axle
+[robot_state_publisher-2] [INFO] [1795719474.186004414] [robot_state_publisher]: got segment front_left_wheel
+[robot_state_publisher-2] [INFO] [1795719474.186007268] [robot_state_publisher]: got segment front_right_wheel
+[robot_state_publisher-2] [INFO] [1795719474.186009839] [robot_state_publisher]: got segment gps_link
+[robot_state_publisher-2] [INFO] [1795719474.186012350] [robot_state_publisher]: got segment imu_link
+[robot_state_publisher-2] [INFO] [1795719474.186014736] [robot_state_publisher]: got segment rear_left_wheel
+[robot_state_publisher-2] [INFO] [1795719474.186017310] [robot_state_publisher]: got segment rear_right_wheel
+[robot_state_publisher-2] [INFO] [1795719474.186019785] [robot_state_publisher]: got segment steering_wheel
+[robot_state_publisher-2] [INFO] [1795719474.186022267] [robot_state_publisher]: got segment zed2_camera_link
+[robot_state_publisher-2] [INFO] [1795719474.186024658] [robot_state_publisher]: got segment zed2_left_camera_frame
+[robot_state_publisher-2] [INFO] [1795719474.186027256] [robot_state_publisher]: got segment zed2_left_camera_optical_frame
+[robot_state_publisher-2] [INFO] [1795719474.186030047] [robot_state_publisher]: got segment zed2_right_camera_frame
+[robot_state_publisher-2] [INFO] [1795719474.186034674] [robot_state_publisher]: got segment zed2_right_camera_optical_frame
+[gzserver-1] Gazebo multi-robot simulator, version 11.10.2
+[gzserver-1] Copyright (C) 2012 Open Source Robotics Foundation.
+[gzserver-1] Released under the Apache 2 License.
+[gzserver-1] http://gazebosim.org
+[gzserver-1] 
+[odom_eval.py-8] [INFO] [1795719474.379369217] [odom_eval_ekf]: Karsilastirma: /odometry/filtered vs ground truth -> /home/th3g3ntl3man/Desktop/Dematal-YZT/mergen_ws/results/eval_20261126_2157
+[odom_eval.py-7] [INFO] [1795719474.398138843] [odom_eval_wheel]: Karsilastirma: /wheel/odometry vs ground truth -> /home/th3g3ntl3man/Desktop/Dematal-YZT/mergen_ws/results/eval_20261126_2157
+[wheel_odometry.py-5] [INFO] [1795719474.434020597] [wheel_odometry]: Tekerlek odometrisi: r=0.2575 m, iz=1.07112 m, joint=(rear_left_wheel_joint, rear_right_wheel_joint), publish_tf=False
+[spawn_entity.py-3] [INFO] [1795719474.449926330] [spawn_entity]: Spawn Entity started
+[spawn_entity.py-3] [INFO] [1795719474.450075593] [spawn_entity]: Loading entity published on topic robot_description
+[spawn_entity.py-3] [INFO] [1795719474.451115489] [spawn_entity]: Waiting for entity xml on robot_description
+[spawn_entity.py-3] [INFO] [1795719474.462099621] [spawn_entity]: Waiting for service /spawn_entity, timeout = 30
+[spawn_entity.py-3] [INFO] [1795719474.462247112] [spawn_entity]: Waiting for service /spawn_entity
+[gzserver-1] [1;33m[Wrn] [gazebo_ros_init.cpp:178] [0m[1;33m
+[gzserver-1] #     # ####### ####### ###  #####  #######
+[gzserver-1] ##    # #     #    #     #  #     # #
+[gzserver-1] # #   # #     #    #     #  #       #
+[gzserver-1] #  #  # #     #    #     #  #       #####
+[gzserver-1] #   # # #     #    #     #  #       #
+[gzserver-1] #    ## #     #    #     #  #     # #
+[gzserver-1] #     # #######    #    ###  #####  #######
+[gzserver-1] 
+[gzserver-1] This version of Gazebo, now called Gazebo classic, reaches end-of-life
+[gzserver-1] in January 2025. Users are highly encouraged to migrate to the new Gazebo
+[gzserver-1] using our migration guides (https://gazebosim.org/docs/latest/gazebo_classic_migration?utm_source=gazebo_ros_pkgs&utm_medium=cli)
+[gzserver-1] 
+[gzserver-1] [0m[1;33m
+[spawn_entity.py-3] [INFO] [1795719474.964579441] [spawn_entity]: Calling service /spawn_entity
+[gzserver-1] [1;32m[Msg] [0m[1;32mWaiting for master.[0m[1;32m
+[gzserver-1] [0m[1;32m[0m[1;32m[0m[1;32m[Msg] [0m[1;32mConnected to gazebo master @ [0m[1;32mhttp://127.0.0.1:11345[0m[1;32m
+[gzserver-1] [0m[1;32m[0m[1;32m[0m[1;32m[Msg] [0m[1;32mPublicized address: [0m[1;32m10.94.55.131[0m[1;32m
+[gzserver-1] [0m[1;32m[0m[1;32m[0m[1;32m[Msg] [0m[1;32mLoading world file [[0m[1;32m/home/th3g3ntl3man/Desktop/Dematal-YZT/mergen_ws/install/cart_sim/share/cart_sim/worlds/flat.world[0m[1;32m][0m[1;32m
+[gzserver-1] [0m[1;33m[0m[1;33m[0m[1;33m[Wrn] [Event.cc:61] [0m[1;33mWarning: Deleting a connection right after creation. [0m[1;33mMake sure to save the ConnectionPtr from a Connect call
+[gzserver-1] [0m[INFO] [1795719475.671830324] [zed2.zed2_left_controller]: Publishing camera info to [/zed2/left/camera_info]
+[spawn_entity.py-3] [INFO] [1795719475.678044532] [spawn_entity]: Spawn status: SpawnEntity: Successfully spawned entity [golf]
+[gzserver-1] [INFO] [1795719475.684235716] [zed2.zed2_right_controller]: Publishing camera info to [/zed2/right/camera_info]
+[gzserver-1] [1;33m[Wrn] [CartPlugin.cc:356] [0m[1;33mCartPlugin loading params[0m[1;33m
+[gzserver-1] [0m[1;33m[0m[1;33m[0m[INFO] [1795719475.802053146] [cartplugin]: CartPlugin hazir: /cart (cart_sim_msgs/CartControl) dinleniyor
+[INFO] [spawn_entity.py-3]: process has finished cleanly [pid 40451]
+[gzserver-1] [INFO] [1795719475.811440707] [joint_state_publisher]: Going to publish joint [rear_right_wheel_joint]
+[gzserver-1] [INFO] [1795719475.811473193] [joint_state_publisher]: Going to publish joint [rear_left_wheel_joint]
+[gzserver-1] [INFO] [1795719475.811478209] [joint_state_publisher]: Going to publish joint [front_right_wheel_joint]
+[gzserver-1] [INFO] [1795719475.811482071] [joint_state_publisher]: Going to publish joint [front_left_wheel_joint]
+[gzserver-1] [INFO] [1795719475.811485915] [joint_state_publisher]: Going to publish joint [front_right_steer_joint]
+[gzserver-1] [INFO] [1795719475.811489469] [joint_state_publisher]: Going to publish joint [front_left_steer_joint]
+[gzserver-1] [INFO] [1795719475.811493782] [joint_state_publisher]: Going to publish joint [steering_joint]
+[odom_eval.py-8] [INFO] [1795719476.525896175] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.01 deg
+[odom_eval.py-7] [INFO] [1795719476.526332936] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.02 deg
+[odom_eval.py-8] [INFO] [1795719477.527975665] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[odom_eval.py-7] [INFO] [1795719477.528301693] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.05 deg
+[odom_eval.py-7] [INFO] [1795719478.529160114] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.06 deg
+[odom_eval.py-8] [INFO] [1795719478.529772308] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[odom_eval.py-8] [INFO] [1795719479.531373863] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.02 deg
+[odom_eval.py-7] [INFO] [1795719479.531416220] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.08 deg
+[odom_eval.py-8] [INFO] [1795719480.531097732] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.02 deg
+[odom_eval.py-7] [INFO] [1795719480.531148828] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.10 deg
+[odom_eval.py-7] [INFO] [1795719481.531951303] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.11 deg
+[odom_eval.py-8] [INFO] [1795719481.532292618] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.02 deg
+[odom_eval.py-7] [INFO] [1795719482.533305846] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.09 deg
+[odom_eval.py-8] [INFO] [1795719482.533525003] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.02 deg
+[odom_eval.py-7] [INFO] [1795719483.534956704] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.12 deg
+[odom_eval.py-8] [INFO] [1795719483.535235018] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.01 deg
+[odom_eval.py-7] [INFO] [1795719484.535898652] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.14 deg
+[odom_eval.py-8] [INFO] [1795719484.535967968] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.02 deg
+[odom_eval.py-7] [INFO] [1795719485.536352413] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.17 deg
+[odom_eval.py-8] [INFO] [1795719485.536362128] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.02 deg
+[odom_eval.py-8] [INFO] [1795719486.538556641] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= -0.02 deg
+[odom_eval.py-7] [INFO] [1795719486.538601978] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.00 m ( nan%) max= 0.00 m | yaw hatasi= +0.20 deg
+[odom_eval.py-7] [INFO] [1795719487.539018220] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.19 deg
+[odom_eval.py-8] [INFO] [1795719487.539471204] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= -0.01 deg
+[odom_eval.py-7] [INFO] [1795719488.541603472] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.18 deg
+[odom_eval.py-8] [INFO] [1795719488.541682511] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= -0.01 deg
+[odom_eval.py-7] [INFO] [1795719489.542269945] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.20 deg
+[odom_eval.py-8] [INFO] [1795719489.542466844] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= -0.03 deg
+[odom_eval.py-8] [INFO] [1795719490.544393229] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= -0.02 deg
+[odom_eval.py-7] [INFO] [1795719490.544508175] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.19 deg
+[odom_eval.py-7] [INFO] [1795719491.547056502] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.16 deg
+[odom_eval.py-8] [INFO] [1795719491.547114593] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= -0.02 deg
+[odom_eval.py-7] [INFO] [1795719492.549047853] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.19 deg
+[odom_eval.py-8] [INFO] [1795719492.549771498] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= -0.01 deg
+[odom_eval.py-8] [INFO] [1795719493.549064177] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.01 deg
+[odom_eval.py-7] [INFO] [1795719493.549731182] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.22 deg
+[odom_eval.py-8] [INFO] [1795719494.551316326] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.02 deg
+[odom_eval.py-7] [INFO] [1795719494.551715632] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.21 deg
+[odom_eval.py-8] [INFO] [1795719495.554342867] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.01 deg
+[odom_eval.py-7] [INFO] [1795719495.554549259] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.19 deg
+[odom_eval.py-8] [INFO] [1795719496.555028694] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.03 deg
+[odom_eval.py-7] [INFO] [1795719496.555553222] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.16 deg
+[odom_eval.py-7] [INFO] [1795719497.556178399] [odom_eval_wheel]: [wheel] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.14 deg
+[odom_eval.py-8] [INFO] [1795719497.556648786] [odom_eval_ekf]: [  ekf] yol=   0.0 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.06 deg
+[odom_eval.py-7] [INFO] [1795719498.558217290] [odom_eval_wheel]: [wheel] yol=   0.3 m | konum hatasi= 0.02 m ( nan%) max= 0.02 m | yaw hatasi= -0.14 deg
+[odom_eval.py-8] [INFO] [1795719498.559034886] [odom_eval_ekf]: [  ekf] yol=   0.3 m | konum hatasi= 0.01 m ( nan%) max= 0.01 m | yaw hatasi= +0.10 deg
+[odom_eval.py-8] [INFO] [1795719499.560526774] [odom_eval_ekf]: [  ekf] yol=   3.3 m | konum hatasi= 0.03 m ( 1.0%) max= 0.03 m | yaw hatasi= +0.18 deg
+[odom_eval.py-7] [INFO] [1795719499.560822493] [odom_eval_wheel]: [wheel] yol=   3.3 m | konum hatasi= 0.05 m ( 1.6%) max= 0.05 m | yaw hatasi= -0.05 deg
+[odom_eval.py-8] [INFO] [1795719500.561840512] [odom_eval_ekf]: [  ekf] yol=   7.8 m | konum hatasi= 0.05 m ( 0.6%) max= 0.05 m | yaw hatasi= +0.31 deg
+[odom_eval.py-7] [INFO] [1795719500.562255526] [odom_eval_wheel]: [wheel] yol=   7.8 m | konum hatasi= 0.06 m ( 0.7%) max= 0.06 m | yaw hatasi= +0.05 deg
+[odom_eval.py-7] [INFO] [1795719501.562580613] [odom_eval_wheel]: [wheel] yol=  12.4 m | konum hatasi= 0.06 m ( 0.5%) max= 0.06 m | yaw hatasi= +0.15 deg
+[odom_eval.py-8] [INFO] [1795719501.563047814] [odom_eval_ekf]: [  ekf] yol=  12.4 m | konum hatasi= 0.07 m ( 0.6%) max= 0.07 m | yaw hatasi= +0.41 deg
+[odom_eval.py-8] [INFO] [1795719502.564498554] [odom_eval_ekf]: [  ekf] yol=  17.0 m | konum hatasi= 0.11 m ( 0.6%) max= 0.11 m | yaw hatasi= +0.52 deg
+[odom_eval.py-7] [INFO] [1795719502.564768382] [odom_eval_wheel]: [wheel] yol=  17.0 m | konum hatasi= 0.07 m ( 0.4%) max= 0.07 m | yaw hatasi= +0.25 deg
+[odom_eval.py-8] [INFO] [1795719503.565850895] [odom_eval_ekf]: [  ekf] yol=  21.6 m | konum hatasi= 0.15 m ( 0.7%) max= 0.15 m | yaw hatasi= +0.61 deg
+[odom_eval.py-7] [INFO] [1795719503.565850957] [odom_eval_wheel]: [wheel] yol=  21.6 m | konum hatasi= 0.09 m ( 0.4%) max= 0.09 m | yaw hatasi= +0.35 deg
+[odom_eval.py-8] [INFO] [1795719504.567115443] [odom_eval_ekf]: [  ekf] yol=  26.1 m | konum hatasi= 0.20 m ( 0.8%) max= 0.20 m | yaw hatasi= +0.71 deg
+[odom_eval.py-7] [INFO] [1795719504.567814649] [odom_eval_wheel]: [wheel] yol=  26.1 m | konum hatasi= 0.11 m ( 0.4%) max= 0.11 m | yaw hatasi= +0.46 deg
+[odom_eval.py-8] [INFO] [1795719505.568053264] [odom_eval_ekf]: [  ekf] yol=  30.7 m | konum hatasi= 0.26 m ( 0.9%) max= 0.26 m | yaw hatasi= +0.78 deg
+[odom_eval.py-7] [INFO] [1795719505.568456904] [odom_eval_wheel]: [wheel] yol=  30.7 m | konum hatasi= 0.14 m ( 0.5%) max= 0.14 m | yaw hatasi= +0.27 deg
+[odom_eval.py-8] [INFO] [1795719506.569918263] [odom_eval_ekf]: [  ekf] yol=  35.3 m | konum hatasi= 0.33 m ( 0.9%) max= 0.33 m | yaw hatasi= +0.80 deg
+[odom_eval.py-7] [INFO] [1795719506.569991132] [odom_eval_wheel]: [wheel] yol=  35.3 m | konum hatasi= 0.14 m ( 0.4%) max= 0.15 m | yaw hatasi= -0.54 deg
+[odom_eval.py-7] [INFO] [1795719507.570789047] [odom_eval_wheel]: [wheel] yol=  39.9 m | konum hatasi= 0.11 m ( 0.3%) max= 0.15 m | yaw hatasi= -1.35 deg
+[odom_eval.py-8] [INFO] [1795719507.570801298] [odom_eval_ekf]: [  ekf] yol=  39.9 m | konum hatasi= 0.39 m ( 1.0%) max= 0.39 m | yaw hatasi= +0.80 deg
+[odom_eval.py-8] [INFO] [1795719508.571399807] [odom_eval_ekf]: [  ekf] yol=  44.1 m | konum hatasi= 0.45 m ( 1.0%) max= 0.45 m | yaw hatasi= +0.68 deg
+[odom_eval.py-7] [INFO] [1795719508.571734490] [odom_eval_wheel]: [wheel] yol=  44.1 m | konum hatasi= 0.13 m ( 0.3%) max= 0.15 m | yaw hatasi= -1.59 deg
+[odom_eval.py-7] [INFO] [1795719509.573270723] [odom_eval_wheel]: [wheel] yol=  46.8 m | konum hatasi= 0.18 m ( 0.4%) max= 0.18 m | yaw hatasi= -1.25 deg
+[odom_eval.py-8] [INFO] [1795719509.573735409] [odom_eval_ekf]: [  ekf] yol=  46.8 m | konum hatasi= 0.52 m ( 1.1%) max= 0.52 m | yaw hatasi= +0.56 deg
+[odom_eval.py-8] [INFO] [1795719510.574639569] [odom_eval_ekf]: [  ekf] yol=  49.5 m | konum hatasi= 0.60 m ( 1.2%) max= 0.60 m | yaw hatasi= +0.42 deg
+[odom_eval.py-7] [INFO] [1795719510.574649651] [odom_eval_wheel]: [wheel] yol=  49.5 m | konum hatasi= 0.15 m ( 0.3%) max= 0.18 m | yaw hatasi= +0.03 deg
+[odom_eval.py-8] [INFO] [1795719511.577261880] [odom_eval_ekf]: [  ekf] yol=  52.1 m | konum hatasi= 0.65 m ( 1.2%) max= 0.65 m | yaw hatasi= +0.31 deg
+[odom_eval.py-7] [INFO] [1795719511.578047855] [odom_eval_wheel]: [wheel] yol=  52.1 m | konum hatasi= 0.12 m ( 0.2%) max= 0.18 m | yaw hatasi= +0.12 deg
+[odom_eval.py-7] [INFO] [1795719512.578698000] [odom_eval_wheel]: [wheel] yol=  54.7 m | konum hatasi= 0.10 m ( 0.2%) max= 0.18 m | yaw hatasi= -0.71 deg
+[odom_eval.py-8] [INFO] [1795719512.579442593] [odom_eval_ekf]: [  ekf] yol=  54.7 m | konum hatasi= 0.71 m ( 1.3%) max= 0.71 m | yaw hatasi= -0.41 deg
+[odom_eval.py-7] [INFO] [1795719513.581828804] [odom_eval_wheel]: [wheel] yol=  57.4 m | konum hatasi= 0.15 m ( 0.3%) max= 0.18 m | yaw hatasi= -2.46 deg
+[odom_eval.py-8] [INFO] [1795719513.581832218] [odom_eval_ekf]: [  ekf] yol=  57.4 m | konum hatasi= 0.79 m ( 1.4%) max= 0.79 m | yaw hatasi= -2.20 deg
+[odom_eval.py-8] [INFO] [1795719514.583954303] [odom_eval_ekf]: [  ekf] yol=  60.0 m | konum hatasi= 0.95 m ( 1.6%) max= 0.95 m | yaw hatasi= -3.02 deg
+[odom_eval.py-7] [INFO] [1795719514.584037740] [odom_eval_wheel]: [wheel] yol=  60.0 m | konum hatasi= 0.30 m ( 0.5%) max= 0.30 m | yaw hatasi= -1.78 deg
+[odom_eval.py-8] [INFO] [1795719515.586059353] [odom_eval_ekf]: [  ekf] yol=  62.7 m | konum hatasi= 1.05 m ( 1.7%) max= 1.05 m | yaw hatasi= -3.97 deg
+[odom_eval.py-7] [INFO] [1795719515.586085742] [odom_eval_wheel]: [wheel] yol=  62.7 m | konum hatasi= 0.36 m ( 0.6%) max= 0.36 m | yaw hatasi= -1.69 deg
+[odom_eval.py-8] [INFO] [1795719516.587575871] [odom_eval_ekf]: [  ekf] yol=  65.3 m | konum hatasi= 1.06 m ( 1.6%) max= 1.07 m | yaw hatasi= -4.05 deg
+[odom_eval.py-7] [INFO] [1795719516.588032029] [odom_eval_wheel]: [wheel] yol=  65.3 m | konum hatasi= 0.36 m ( 0.6%) max= 0.37 m | yaw hatasi= -1.67 deg
+[odom_eval.py-8] [INFO] [1795719517.588637707] [odom_eval_ekf]: [  ekf] yol=  67.9 m | konum hatasi= 0.96 m ( 1.4%) max= 1.07 m | yaw hatasi= -4.01 deg
+[odom_eval.py-7] [INFO] [1795719517.588817511] [odom_eval_wheel]: [wheel] yol=  67.9 m | konum hatasi= 0.32 m ( 0.5%) max= 0.37 m | yaw hatasi= -1.66 deg
+[odom_eval.py-7] [INFO] [1795719518.591449246] [odom_eval_wheel]: [wheel] yol=  70.6 m | konum hatasi= 0.26 m ( 0.4%) max= 0.37 m | yaw hatasi= -1.61 deg
+[odom_eval.py-8] [INFO] [1795719518.591733866] [odom_eval_ekf]: [  ekf] yol=  70.6 m | konum hatasi= 0.81 m ( 1.1%) max= 1.07 m | yaw hatasi= -3.93 deg
+[odom_eval.py-7] [INFO] [1795719519.592314765] [odom_eval_wheel]: [wheel] yol=  73.2 m | konum hatasi= 0.19 m ( 0.3%) max= 0.37 m | yaw hatasi= -3.08 deg
+[odom_eval.py-8] [INFO] [1795719519.592417521] [odom_eval_ekf]: [  ekf] yol=  73.2 m | konum hatasi= 0.67 m ( 0.9%) max= 1.07 m | yaw hatasi= -4.02 deg
+[odom_eval.py-7] [INFO] [1795719520.594309649] [odom_eval_wheel]: [wheel] yol=  76.1 m | konum hatasi= 0.07 m ( 0.1%) max= 0.37 m | yaw hatasi= -3.05 deg
+[odom_eval.py-8] [INFO] [1795719520.594393945] [odom_eval_ekf]: [  ekf] yol=  76.1 m | konum hatasi= 0.55 m ( 0.7%) max= 1.07 m | yaw hatasi= -3.21 deg
+[odom_eval.py-7] [INFO] [1795719521.595077847] [odom_eval_wheel]: [wheel] yol=  80.5 m | konum hatasi= 0.19 m ( 0.2%) max= 0.37 m | yaw hatasi= -3.02 deg
+[odom_eval.py-8] [INFO] [1795719521.595079349] [odom_eval_ekf]: [  ekf] yol=  80.5 m | konum hatasi= 0.41 m ( 0.5%) max= 1.07 m | yaw hatasi= -3.19 deg
+[odom_eval.py-7] [INFO] [1795719522.596089146] [odom_eval_wheel]: [wheel] yol=  85.1 m | konum hatasi= 0.42 m ( 0.5%) max= 0.42 m | yaw hatasi= -3.00 deg
+[odom_eval.py-8] [INFO] [1795719522.596181509] [odom_eval_ekf]: [  ekf] yol=  85.1 m | konum hatasi= 0.39 m ( 0.5%) max= 1.07 m | yaw hatasi= -3.17 deg
+[odom_eval.py-8] [INFO] [1795719523.598372014] [odom_eval_ekf]: [  ekf] yol=  89.7 m | konum hatasi= 0.52 m ( 0.6%) max= 1.07 m | yaw hatasi= -3.13 deg
+[odom_eval.py-7] [INFO] [1795719523.598704423] [odom_eval_wheel]: [wheel] yol=  89.7 m | konum hatasi= 0.66 m ( 0.7%) max= 0.66 m | yaw hatasi= -2.97 deg
+[odom_eval.py-7] [INFO] [1795719524.600239301] [odom_eval_wheel]: [wheel] yol=  94.2 m | konum hatasi= 0.90 m ( 1.0%) max= 0.90 m | yaw hatasi= -2.94 deg
+[odom_eval.py-8] [INFO] [1795719524.600534138] [odom_eval_ekf]: [  ekf] yol=  94.2 m | konum hatasi= 0.71 m ( 0.8%) max= 1.07 m | yaw hatasi= -3.10 deg
+[odom_eval.py-7] [INFO] [1795719525.602108708] [odom_eval_wheel]: [wheel] yol=  98.8 m | konum hatasi= 1.13 m ( 1.1%) max= 1.13 m | yaw hatasi= -2.92 deg
+[odom_eval.py-8] [INFO] [1795719525.602912878] [odom_eval_ekf]: [  ekf] yol=  98.8 m | konum hatasi= 0.93 m ( 0.9%) max= 1.07 m | yaw hatasi= -3.07 deg
+[odom_eval.py-7] [INFO] [1795719526.603543064] [odom_eval_wheel]: [wheel] yol= 103.0 m | konum hatasi= 1.33 m ( 1.3%) max= 1.33 m | yaw hatasi= -1.71 deg
+[odom_eval.py-8] [INFO] [1795719526.603874431] [odom_eval_ekf]: [  ekf] yol= 103.0 m | konum hatasi= 1.14 m ( 1.1%) max= 1.14 m | yaw hatasi= -2.24 deg
+[odom_eval.py-7] [INFO] [1795719527.605622322] [odom_eval_wheel]: [wheel] yol= 105.7 m | konum hatasi= 1.34 m ( 1.3%) max= 1.35 m | yaw hatasi= +0.68 deg
+[odom_eval.py-8] [INFO] [1795719527.605637797] [odom_eval_ekf]: [  ekf] yol= 105.7 m | konum hatasi= 1.18 m ( 1.1%) max= 1.18 m | yaw hatasi= -0.51 deg
+[odom_eval.py-7] [INFO] [1795719528.607757526] [odom_eval_wheel]: [wheel] yol= 108.4 m | konum hatasi= 1.35 m ( 1.2%) max= 1.35 m | yaw hatasi= +2.72 deg
+[odom_eval.py-8] [INFO] [1795719528.608342761] [odom_eval_ekf]: [  ekf] yol= 108.4 m | konum hatasi= 1.23 m ( 1.1%) max= 1.23 m | yaw hatasi= +0.73 deg
+[odom_eval.py-8] [INFO] [1795719529.608474628] [odom_eval_ekf]: [  ekf] yol= 111.0 m | konum hatasi= 1.30 m ( 1.2%) max= 1.30 m | yaw hatasi= +0.89 deg
+[odom_eval.py-7] [INFO] [1795719529.608872279] [odom_eval_wheel]: [wheel] yol= 111.0 m | konum hatasi= 1.44 m ( 1.3%) max= 1.44 m | yaw hatasi= +2.79 deg
+[odom_eval.py-7] [INFO] [1795719530.612943674] [odom_eval_wheel]: [wheel] yol= 113.7 m | konum hatasi= 1.58 m ( 1.4%) max= 1.58 m | yaw hatasi= +2.75 deg
+[odom_eval.py-8] [INFO] [1795719530.612973661] [odom_eval_ekf]: [  ekf] yol= 113.7 m | konum hatasi= 1.36 m ( 1.2%) max= 1.36 m | yaw hatasi= +0.84 deg
+[odom_eval.py-7] [INFO] [1795719531.612400357] [odom_eval_wheel]: [wheel] yol= 116.3 m | konum hatasi= 1.69 m ( 1.5%) max= 1.69 m | yaw hatasi= +2.57 deg
+[odom_eval.py-8] [INFO] [1795719531.612400351] [odom_eval_ekf]: [  ekf] yol= 116.3 m | konum hatasi= 1.40 m ( 1.2%) max= 1.40 m | yaw hatasi= +0.76 deg
+[odom_eval.py-7] [INFO] [1795719532.614762077] [odom_eval_wheel]: [wheel] yol= 118.9 m | konum hatasi= 1.70 m ( 1.4%) max= 1.71 m | yaw hatasi= +1.35 deg
+[odom_eval.py-8] [INFO] [1795719532.614904979] [odom_eval_ekf]: [  ekf] yol= 118.9 m | konum hatasi= 1.36 m ( 1.1%) max= 1.40 m | yaw hatasi= +0.80 deg
+[odom_eval.py-8] [INFO] [1795719533.617247709] [odom_eval_ekf]: [  ekf] yol= 121.6 m | konum hatasi= 1.30 m ( 1.1%) max= 1.40 m | yaw hatasi= +0.89 deg
+[odom_eval.py-7] [INFO] [1795719533.617783717] [odom_eval_wheel]: [wheel] yol= 121.6 m | konum hatasi= 1.64 m ( 1.4%) max= 1.71 m | yaw hatasi= +0.65 deg
+[odom_eval.py-8] [INFO] [1795719534.618753747] [odom_eval_ekf]: [  ekf] yol= 124.2 m | konum hatasi= 1.22 m ( 1.0%) max= 1.40 m | yaw hatasi= +1.01 deg
+[odom_eval.py-7] [INFO] [1795719534.619091140] [odom_eval_wheel]: [wheel] yol= 124.2 m | konum hatasi= 1.57 m ( 1.3%) max= 1.71 m | yaw hatasi= +1.02 deg
+[odom_eval.py-8] [INFO] [1795719535.621090188] [odom_eval_ekf]: [  ekf] yol= 126.9 m | konum hatasi= 1.13 m ( 0.9%) max= 1.40 m | yaw hatasi= +2.09 deg
+[odom_eval.py-7] [INFO] [1795719535.621358310] [odom_eval_wheel]: [wheel] yol= 126.9 m | konum hatasi= 1.47 m ( 1.2%) max= 1.71 m | yaw hatasi= +2.50 deg
+[odom_eval.py-8] [INFO] [1795719536.622260664] [odom_eval_ekf]: [  ekf] yol= 129.5 m | konum hatasi= 1.02 m ( 0.8%) max= 1.40 m | yaw hatasi= +3.65 deg
+[odom_eval.py-7] [INFO] [1795719536.622731978] [odom_eval_wheel]: [wheel] yol= 129.5 m | konum hatasi= 1.34 m ( 1.0%) max= 1.71 m | yaw hatasi= +3.44 deg
+[odom_eval.py-7] [INFO] [1795719537.623667262] [odom_eval_wheel]: [wheel] yol= 132.1 m | konum hatasi= 1.29 m ( 1.0%) max= 1.71 m | yaw hatasi= +2.58 deg
+[odom_eval.py-8] [INFO] [1795719537.623828629] [odom_eval_ekf]: [  ekf] yol= 132.1 m | konum hatasi= 0.99 m ( 0.8%) max= 1.40 m | yaw hatasi= +4.63 deg
+[odom_eval.py-8] [INFO] [1795719538.625689582] [odom_eval_ekf]: [  ekf] yol= 135.0 m | konum hatasi= 1.18 m ( 0.9%) max= 1.40 m | yaw hatasi= +5.15 deg
+[odom_eval.py-7] [INFO] [1795719538.625751739] [odom_eval_wheel]: [wheel] yol= 135.0 m | konum hatasi= 1.38 m ( 1.0%) max= 1.71 m | yaw hatasi= +3.27 deg
+[odom_eval.py-7] [INFO] [1795719539.628716960] [odom_eval_wheel]: [wheel] yol= 139.4 m | konum hatasi= 1.53 m ( 1.1%) max= 1.71 m | yaw hatasi= +3.81 deg
+[odom_eval.py-8] [INFO] [1795719539.628751975] [odom_eval_ekf]: [  ekf] yol= 139.4 m | konum hatasi= 1.50 m ( 1.1%) max= 1.50 m | yaw hatasi= +5.15 deg
+[odom_eval.py-7] [INFO] [1795719540.630188857] [odom_eval_wheel]: [wheel] yol= 144.0 m | konum hatasi= 1.74 m ( 1.2%) max= 1.74 m | yaw hatasi= +4.63 deg
+[odom_eval.py-8] [INFO] [1795719540.630929878] [odom_eval_ekf]: [  ekf] yol= 144.0 m | konum hatasi= 1.87 m ( 1.3%) max= 1.87 m | yaw hatasi= +5.16 deg
+[odom_eval.py-7] [INFO] [1795719541.631779573] [odom_eval_wheel]: [wheel] yol= 148.6 m | konum hatasi= 2.02 m ( 1.4%) max= 2.02 m | yaw hatasi= +4.73 deg
+[odom_eval.py-8] [INFO] [1795719541.631785081] [odom_eval_ekf]: [  ekf] yol= 148.6 m | konum hatasi= 2.25 m ( 1.5%) max= 2.25 m | yaw hatasi= +5.19 deg
+[odom_eval.py-8] [INFO] [1795719542.632326628] [odom_eval_ekf]: [  ekf] yol= 153.1 m | konum hatasi= 2.64 m ( 1.7%) max= 2.64 m | yaw hatasi= +5.20 deg
+[odom_eval.py-7] [INFO] [1795719542.632573015] [odom_eval_wheel]: [wheel] yol= 153.1 m | konum hatasi= 2.32 m ( 1.5%) max= 2.32 m | yaw hatasi= +4.74 deg
+[odom_eval.py-7] [INFO] [1795719543.636445146] [odom_eval_wheel]: [wheel] yol= 157.7 m | konum hatasi= 2.65 m ( 1.7%) max= 2.65 m | yaw hatasi= +4.76 deg
+[odom_eval.py-8] [INFO] [1795719543.636971277] [odom_eval_ekf]: [  ekf] yol= 157.7 m | konum hatasi= 3.04 m ( 1.9%) max= 3.04 m | yaw hatasi= +5.19 deg
+[odom_eval.py-7] [INFO] [1795719544.636627049] [odom_eval_wheel]: [wheel] yol= 162.3 m | konum hatasi= 2.99 m ( 1.8%) max= 2.99 m | yaw hatasi= +4.77 deg
+[odom_eval.py-8] [INFO] [1795719544.637375394] [odom_eval_ekf]: [  ekf] yol= 162.3 m | konum hatasi= 3.44 m ( 2.1%) max= 3.44 m | yaw hatasi= +5.21 deg
+[odom_eval.py-7] [INFO] [1795719545.637970428] [odom_eval_wheel]: [wheel] yol= 166.9 m | konum hatasi= 3.34 m ( 2.0%) max= 3.34 m | yaw hatasi= +4.78 deg
+[odom_eval.py-8] [INFO] [1795719545.638007485] [odom_eval_ekf]: [  ekf] yol= 166.9 m | konum hatasi= 3.85 m ( 2.3%) max= 3.85 m | yaw hatasi= +5.23 deg
+[odom_eval.py-7] [INFO] [1795719546.642208722] [odom_eval_wheel]: [wheel] yol= 170.8 m | konum hatasi= 3.62 m ( 2.1%) max= 3.62 m | yaw hatasi= +5.50 deg
+[odom_eval.py-8] [INFO] [1795719546.642248303] [odom_eval_ekf]: [  ekf] yol= 170.8 m | konum hatasi= 4.21 m ( 2.5%) max= 4.21 m | yaw hatasi= +5.25 deg
+[odom_eval.py-8] [INFO] [1795719547.642324910] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.30 deg
+[odom_eval.py-7] [INFO] [1795719547.642650375] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.62 m ( 2.1%) max= 3.62 m | yaw hatasi= +5.49 deg
+[odom_eval.py-8] [INFO] [1795719548.645286113] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.32 deg
+[odom_eval.py-7] [INFO] [1795719548.645655641] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.62 m ( 2.1%) max= 3.62 m | yaw hatasi= +5.48 deg
+[odom_eval.py-8] [INFO] [1795719549.646609674] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.34 deg
+[odom_eval.py-7] [INFO] [1795719549.647242036] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.62 m ( 2.1%) max= 3.62 m | yaw hatasi= +5.48 deg
+[odom_eval.py-7] [INFO] [1795719550.647360875] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.62 m ( 2.1%) max= 3.62 m | yaw hatasi= +5.48 deg
+[odom_eval.py-8] [INFO] [1795719550.647697329] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.36 deg
+[odom_eval.py-7] [INFO] [1795719551.651063048] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.62 m ( 2.1%) max= 3.62 m | yaw hatasi= +5.46 deg
+[odom_eval.py-8] [INFO] [1795719551.651112746] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.34 deg
+[odom_eval.py-7] [INFO] [1795719552.653701371] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.62 m ( 2.1%) max= 3.62 m | yaw hatasi= +5.44 deg
+[odom_eval.py-8] [INFO] [1795719552.653763459] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.30 deg
+[odom_eval.py-7] [INFO] [1795719553.653195949] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.62 m ( 2.1%) max= 3.62 m | yaw hatasi= +5.43 deg
+[odom_eval.py-8] [INFO] [1795719553.653389433] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.27 deg
+[odom_eval.py-8] [INFO] [1795719554.655995567] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.27 deg
+[odom_eval.py-7] [INFO] [1795719554.656050979] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.62 m ( 2.1%) max= 3.62 m | yaw hatasi= +5.42 deg
+[odom_eval.py-7] [INFO] [1795719555.658357981] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.63 m ( 2.1%) max= 3.63 m | yaw hatasi= +5.41 deg
+[odom_eval.py-8] [INFO] [1795719555.658426258] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.25 deg
+[odom_eval.py-8] [INFO] [1795719556.661005729] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.25 deg
+[odom_eval.py-7] [INFO] [1795719556.661017141] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.63 m ( 2.1%) max= 3.63 m | yaw hatasi= +5.40 deg
+[odom_eval.py-8] [INFO] [1795719557.662295592] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.22 deg
+[odom_eval.py-7] [INFO] [1795719557.662752980] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.63 m ( 2.1%) max= 3.63 m | yaw hatasi= +5.39 deg
+[odom_eval.py-8] [INFO] [1795719558.666472119] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.22 deg
+[odom_eval.py-7] [INFO] [1795719558.666526003] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.63 m ( 2.1%) max= 3.63 m | yaw hatasi= +5.38 deg
+[odom_eval.py-8] [INFO] [1795719559.666927426] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.21 deg
+[odom_eval.py-7] [INFO] [1795719559.667090356] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.63 m ( 2.1%) max= 3.63 m | yaw hatasi= +5.37 deg
+[odom_eval.py-8] [INFO] [1795719560.668365921] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.20 deg
+[odom_eval.py-7] [INFO] [1795719560.668688671] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.63 m ( 2.1%) max= 3.63 m | yaw hatasi= +5.36 deg
+[odom_eval.py-8] [INFO] [1795719561.672471689] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.23 m ( 2.5%) max= 4.23 m | yaw hatasi= +5.17 deg
+[odom_eval.py-7] [INFO] [1795719561.672814375] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.63 m ( 2.1%) max= 3.63 m | yaw hatasi= +5.35 deg
+[odom_eval.py-7] [INFO] [1795719562.671850460] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.63 m ( 2.1%) max= 3.63 m | yaw hatasi= +5.34 deg
+[odom_eval.py-8] [INFO] [1795719562.671967566] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.24 m ( 2.5%) max= 4.24 m | yaw hatasi= +5.15 deg
+[odom_eval.py-7] [INFO] [1795719563.675006689] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.63 m ( 2.1%) max= 3.63 m | yaw hatasi= +5.33 deg
+[odom_eval.py-8] [INFO] [1795719563.675395859] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.24 m ( 2.5%) max= 4.24 m | yaw hatasi= +5.15 deg
+[odom_eval.py-7] [INFO] [1795719564.677762723] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.64 m ( 2.1%) max= 3.64 m | yaw hatasi= +5.32 deg
+[odom_eval.py-8] [INFO] [1795719564.677997994] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.24 m ( 2.5%) max= 4.24 m | yaw hatasi= +5.15 deg
+[odom_eval.py-7] [INFO] [1795719565.680173704] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.64 m ( 2.1%) max= 3.64 m | yaw hatasi= +5.31 deg
+[odom_eval.py-8] [INFO] [1795719565.680348298] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.24 m ( 2.5%) max= 4.24 m | yaw hatasi= +5.10 deg
+[odom_eval.py-7] [INFO] [1795719566.682388389] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.64 m ( 2.1%) max= 3.64 m | yaw hatasi= +5.30 deg
+[odom_eval.py-8] [INFO] [1795719566.682490878] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.24 m ( 2.5%) max= 4.24 m | yaw hatasi= +5.09 deg
+[odom_eval.py-7] [INFO] [1795719567.683358008] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.64 m ( 2.1%) max= 3.64 m | yaw hatasi= +5.29 deg
+[odom_eval.py-8] [INFO] [1795719567.683917599] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.24 m ( 2.5%) max= 4.24 m | yaw hatasi= +5.09 deg
+[odom_eval.py-8] [INFO] [1795719568.684138844] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.24 m ( 2.5%) max= 4.24 m | yaw hatasi= +5.08 deg
+[odom_eval.py-7] [INFO] [1795719568.684547642] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.64 m ( 2.1%) max= 3.64 m | yaw hatasi= +5.28 deg
+[odom_eval.py-8] [INFO] [1795719569.687080968] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.24 m ( 2.5%) max= 4.24 m | yaw hatasi= +5.06 deg
+[odom_eval.py-7] [INFO] [1795719569.687339175] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.64 m ( 2.1%) max= 3.64 m | yaw hatasi= +5.27 deg
+[odom_eval.py-7] [INFO] [1795719570.688201590] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.64 m ( 2.1%) max= 3.64 m | yaw hatasi= +5.27 deg
+[odom_eval.py-8] [INFO] [1795719570.688201751] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.24 m ( 2.5%) max= 4.24 m | yaw hatasi= +5.05 deg
+[odom_eval.py-8] [INFO] [1795719571.690702868] [odom_eval_ekf]: [  ekf] yol= 170.9 m | konum hatasi= 4.24 m ( 2.5%) max= 4.24 m | yaw hatasi= +5.03 deg
+[odom_eval.py-7] [INFO] [1795719571.691048539] [odom_eval_wheel]: [wheel] yol= 170.9 m | konum hatasi= 3.64 m ( 2.1%) max= 3.64 m | yaw hatasi= +5.26 deg

@@ -1,0 +1,20 @@
+#!/bin/bash
+# GPS'li Dual-EKF testini arayuzsuz kosar, sonucu mergen_ws/results/<etiket>/ altina koyar.
+# Kullanim:  tools/clean_sim.sh   (once, ayri komut olarak)
+#            tools/run_gps_test.sh <baslangic_yaw_rad> <etiket>
+#            ornek: tools/run_gps_test.sh 2.0 gps_yaw2
+# (set -u kullanma: ROS setup.bash tanimsiz degiskenlerle calisiyor)
+YAW=${1:-0.0}; LABEL=${2:-gps_test}
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+WS=$REPO/mergen_ws
+LOG=${TMPDIR:-/tmp}/mergen_gps_$LABEL.log
+cd "$WS" && source install/setup.bash
+timeout 115 ros2 launch mergen_localization gps_test.launch.py gui:=false yaw:=$YAW > "$LOG" 2>&1 &
+sleep 22
+timeout 75 ros2 run mergen_localization drive_pattern.py --ros-args -p use_sim_time:=true > /dev/null 2>&1
+sleep 3
+sed 's/\x1b\[[0-9;]*m//g' "$LOG" | grep -E "Yon bulundu|Datum gonderildi|Baslangic konumu|ERROR" | sed 's/.*\]: //' | head -6
+for l in wheel local global; do grep -E "\[ *$l\]" "$LOG" | tail -1 | sed 's/.*\]: //'; done
+wait
+mkdir -p "results/$LABEL" && mv results/eval_*/* "results/$LABEL/" && rmdir results/eval_* && cp "$LOG" "results/$LABEL/launch.log"
+ros2 run mergen_localization traj_align.py "results/$LABEL" global

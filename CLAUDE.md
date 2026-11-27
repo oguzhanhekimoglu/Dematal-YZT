@@ -1,0 +1,85 @@
+# CLAUDE.md — Demetal-YZT Robotaksi / Lokalizasyon
+
+Bu dosya projenin bağlamını taşır. Yeni oturumda önce bunu oku. Kullanıcı hem **Windows** hem **Ubuntu**'da Claude Code kullanıyor; iki makine bu repo üzerinden senkron (son güncelleme: 27.11.2026).
+
+## Proje
+- **TEKNOFEST Robotaksi**, takım **Demetal - YZT** (Bursa Uludağ Üni. Yapay Zeka Topluluğu), kategori **Özgün Araç** (kendi aracımız, yapılmış durumda).
+- Takımın tezi: **LiDAR yok**, radar + kamera füzyonu.
+
+## Kullanıcı ve görevi
+- Takımda **lokalizasyon + Visual SLAM** sorumlusu. Konunun tamamını öğrenmek istiyor.
+- **Türkçe** konuş. Önce kavramı sade anlat, sonra adım adım uygula.
+- Sim ve ROS 2 yalnızca **Ubuntu**'da çalışır. Windows'ta doküman, okuma, kod düzenleme.
+
+## Repo ve yedek (GitHub)
+- Uzak repo: `github.com/oguzhanhekimoglu/Dematal-YZT` (**private**, sadece kullanıcının). Amaç: Ubuntu'ya bir şey olursa hiçbir çalışma kaybolmasın.
+- **Oturum başı `git pull`, oturum sonu commit + push.** Kullanıcı "kaydet" derse: `git add -A`, anlamlı mesajla commit, push, ne gönderildiğini söyle.
+- Repoya girmeyenler (`.gitignore`): `mergen_ws/build|install|log`, `__pycache__`. Büyük ve kullanılmayan dosyalar repoya değil `~/Desktop/Dematal-YZT-arsiv/`'e (yedeklenmiyor; içinde BENIOKU.txt).
+- GitHub tek dosya sınırı 100 MB; 50 MB üstü uyarı verir. Büyük veri (rosbag vb.) git'e **girmez**; kullanıcıya sor.
+- Satır sonları `.gitattributes` ile LF'e sabit (Windows CRLF, Python shebang'ini bozar).
+- Boş bir Ubuntu'yu kurmak: `setup/install_ubuntu.sh`, sonra `mergen_ws`'te `colcon build`.
+
+## Klasör haritası
+| Yol | İçerik |
+|---|---|
+| `CLAUDE.md` | bu dosya |
+| `README.md` | repo özeti, kurulum, geri yükleme |
+| `setup/install_ubuntu.sh` | ROS 2 Humble + Gazebo + gerekli paketler |
+| `tools/` | test yardımcıları (`clean_sim.sh`, `run_gps_test.sh`) |
+| `mergen_ws/` | ROS 2 workspace. Ayrıntı: `mergen_ws/README.md` |
+| `mergen_ws/src/cart_sim` | TALOS sim'in ROS 2 portu (Gazebo 11), `cart_sim_msgs` |
+| `mergen_ws/src/mergen_localization` | teker odometrisi, EKF, Dual-EKF + GPS, değerlendirme araçları |
+| `mergen_ws/results/` | test koşularının yörüngeleri (TUM) ve logları |
+| `DEMETAL/localization-01.md` | odometri, RTK, IMU, Kalman/EKF/UKF, `robot_localization`, Dual-EKF |
+| `DEMETAL/localization-02.md` / `.pdf` | ROS 2, TF2, kamera geometrisi, VO/VSLAM, WGS84→ENU, GEOJSON, mimari, `evo` |
+| `DEMETAL/Dokümanlar/04-...yol-haritasi.md` | 1 haftalık günlük plan |
+| `DEMETAL/Demetal - YZT 2026 Tüm Raporlar Aşamalar/` | KTR, Simülasyon Raporu, Sunum, TYF. **Gerçek donanımın kaynağı KTR** |
+| `DEMETAL/Dokümanlar/01..03` | genel notlar. 01 **Hazır Araç** için yazılmış, burada olmayan bir `docs/` deposuna gönderme yapıyor; bu projenin kodu sanma |
+| `DEMETAL/Dokümanlar/sartnameler/` | 2022–2026 şartnamelerinin metin halleri |
+
+Claude Docs (bulutta, repoda değil):
+- Lokalizasyon Öğrenme Planı (8 modül, 8 hafta): https://claude.ai/artifact/JFyyxn9WP76GpkvJdGnxBJ
+- Otonom Araçta Lokalizasyon — Anlatımlı Rehber: https://claude.ai/artifact/NwYiVrst4Km1xZ4z7UREvf
+
+## Donanım (kaynak: KTR + kullanıcı onayı)
+| Parça | Model | Not |
+|---|---|---|
+| Ana bilgisayar | NVIDIA Jetson Orin Nano 8GB | |
+| Stereo kamera | **ZED** (Stereolabs) | Raporlarda geçmiyor ama araçta var. Model bilinmiyor, şimdilik ZED 2i varsay. |
+| Derinlik kamerası | Orbbec Gemini 336 | KTR'de VSLAM kaynağı. IR tabanlı, güneşte zayıflar |
+| IMU | WitMotion WT901 | I2C, 100 Hz. Manyetometre **kullanılmıyor** |
+| GPS | u-blox **ZED-F9P** RTK | 10 Hz |
+| Enkoder | Omron E6B2-CWZ6C, 2000 PPR | Arka tekerlekler, STM32F4 VCU okuyor |
+| Motor sürücü | VESC | RPM → `/vesc/sensors/core`, CAN |
+| Radar | TI AWR1843 | |
+| Şerit kameraları | Arducam OV9782 global shutter | |
+
+**Dikkat:** "ZED" iki ayrı şey olabilir: ZED **kamera** ya da ZED-F9P **GPS**.
+
+## Alınan kararlar
+1. VSLAM sırası: **ZED Positional Tracking** → **ZED GNSS fusion** veya **Dual-EKF** (`robot_localization` + `navsat_transform`) → **RTAB-Map** (localization modu) / **cuVSLAM** karşılaştırması.
+2. TF zinciri REP-105: `map → odom → base_link`. **Her dönüşümün tek yayıncısı** olur.
+3. `base_link` = **arka aks ortası, yer seviyesi**.
+4. EKF'e tekerlek ve VO'dan **hız** verilir, konum verilmez. IMU'dan sadece yaw hızı alınır.
+5. Yön (heading) GPS hareketinden: araç start'ta **dururken** datum alınır, 15 m düz gidince yön bulunur (`gps_heading.py`, datum modu).
+
+## Bilinen tuzaklar
+- Manyetometre yok → mutlak heading yok; GPS hareketinden veya ZED GNSS fusion'dan.
+- GEOJSON **`[boylam, enlem]`** sırasında. Noktalar **aracın ön ucunu** gösteriyor: ~1,5 m `front_tip` ofseti gerekli, tolerans ±1 m.
+- Gerçek araçta enkoderden `nav_msgs/Odometry` yayınlayan düğüm **yok** (sim'de `wheel_odometry.py` var; JointState'e çevrilirse aynısı çalışır).
+- Gazebo Classic dünyası ENU'ya göre **180° dönük**. `navsat_transform`'da `use_local_cartesian` Humble'da çöküyor (UTM modu yakınsamayı zaten düzeltiyor).
+- `odom_eval`'in hizalamasız hatası global EKF için yanıltıcı; gerçek hata için `traj_align.py`.
+- Test ipucu: temizlikte `pkill -f` kullanan komutu, metninde "ros2 launch" geçen bir komutla aynı satırda çalıştırma (kendi kabuğunu öldürüyor). `tools/clean_sim.sh`'yi tek başına çağır.
+
+## Açık sorular (takıma sorulacak)
+1. Jetson'daki JetPack / Ubuntu / ROS sürümü (KTR "Noetic + JetPack 5.1.2" diyor ama "ROS2" de geçiyor).
+2. ZED kameranın modeli (`lsusb | grep -i stereolabs`).
+3. RTK düzeltmesi nereden geliyor (baz istasyonu mu, NTRIP mi)? Pistte internet var mı?
+4. Enkoder ve direksiyon açısı ROS'a hangi topic'le geliyor?
+5. Sensör montaj ölçüleri, aks mesafesi, tekerlek yarıçapı, arka aks → ön uç mesafesi.
+
+## Nerede kalındı
+- **26.11.2026:** Sim ROS 2 Humble + Gazebo 11'e taşındı (`mergen_ws`). Teker odometrisi, yerel EKF, Dual-EKF + GPS yapıldı ve test edildi: global mutlak hata ort ~5 cm, max 0,18 m (171 m rota). Ayrıntı ve tüm sonuç tabloları: `mergen_ws/README.md`.
+- **27.11.2026:** Repo GitHub'a taşındı. Orijinal `talos sim v 0.2` ve kullanılmayan 319 MB'lık `senaryo2` mesh'i `~/Desktop/Dematal-YZT-arsiv/`'de.
+- **Bekleyenler:** IMU yaw hızının EKF'e girişini doğrula (yerel EKF ~0,1°/s kayıyor; teker ve EKF yaw hataları şüpheli derecede benzer), viraj çıkışı yaw sıçraması, GEOJSON → map (`navsat_transform` fromLL + front_tip), `evo`, stereo VO / RTAB-Map.
+- Bu PC (Ubuntu): 22.04, ROS 2 Humble, Gazebo 11, RTX 4070 Laptop. sudo şifreli; apt kurulumlarını kullanıcı yapar.
