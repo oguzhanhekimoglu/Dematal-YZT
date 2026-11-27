@@ -59,6 +59,7 @@ Argümanlar: `gui:=false rviz:=false use_lidar:=true use_depth:=false use_front_
 | `config/ekf_odom.yaml` | Yerel EKF: teker vx, vy=0, vyaw + IMU vyaw → `odom→base_link`. |
 | `config/dual_ekf.yaml` | Dual-EKF: `ekf_local` (odom→base_link) + `ekf_global` (GPS dahil, map→odom) + `navsat_transform`. |
 | `gps_heading.py` | Manyetometre yerine **GPS hareketinden yön**: 15 m düz hatta GPS yönü ile odometri yönünü kıyaslar. Varsayılan `mode:=datum`: araç dururken GPS ortalaması + yön → `navsat_transform` `/datum` servisi (anten ofseti TF'ten çıkarılır). |
+| `yaw_rate_check.py` | Yaw hızı kaynaklarını (IMU, teker, EKF, fizik motoru) ground truth ile kıyaslar: dururken bias, hareket hatası, kümülatif yön hatası; CSV kaydeder. |
 | `traj_align.py` | Kayıtlı yörüngeleri rijit hizalayıp gerçek mutlak hatayı verir (`evo_ape -a` gibi). |
 
 ```bash
@@ -106,9 +107,33 @@ TF: `map →(ekf_global) odom →(ekf_local) base_link`. Araç başlangıçta ~2
 - Datum modunda `navsat_transform` datum'u `base_link` konumu sayıyor; anten ofseti çıkarılmazsa harita orijini 0,3 m kayıyor.
 - Açık: yerel EKF ilk saniyelerde ~0,1°/s yaw kayıyor (IMU σ = 0,002 rad/s ile beklenenden çok). IMU yaw hızının EKF'e ağırlığını kontrol et.
 
+### IMU → EKF doğrulaması (27.11.2026, `yaw_rate_check.py`, düz dünya, 80 s)
+Sonuç: **IMU EKF'e giriyor ve baskın** (EKF yaw hızı IMU'yu birebir izliyor; aboneliği var, uyarı yok). Önceki "EKF tekeri izliyor" şüphesi yanlıştı.
+Yerel EKF'in yön kaymasının kaynağı **sim fiziği**: GT'yi konumdan türetince, Gazebo'nun fizik motorunun raporladığı gövde hızı (p3d) ile IMU aynı hatayı taşıyor.
+
+| Evre | IMU hata | p3d (fizik) hata | Teker hata |
+|---|---|---|---|
+| Dururken | +0,018 °/s | +0,021 °/s | +0,011 °/s |
+| Düzlük | +0,077 °/s | +0,074 °/s | +0,039 °/s |
+| Sağ viraj | −%1,80 | −%1,84 | −%1,37 |
+| Sol viraj | −%0,88 | −%0,89 | −%1,53 |
+
+80 s'de kümülatif yön hatası: IMU +6,5°, EKF +6,3°, teker +0,6° (iki koşu tutarlı).
+**Kök neden doğrulandı ve düzeltildi:** teker temas ERP'si. `ERP = dt·kp / (dt·kp + kd)`; teker kp 10⁶, kd 100, zemin kd 1, dt 1 ms → ERP ≈ 0,91. ODE konumu her adımda sert düzeltiyor, bu düzeltme raporlanan gövde hızına girmiyor. Teker `kd` değeri değiştirilerek (`golf.urdf.xacro`, `tools/run_yaw_check.sh`):
+
+| Teker kd (ERP) | IMU kümülatif yön hatası (80 s) | EKF kümülatif | Virajda ölçek hatası (sağ/sol) | Hareket std |
+|---|---|---|---|---|
+| 100 (0,91), eski | +6,5° | +6,3° | −%1,80 / −%0,88 | 0,69 °/s |
+| 1000 (0,50) | +1,8° | +1,4° | −%0,82 / −%0,47 | 0,38 °/s |
+| **5000 (0,17), yeni varsayılan** | **+0,28° / +0,12°** (2 koşu) | **+0,09° / −0,29°** | **−%0,08 / −%0,06** | 0,16 °/s |
+
+Duran araçtaki artefaktlar da azaldı: sahte dikey hız −0,38 → −0,06 m/s, sahte pitch hızı −0,079 → −0,017 rad/s.
+Regresyon (GPS testi, yaw 2,0): global EKF hizalamalı ort 3,1 cm / max 0,10 m (değişmedi); **yerel EKF 171 m sonunda 3,76 → 0,82 m** (hizalamasız). Ham veri: `results/imu_erp_deney_20261127/`, `results/gps_erp017_yaw2/`.
+**Not:** 27.11 öncesi tüm sonuçlar (teker, yerel EKF tabloları) eski temas ayarıyla alındı; yenileriyle doğrudan karşılaştırma.
+
 ## Bilinen sorunlar
 - **Gazebo, sabit eklemli link'leri birleştirirken sensörün `<pose>` etiketini eziyor.** Bu yüzden her sensör kendi link'ine bağlı. Yeni sensör eklerken de `<pose>` kullanma, link aç.
-- Araç dururken `/base_pose_ground_truth` dikey hız ≈ -0,38 m/s, `/imu` pitch hızı ≈ -0,08 rad/s gösteriyor (ODE temas artefaktı, konum sabit). Yaw hızı (z) temiz. EKF'e IMU'dan sadece yaw hızı ver.
+- Araç dururken `/base_pose_ground_truth` dikey hız ≈ −0,06 m/s, `/imu` pitch hızı ≈ −0,017 rad/s (ODE temas artefaktı; 27.11'deki kd düzeltmesinden önce −0,38 / −0,08 idi). EKF'e IMU'dan sadece yaw hızı ver.
 - IMU montajı orijinal dosyadaki gibi (şasiye göre 1,1,1). Gerçek ölçü gelince düzelt.
 - Dünya koordinatı (`spherical_coordinates`) orijinal Prius demosundan (Fransa). Yarışma pistinin enlem/boylamı gelince güncelle.
 - Tam gazda kalkışta arka tekerler patinaj yapıyor; teker odometrisi bunu gerçek hareket sanıyor. Test sürücüsünde gaz 0,4 ile sınırlı.

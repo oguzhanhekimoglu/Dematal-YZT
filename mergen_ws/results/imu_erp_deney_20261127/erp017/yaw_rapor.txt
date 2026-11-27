@@ -1,0 +1,15 @@
+[INFO] [1795794954.263903021] [yaw_rate_check]: 80 s kayit (sim saati)...
+[INFO] [1795795034.340081683] [yaw_rate_check]: GT: 8001 ornek, 80 s, toplam yon degisimi +0.8 deg
+[INFO] [1795795034.525179356] [yaw_rate_check]: kaynak |  dururken ort (bias) |   harekette hata ort/std |  kumulatif yon hatasi
+[INFO] [1795795034.525411281] [yaw_rate_check]: --------------------------------------------------------------------------------
+[INFO] [1795795034.525584408] [yaw_rate_check]: imu    |   +0.004 deg/s (n=3148) |  +0.003 /  0.167 deg/s |    +0.28 deg / +1
+[INFO] [1795795034.525755935] [yaw_rate_check]: wheel  |   +0.002 deg/s (n=3148) |  -0.021 /  0.975 deg/s |    -0.94 deg / +1
+[INFO] [1795795034.525923266] [yaw_rate_check]: ekf    |   -0.005 deg/s (n= 315) |  +0.007 /  0.160 deg/s |    +0.09 deg / +1
+[INFO] [1795795034.526086480] [yaw_rate_check]: p3d    |   +0.003 deg/s (n=3149) |  +0.000 /  0.116 deg/s |    +0.11 deg / +1
+[INFO] [1795795034.526249576] [yaw_rate_check]: 
+[INFO] [1795795034.526410904] [yaw_rate_check]: kaynak |   dururken |        duz |     sola |     saga   (deg/s; virajda %)
+[INFO] [1795795034.526573642] [yaw_rate_check]: imu    |     +0.004 |     +0.004 |   -0.06% |   -0.08%
+[INFO] [1795795034.526737757] [yaw_rate_check]: wheel  |     +0.002 |     -0.112 |   -0.71% |   -1.10%
+[INFO] [1795795034.526899309] [yaw_rate_check]: ekf    |     -0.005 |     -0.002 |   -0.04% |   -0.12%
+[INFO] [1795795034.527089570] [yaw_rate_check]: p3d    |     +0.003 |     -0.000 |   -0.07% |   -0.07%
+[INFO] [1795795034.540815176] [yaw_rate_check]: CSV: /home/th3g3ntl3man/Desktop/Dematal-YZT/mergen_ws/results/yaw_check_20261127_185714.csv

@@ -81,5 +81,6 @@ Claude Docs (bulutta, repoda değil):
 ## Nerede kalındı
 - **26.11.2026:** Sim ROS 2 Humble + Gazebo 11'e taşındı (`mergen_ws`). Teker odometrisi, yerel EKF, Dual-EKF + GPS yapıldı ve test edildi: global mutlak hata ort ~5 cm, max 0,18 m (171 m rota). Ayrıntı ve tüm sonuç tabloları: `mergen_ws/README.md`.
 - **27.11.2026:** Repo GitHub'a taşındı. Orijinal `talos sim v 0.2` ve kullanılmayan 319 MB'lık `senaryo2` mesh'i `~/Desktop/Dematal-YZT-arsiv/`'de.
-- **Bekleyenler:** IMU yaw hızının EKF'e girişini doğrula (yerel EKF ~0,1°/s kayıyor; teker ve EKF yaw hataları şüpheli derecede benzer), viraj çıkışı yaw sıçraması, GEOJSON → map (`navsat_transform` fromLL + front_tip), `evo`, stereo VO / RTAB-Map.
+- **27.11.2026 (2): IMU → EKF doğrulandı** (`yaw_rate_check.py`): IMU giriyor ve baskın. Yerel EKF kayması **sim fiziğinden**: Gazebo'nun gövde hızı (IMU'nun okuduğu) konum değişimiyle tutarsız (virajda ~%1-2 eksik, düzde +0,08 °/s). Kök neden: teker temas ERP'si ≈ 0,91. **Düzeltildi:** teker kd 100 → 5000 (ERP ≈ 0,17); IMU hatası virajda %0,07'ye, yerel EKF 171 m sonu hatası 3,76 → 0,82 m. 27.11 öncesi teker/yerel EKF sonuçları eski ayarla, karşılaştırma. Test: `tools/run_yaw_check.sh <etiket>`. Tablo: `mergen_ws/README.md`.
+- **Bekleyenler:** viraj çıkışı yaw sıçraması, GEOJSON → map (`navsat_transform` fromLL + front_tip), `evo`, stereo VO / RTAB-Map.
 - Bu PC (Ubuntu): 22.04, ROS 2 Humble, Gazebo 11, RTX 4070 Laptop. sudo şifreli; apt kurulumlarını kullanıcı yapar.

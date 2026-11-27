@@ -9,6 +9,7 @@ install(PROGRAMS
   scripts/gps_heading.py
   scripts/traj_align.py
   scripts/gps_fit.py
+  scripts/yaw_rate_check.py
   DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
 

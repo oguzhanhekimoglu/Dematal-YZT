@@ -7,14 +7,22 @@
 YAW=${1:-0.0}; LABEL=${2:-gps_test}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 WS=$REPO/mergen_ws
-LOG=${TMPDIR:-/tmp}/mergen_gps_$LABEL.log
+LOG=${TMPDIR:-/tmp}/mergen_gps_${LABEL//\//_}.log   # etiketteki / log adinda alt klasor sanilmasin
 cd "$WS" && source install/setup.bash
+mkdir -p results; BEFORE=$(ls -d results/eval_* 2>/dev/null)
 timeout 115 ros2 launch mergen_localization gps_test.launch.py gui:=false yaw:=$YAW > "$LOG" 2>&1 &
 sleep 22
+pgrep -x gzserver >/dev/null || { echo "HATA: sim baslamadi, log: $LOG"; tail -5 "$LOG"; exit 1; }
 timeout 75 ros2 run mergen_localization drive_pattern.py --ros-args -p use_sim_time:=true > /dev/null 2>&1
 sleep 3
 sed 's/\x1b\[[0-9;]*m//g' "$LOG" | grep -E "Yon bulundu|Datum gonderildi|Baslangic konumu|ERROR" | sed 's/.*\]: //' | head -6
 for l in wheel local global; do grep -E "\[ *$l\]" "$LOG" | tail -1 | sed 's/.*\]: //'; done
 wait
-mkdir -p "results/$LABEL" && mv results/eval_*/* "results/$LABEL/" && rmdir results/eval_* && cp "$LOG" "results/$LABEL/launch.log"
+# Sadece BU kosunun olusturdugu eval_ klasor(ler)ini tasi (onceden kalanlara dokunma)
+mkdir -p "results/$LABEL"
+for d in $(ls -d results/eval_* 2>/dev/null); do
+  echo "$BEFORE" | grep -qx "$d" && continue
+  mv "$d"/* "results/$LABEL/" && rmdir "$d"
+done
+cp "$LOG" "results/$LABEL/launch.log"
 ros2 run mergen_localization traj_align.py "results/$LABEL" global
