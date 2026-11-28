@@ -19,6 +19,8 @@ install(PROGRAMS
   scripts/sensor_model.py
   scripts/imu_bias.py
   scripts/gps_stamp_fix.py
+  scripts/feature_count.py
+  scripts/stereo_check.py
   DESTINATION lib/${PROJECT_NAME})
 # geo_utils.py: scriptlerin ortak modulu (calistirilabilir degil, yanlarina kurulur)
 install(FILES scripts/geo_utils.py DESTINATION lib/${PROJECT_NAME})

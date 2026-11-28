@@ -16,6 +16,9 @@
   <xacro:arg name="use_lidar" default="false"/>
   <xacro:arg name="use_front_camera" default="true"/>
   <xacro:arg name="use_depth" default="true"/>
+  <xacro:arg name="stereo_sync" default="true"/>
+  <xacro:arg name="zed_width" default="1280"/>    <!-- ZED HD720: 1280x720; VGA benzeri: 640x360 -->
+  <xacro:arg name="zed_height" default="720"/>   <!-- true: ZED iki goz tek multicamera sensorunde (es zamanli) -->
 
   <!-- Arka aks merkezinin sasi frame'indeki yeri (orijinal URDF'ten):
        arka teker ekseni x=-0.601769, z=0.272108 ; teker yaricapi 0.2575
@@ -369,10 +372,44 @@
       </sensor>
     </gazebo>
   </xacro:macro>
-  <!-- /zed2/left/image_raw , /zed2/left/camera_info -->
-  <xacro:zed_eye side="left" baseline="0.0"/>
-  <!-- /zed2/right/image_raw , /zed2/right/camera_info (P[3] = -fx*0.12) -->
-  <xacro:zed_eye side="right" baseline="0.12"/>
+  <xacro:unless value="$(arg stereo_sync)">
+    <!-- ESKI: iki ayri sensor. Gazebo ikisini ayri cizer: 28.11.2026 olculdu ~17-18 Hz ve
+         sol/sag karelerin ~%25'inin ayni anli esi yok (stereo icin kotu). Karsilastirma icin duruyor. -->
+    <!-- /zed2/left/image_raw , /zed2/left/camera_info -->
+    <xacro:zed_eye side="left" baseline="0.0"/>
+    <!-- /zed2/right/image_raw , /zed2/right/camera_info (P[3] = -fx*0.12) -->
+    <xacro:zed_eye side="right" baseline="0.12"/>
+  </xacro:unless>
+  <xacro:if value="$(arg stereo_sync)">
+    <!-- YENI: tek multicamera sensoru = iki goz AYNI ANDA cizilir (gercek ZED donanimla eslenir).
+         Sag goz sol gozun 0.12 m sagindadir (sensor cercevesinde -y). -->
+    <gazebo reference="zed2_left_camera_frame">
+      <sensor type="multicamera" name="zed2_stereo">
+        <always_on>true</always_on>
+        <update_rate>30.0</update_rate>
+        <camera name="left">
+          <pose>0 0 0 0 0 0</pose>
+          <horizontal_fov>1.91986</horizontal_fov>
+          <image><width>$(arg zed_width)</width><height>$(arg zed_height)</height><format>R8G8B8</format></image>
+          <clip><near>0.3</near><far>20.0</far></clip>
+          <noise><type>gaussian</type><mean>0.0</mean><stddev>0.007</stddev></noise>
+        </camera>
+        <camera name="right">
+          <pose>0 -0.12 0 0 0 0</pose>
+          <horizontal_fov>1.91986</horizontal_fov>
+          <image><width>$(arg zed_width)</width><height>$(arg zed_height)</height><format>R8G8B8</format></image>
+          <clip><near>0.3</near><far>20.0</far></clip>
+          <noise><type>gaussian</type><mean>0.0</mean><stddev>0.007</stddev></noise>
+        </camera>
+        <plugin name="zed2_stereo_controller" filename="libgazebo_ros_camera.so">
+          <ros><namespace>zed2</namespace></ros>
+          <camera_name>stereo</camera_name>
+          <frame_name>zed2_left_camera_optical_frame</frame_name>
+          <hack_baseline>0.12</hack_baseline>
+        </plugin>
+      </sensor>
+    </gazebo>
+  </xacro:if>
 
   <!-- Derinlik: sol goz ile ayni yerde. Performans icin 640x360 @ 15 Hz
        /zed2/rgb/image_raw, /zed2/depth/image_raw, /zed2/point_cloud/cloud_registered -->

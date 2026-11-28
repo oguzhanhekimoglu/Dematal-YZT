@@ -1,6 +1,6 @@
 # CLAUDE.md — Demetal-YZT Robotaksi / Lokalizasyon
 
-Bu dosya projenin bağlamını taşır. Yeni oturumda önce bunu oku. Kullanıcı hem **Windows** hem **Ubuntu**'da Claude Code kullanıyor; iki makine bu repo üzerinden senkron (son güncelleme: 27.11.2026).
+Bu dosya projenin bağlamını taşır. Yeni oturumda önce bunu oku. Kullanıcı hem **Windows** hem **Ubuntu**'da Claude Code kullanıyor; iki makine bu repo üzerinden senkron (son güncelleme: 28.11.2026).
 
 ## Proje
 - **TEKNOFEST Robotaksi**, takım **Demetal - YZT** (Bursa Uludağ Üni. Yapay Zeka Topluluğu), kategori **Özgün Araç** (kendi aracımız, yapılmış durumda).
@@ -8,6 +8,11 @@ Bu dosya projenin bağlamını taşır. Yeni oturumda önce bunu oku. Kullanıc�
 
 ## Kullanıcı ve görevi
 - Takımda **lokalizasyon + Visual SLAM** sorumlusu. Konunun tamamını öğrenmek istiyor.
+- **ORTAK AMAÇ: projeyi bitirmek DEĞİL, projeyi kullanıcıya ÖĞRETMEK** (28.11.2026, kullanıcının sözü). Sistemi kullanıcı anlamazsa yarışmada ve araçta kendi başına çözemez; bitmiş ama anlaşılmamış kod başarı sayılmaz.
+  - Her adımda önce **neden** ve **nasıl çalıştığını** anlat, sonra yap. Büyük işleri tek seferde otomatik bitirme; küçük, anlaşılır adımlara böl.
+  - Kullanıcıyı işin içine kat: sonucu önce **tahmin ettir**, küçük hesapları / komutları **ona yaptır**, sonra birlikte kontrol et.
+  - Bir şey bozulduğunda hata ayıklamayı göstererek yap (hangi ölçüme baktık, neden).
+  - Adım sonunda kısa özet: ne öğrendik, hangi kavram, nerede işe yarar. Ara sıra kısa soru sorarak pekiştir.
 - **Türkçe** konuş. Önce kavramı sade anlat, sonra adım adım uygula.
 - Sim ve ROS 2 yalnızca **Ubuntu**'da çalışır. Windows'ta doküman, okuma, kod düzenleme.
 
@@ -48,7 +53,7 @@ Claude Docs (bulutta, repoda değil):
 | Stereo kamera | **ZED** (Stereolabs) | Raporlarda geçmiyor ama araçta var. Model bilinmiyor, şimdilik ZED 2i varsay. |
 | Derinlik kamerası | Orbbec Gemini 336 | KTR'de VSLAM kaynağı. IR tabanlı, güneşte zayıflar |
 | IMU | WitMotion WT901 | I2C, 100 Hz. Manyetometre **kullanılmıyor** |
-| GPS | u-blox **ZED-F9P** RTK | 10 Hz |
+| GPS | u-blox ZED-F9P (KTR'de; model doğrulanmalı) | 10 Hz. **RTK YOK** (28.11.2026, kullanıcı): sapma **~80 cm**. GPS sadece kaba global düzeltme |
 | Enkoder | Omron E6B2-CWZ6C, 2000 PPR | Arka tekerlekler, STM32F4 VCU okuyor |
 | Motor sürücü | VESC | RPM → `/vesc/sensors/core`, CAN |
 | Radar | TI AWR1843 | |
@@ -56,12 +61,20 @@ Claude Docs (bulutta, repoda değil):
 
 **Dikkat:** "ZED" iki ayrı şey olabilir: ZED **kamera** ya da ZED-F9P **GPS**.
 
+## ⚠️ GPS gerçeği (28.11.2026)
+**Aracımızda RTK yok.** GPS sapması ~80 cm. **Ana kaynak IMU** (+ teker odometrisi; IMU tek başına konum vermez, yön/dönüş hızı verir). GPS sadece yavaş, kaba global düzeltme.
+- Yarışma toleransı ±1 m, GPS hatası ~0,8 m: **hata bütçesi neredeyse tamamen GPS'e gidiyor.** Hassasiyet başka yerden gelmeli: görsel odometri / görsel harita (RTAB-Map), bilinen noktada GPS ofset kalibrasyonu, şerit gibi yerel referanslar.
+- GPS hatası **ilintili** (dakikalarca aynı yöne kayar); ortalama almak ve EKF bunu silmez.
+- GPS hareketinden yön bulma (15 m düz yol) 0,8 m hatayla ~4° hata verir; daha uzun yol veya başka kaynak gerekir.
+- 26–27.11 GPS/global EKF sonuçları **RTK varsayımıyla** (2 cm) alındı; gerçek araç için iyimser. `sensor_model.py`'de RTK'sız profil (~0,8 m) ile yeniden ölçülmeli.
+
 ## Alınan kararlar
 1. VSLAM sırası: **ZED Positional Tracking** → **ZED GNSS fusion** veya **Dual-EKF** (`robot_localization` + `navsat_transform`) → **RTAB-Map** (localization modu) / **cuVSLAM** karşılaştırması.
 2. TF zinciri REP-105: `map → odom → base_link`. **Her dönüşümün tek yayıncısı** olur.
 3. `base_link` = **arka aks ortası, yer seviyesi**.
 4. EKF'e tekerlek ve VO'dan **hız** verilir, konum verilmez. IMU'dan sadece yaw hızı alınır.
-5. Yön (heading) GPS hareketinden: araç start'ta **dururken** datum alınır, 15 m düz gidince yön bulunur (`gps_heading.py`, datum modu).
+5. Yön (heading) GPS hareketinden: araç start'ta **dururken** datum alınır, 15 m düz gidince yön bulunur (`gps_heading.py`, datum modu). RTK'sız GPS'le yeniden değerlendirilecek.
+6. **RTK yok → ana kaynak IMU + teker** (dead reckoning). GPS kaba global düzeltme; hassasiyet için görsel kaynaklar öncelikli (28.11.2026).
 
 ## Bilinen tuzaklar
 - Manyetometre yok → mutlak heading yok; GPS hareketinden veya ZED GNSS fusion'dan.
@@ -78,7 +91,7 @@ Claude Docs (bulutta, repoda değil):
 ## Açık sorular (takıma sorulacak)
 1. Jetson'daki JetPack / Ubuntu / ROS sürümü (KTR "Noetic + JetPack 5.1.2" diyor ama "ROS2" de geçiyor).
 2. ZED kameranın modeli (`lsusb | grep -i stereolabs`).
-3. RTK düzeltmesi nereden geliyor (baz istasyonu mu, NTRIP mi)? Pistte internet var mı?
+3. ~~RTK kaynağı~~ → RTK yok (28.11). Yeni sorular: GPS modülü tam olarak ne? "80 cm" nasıl ölçüldü (dururken saçılma mı, bilinen noktaya göre mi)? Yarışmada başlangıç noktasının koordinatı verilecek mi (bilinen noktada GPS ofset kalibrasyonu için)?
 4. Enkoder ve direksiyon açısı ROS'a hangi topic'le geliyor?
 5. Sensör montaj ölçüleri, aks mesafesi, tekerlek yarıçapı, arka aks → ön uç mesafesi.
 
@@ -91,6 +104,8 @@ Claude Docs (bulutta, repoda değil):
 - **27.11.2026 (5): evo kuruldu, 5 koşu istatistiği** (`tools/evo_report.sh`, `~/.venvs/evo`). Global EKF APE RMSE 0,036 ± 0,006 m (max 0,20), yerel EKF 0,32 m, sadece teker 3,6 ± 3,0 m. Grafikler: `mergen_ws/results/evo_20261127/evo/`.
 - **27.11.2026 (6): Gerçekçi sensör modu** (`sensor_model.py`, `realistic:=true`): jiroskop sapması/ölçek, teker yarıçap hatası + enkoder nicemleme, RTK GPS durumları (FIX/FLOAT/SINGLE/NONE, `gps_schedule`), ilintili GPS hatası, 50 ms sürücü gecikmesi. İki gerçek sorun çıktı ve gerçek araçta da çalışacak iki düğümle çözüldü: `gps_stamp_fix.py` (+ `smooth_lagged_data`) ve `imu_bias.py` (durunca jiroskop sapması). Gerçekçi modda global APE 0,152 → 0,043 m, yerel EKF 11,5 → 1,19 m, hedefe yaklaşırken en kötü 0,07–0,14 m. `goal_eval` eşleşme hatası düzeltildi.
 - **27.11.2026 (7):** Lokalizasyon RViz'i (`mergen_localization/rviz/localization.rviz`, `goals_test ... rviz:=true`). `goals_test` include'u scoped grupta (yoksa `rviz:=false` sızıyordu). Görsel için `map == world` statik TF (sadece rviz:=true).
-- **Sıradaki:** GPS kesintisi / bozulma testi (`gps_schedule`). Sonra stereo VO / RTAB-Map.
+- **28.11.2026:** Kullanıcı: **RTK yok, GPS ~80 cm sapma, ana kaynak IMU.** Plan buna göre değişti (yukarıdaki "GPS gerçeği" bölümü).
+- **28.11.2026 (2): Sim stereo hazırlığı.** ZED artık tek `multicamera` sensörü (`stereo_sync`, varsayılan true): sol/sağ aynı damga, `/zed2/stereo/{left,right}/image_raw`. Düz dünyada nokta yok (ORB 0) → VSLAM için `senaryo2` (ORB ~920). **QoS dersi:** 1280x720'de best_effort abone ~%20 kare kaybediyor (büyük mesaj UDP'de parçalanıyor), reliable 30 Hz ve %100 eşleşme (`stereo_check.py`). VO/RTAB-Map aboneleri reliable olmalı; gerçek araçta `net.core.rmem_max`'a da bak. **Açık hata:** iki camera_info'da da Tx = −53,78 ve frame sol optik (sol Tx = 0, sağ frame sağ optik olmalı) → RTAB-Map öncesi düzeltilecek.
+- **Sıradaki:** `sensor_model.py`'ye RTK'sız GPS profili (~0,8 m, ilintili) ekleyip mevcut sistemi yeniden ölçmek; sonra stereo VO / RTAB-Map.
 - **Bekleyenler:** GPS kesintisi / bozulma testi (`gps_schedule` hazır), gerçek araçta IMU sapması ve teker yarıçapı kalibrasyonu, gerçek GPS gecikmesinin ölçülmesi ölçümü (+ gerekirse başlangıçta sapma kalibrasyonu), viraj çıkışı yaw sıçraması (muhtemelen ERP + Q düzeltmesiyle gitti, doğrulanmadı), `evo`, stereo VO / RTAB-Map.
 - Bu PC (Ubuntu): 22.04, ROS 2 Humble, Gazebo 11, RTX 4070 Laptop. sudo şifreli; apt kurulumlarını kullanıcı yapar.

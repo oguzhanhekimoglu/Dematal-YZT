@@ -48,6 +48,8 @@ def generate_launch_description():
                               description='VLP-16 (ros-humble-velodyne-* paketleri gerekir)'),
         DeclareLaunchArgument('use_depth', default_value='true'),
         DeclareLaunchArgument('use_front_camera', default_value='true'),
+        DeclareLaunchArgument('zed_width', default_value='1280', description='ZED stereo genislik (640 = VGA benzeri)'),
+        DeclareLaunchArgument('zed_height', default_value='720'),
         DeclareLaunchArgument('publish_gt_tf', default_value='true',
                               description='odom->base_link TF\'ini ground truth\'tan yayinla'),
         DeclareLaunchArgument('publish_map_tf', default_value='true',
@@ -91,6 +93,8 @@ def generate_launch_description():
         ' use_lidar:=', use_lidar,
         ' use_depth:=', use_depth,
         ' use_front_camera:=', use_front_camera,
+        ' zed_width:=', LaunchConfiguration('zed_width'),
+        ' zed_height:=', LaunchConfiguration('zed_height'),
     ]), value_type=str)
 
     rsp = Node(
