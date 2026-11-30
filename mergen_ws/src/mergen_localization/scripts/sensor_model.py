@@ -3,7 +3,7 @@
 
   /imu          -> /real/imu           jiroskop z: sabit sapma + sapma rastgele yuruyusu + olcek + gurultu
   /joint_states -> /real/joint_states  arka teker: sol/sag yaricap (olcek) hatasi + enkoder adim (PPR) nicemlemesi
-  /gps/fix      -> /real/gps/fix       RTK durumu (FIX/FLOAT/SINGLE/NONE) zaman tablosuyla, ilintili (yavas)
+  /gps/fix      -> /real/gps/fix       RTK durumu (FIX/FLOAT/SINGLE/NORTK/NONE) zaman tablosuyla, ilintili (yavas)
                                         hata + beyaz gurultu, gercekci kovaryans, surucu gecikmesi
 
 Lokalizasyon dugumleri (wheel_odometry, EKF, navsat, gps_heading) degismez; launch'ta 'realistic:=true'
@@ -39,6 +39,9 @@ GPS_MODES = {
     'FIX': (0.01, 0.015, 30.0, NavSatStatus.STATUS_GBAS_FIX),
     'FLOAT': (0.05, 0.30, 60.0, NavSatStatus.STATUS_GBAS_FIX),
     'SINGLE': (0.30, 1.50, 120.0, NavSatStatus.STATUS_FIX),
+    # Bizim arac (28.11.2026): RTK yok, ~0.8 m sapma. Eksen basina ilintili 0.55 m -> 2B ~0.78 m.
+    # tau 300 s: hata dakikalarca ayni yone kayar (atmosfer/uydu geometrisi yavas degisir).
+    'NORTK': (0.10, 0.55, 300.0, NavSatStatus.STATUS_FIX),
     'NONE': None,
 }
 
@@ -62,7 +65,7 @@ def parse_schedule(s):
         t, mode = item.strip().split(':')
         mode = mode.strip().upper()
         if mode not in GPS_MODES:
-            raise ValueError(f'gps_schedule: bilinmeyen durum {mode!r} (FIX/FLOAT/SINGLE/NONE)')
+            raise ValueError(f'gps_schedule: bilinmeyen durum {mode!r} (FIX/FLOAT/SINGLE/NORTK/NONE)')
         out.append((float(t), mode))
     return sorted(out)
 

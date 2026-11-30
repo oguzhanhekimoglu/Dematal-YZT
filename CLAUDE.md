@@ -76,6 +76,9 @@ Claude Docs (bulutta, repoda değil):
 5. Yön (heading) GPS hareketinden: araç start'ta **dururken** datum alınır, 15 m düz gidince yön bulunur (`gps_heading.py`, datum modu). RTK'sız GPS'le yeniden değerlendirilecek.
 6. **RTK yok → ana kaynak IMU + teker** (dead reckoning). GPS kaba global düzeltme; hassasiyet için görsel kaynaklar öncelikli (28.11.2026).
 
+## Takımın karar/planlama mimarisi (KTR 7.2.6, 7.3)
+Davranış Ağacı (Behavior Tree) → Hybrid A* / D* Lite (küresel yol) → DWA (yerel engel) → Pure Pursuit (direksiyon, arka aks referans = bizim `base_link`, bakma k=0,45·v + min) + PID (gaz/fren, VESC + STM32 fren). Karar kısmında ML yok. Lokalizasyonun çıktısı (konum + yön, GEOJSON waypoint'leri `map`'te) bunların girdisi.
+
 ## Bilinen tuzaklar
 - Manyetometre yok → mutlak heading yok; GPS hareketinden veya ZED GNSS fusion'dan.
 - GEOJSON **`[boylam, enlem]`** sırasında. Noktalar **aracın ön ucunu** gösteriyor: ~1,5 m `front_tip` ofseti gerekli, tolerans ±1 m.
@@ -93,7 +96,7 @@ Claude Docs (bulutta, repoda değil):
 2. ZED kameranın modeli (`lsusb | grep -i stereolabs`).
 3. ~~RTK kaynağı~~ → RTK yok (28.11). Yeni sorular: GPS modülü tam olarak ne? "80 cm" nasıl ölçüldü (dururken saçılma mı, bilinen noktaya göre mi)? Yarışmada başlangıç noktasının koordinatı verilecek mi (bilinen noktada GPS ofset kalibrasyonu için)?
 4. Enkoder ve direksiyon açısı ROS'a hangi topic'le geliyor?
-5. Sensör montaj ölçüleri, aks mesafesi, tekerlek yarıçapı, arka aks → ön uç mesafesi.
+5. Sensör montaj ölçüleri, tekerlek yarıçapı, arka aks → ön uç mesafesi. (Dingil mesafesi KTR 7.2.6'da **L = 1,15 m**; sim aracı daha büyük.)
 
 ## Nerede kalındı
 - **26.11.2026:** Sim ROS 2 Humble + Gazebo 11'e taşındı (`mergen_ws`). Teker odometrisi, yerel EKF, Dual-EKF + GPS yapıldı ve test edildi: global mutlak hata ort ~5 cm, max 0,18 m (171 m rota). Ayrıntı ve tüm sonuç tabloları: `mergen_ws/README.md`.

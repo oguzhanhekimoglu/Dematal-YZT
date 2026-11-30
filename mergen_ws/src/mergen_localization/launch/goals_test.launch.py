@@ -22,7 +22,8 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'gps_test.launch.py')),
         launch_arguments={'gui': LaunchConfiguration('gui'), 'rviz': 'false',   # kendi RViz'imiz asagida
                           'yaw': '0.0', 'realistic': LaunchConfiguration('realistic'),
-                          'gps_schedule': LaunchConfiguration('gps_schedule')}.items())
+                          'gps_schedule': LaunchConfiguration('gps_schedule'),
+                          'seed': LaunchConfiguration('seed')}.items())
     rviz = LaunchConfiguration('rviz')
     viz = [
         Node(package='rviz2', executable='rviz2', output='log', condition=IfCondition(rviz),
@@ -42,6 +43,7 @@ def generate_launch_description():
                               description='>0: goal_eval bu kadar sim saniyesi sonra raporlayip cikar'),
         DeclareLaunchArgument('realistic', default_value='false'),
         DeclareLaunchArgument('gps_schedule', default_value='0:FIX'),
+        DeclareLaunchArgument('seed', default_value='1'),
         # scoped grup: include'a verilen rviz:=false burada kalsin, bizim 'rviz' argumanimizi ezmesin
         GroupAction([gps], scoped=True),
         Node(package='mergen_localization', executable='geojson_goals.py', output='screen',

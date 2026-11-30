@@ -1,0 +1,40 @@
+
+== 1) Yayin hizi ve iletim gecikmesi (sim saati) ==
+topic                           n     Hz   dt med   dt max  recv-stamp med/max [ms]
+/base_pose_ground_truth      7101  100.0   10.0ms     10ms        -3.0 /   -3.0
+/gps/fix                      710   10.0  100.0ms    100ms        -3.0 /   -3.0
+/odometry/global             3596   50.0   20.0ms     20ms         7.0 /    7.0
+/odometry/gps                 636   10.0  100.0ms    100ms        60.0 /  110.0
+/odometry/local              3595   50.0   20.0ms     20ms         7.0 /    7.0
+/wheel/odometry              7191  100.0   10.0ms     10ms        -3.0 /   -3.0
+
+map -> dunya hizalamasi (global EKF ile): donme -0.229 deg, oteleme (+0.107, +0.052) m
+
+== 2-3) Govde cercevesinde hata ve gecikme (hareket halinde, hiz > 1 m/s) ==
+kaynak                  along ort/std/max    lateral ort/std/max    yon ort/std  along~hiz egim  en iyi dt   rmse dt=0 -> dt*
+/odometry/global    +0.047/0.084/0.245    -0.019/0.086/0.245   +0.05/0.53d     +14.1 ms       -15 ms   0.130 -> 0.121
+/odometry/gps       +0.005/0.130/0.484    -0.025/0.131/0.461    +nan/nand     +14.8 ms        +0 ms   0.187 -> 0.187
+/odometry/local     -0.124/0.568/1.247    +0.284/0.591/1.358   +1.00/0.79d     -72.0 ms       +35 ms   0.877 -> 0.866
+
+== 4) GPS fazi (global EKF, hareket halinde) ==
+ son GPS olcumunden beri     n  |hata| ort  along ort  lateral ort
+        0 -    20 ms    444      0.110 m    +0.037      -0.025
+       20 -    60 ms    888      0.111 m    +0.038      -0.025
+       60 -   100 ms    887      0.110 m    +0.036      -0.025
+
+== 5) Yanal hatanin kaynagi (global EKF, hareket halinde) ==
+duz    n=1195  base_link yanal std 0.099 m | yon hatasi std 0.47 deg | front_tip yanal std 0.109 m | |along| ort 0.095 m
+viraj  n=1212  base_link yanal std 0.065 m | yon hatasi std 0.54 deg | front_tip yanal std 0.073 m | |along| ort 0.062 m
+Not: hedefe d m kala yon hatasi dpsi, govde cercevesindeki hedef vektorunu ~ d*dpsi yana kaydirir (5 m, 1 deg -> 0.087 m). Bu konum hatasi degildir; hedefe vardikca sifira iner.
+
+== En buyuk anlik hatalar (global EKF) ==
+t= 70.36s |e|=0.433 along -0.432 lat +0.028 yon +1.32d hiz 0.00 m/s yawrate   +0.0 d/s, son GPS 73 ms once
+t= 70.38s |e|=0.433 along -0.432 lat +0.028 yon +1.33d hiz 0.01 m/s yawrate   +0.0 d/s, son GPS 93 ms once
+t= 70.40s |e|=0.433 along -0.432 lat +0.028 yon +1.33d hiz 0.00 m/s yawrate   -0.0 d/s, son GPS 13 ms once
+t= 70.42s |e|=0.433 along -0.432 lat +0.028 yon +1.33d hiz 0.00 m/s yawrate   +0.0 d/s, son GPS 33 ms once
+t= 70.44s |e|=0.433 along -0.432 lat +0.028 yon +1.33d hiz 0.00 m/s yawrate   +0.0 d/s, son GPS 53 ms once
+t= 70.34s |e|=0.425 along -0.424 lat +0.038 yon +1.32d hiz 0.00 m/s yawrate   +0.0 d/s, son GPS 53 ms once
+t= 70.32s |e|=0.425 along -0.424 lat +0.038 yon +1.32d hiz 0.00 m/s yawrate   +0.0 d/s, son GPS 33 ms once
+t= 70.30s |e|=0.425 along -0.424 lat +0.038 yon +1.32d hiz 0.00 m/s yawrate   +0.0 d/s, son GPS 13 ms once
+
+zaman serisi: results/nortk_20261130/kosu1/seri.csv

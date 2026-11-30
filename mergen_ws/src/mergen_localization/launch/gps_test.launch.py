@@ -29,6 +29,7 @@ def nodes(context):
     if real:
         out.append(Node(package='mergen_localization', executable='sensor_model.py', output='screen',
                         parameters=[{'use_sim_time': True,
+                                     'seed': int(LaunchConfiguration('seed').perform(context)),
                                      'gps_schedule': LaunchConfiguration('gps_schedule').perform(context)}]))
     # Gercek aracta da calisacak on isleme: jiroskop sapmasi (durunca) ve GPS damga gecikmesi.
     # Sim'de kusursuz sensorle sapma ~0, gecikme 0 -> etkisiz. realistic'te sensor_model gecikmesi 50 ms.
@@ -88,5 +89,7 @@ def generate_launch_description():
         DeclareLaunchArgument('realistic', default_value='false',
                               description='true: sensor_model.py ile gercekci sensor hatalari'),
         DeclareLaunchArgument('gps_schedule', default_value='0:FIX',
-                              description='GPS durum tablosu "t:FIX|FLOAT|SINGLE|NONE,..." (realistic)'),
+                              description='GPS durum tablosu "t:FIX|FLOAT|SINGLE|NORTK|NONE,..." (realistic)'),
+        DeclareLaunchArgument('seed', default_value='1',
+                              description='sensor_model rastgele tohumu: farkli kosu = farkli hata yonu'),
         sim, OpaqueFunction(function=nodes), *evals])
