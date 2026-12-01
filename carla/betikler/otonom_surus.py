@@ -20,7 +20,7 @@ import time
 
 import carla
 
-PAKET = os.path.expanduser('~/demetal_carla/demetal_sim_kurulum_v1/ros2_ws/src/demetal_lane')
+PAKET = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'ros2_ws', 'src', 'demetal_lane')
 sys.path.insert(0, PAKET)
 from demetal_lane.waypoint_takip import WaypointTakip  # noqa: E402  (arkadasin kodu, ROS'suz)
 

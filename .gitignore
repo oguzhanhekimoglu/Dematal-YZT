@@ -33,3 +33,13 @@ carla/*.tar.gz
 carla/ros2_ws/build/
 carla/ros2_ws/install/
 carla/ros2_ws/log/
+
+# Videolar (buyuk) repoya girmez -> ~/Desktop/Dematal-YZT-arsiv/
+*.mp4
+*.mkv
+*.webm
+*.mov
+*.avi
+
+# CARLA panel calisma verisi (loglar, kayitlar)
+carla/veri/

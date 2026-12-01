@@ -9,16 +9,33 @@ Parkur: TEKNOFEST yarışma alanı, Bilişim Vadisi / Gebze ("Gebze v3" haritas�
 | `paket_README.md` | Paketin kendi README'si (panel, ROS köprüsü, kontrol modları, Bee1 sensörleri) |
 | `KURULUM_NOTLARI.md` | Sistem gereksinimleri, sıfırdan kurulum, bilinen hatalar |
 | `demetal_sim_kurulum_v1.tar.gz.md5` | Arşivin doğrulama özeti |
+| **`panel.sh`, `panel/`** | Arkadaşın kontrol paneli (Humble uyarlaması) — **günlük kullanım buradan** |
+| `calistir.sh` | ROS köprüsü başlatıcı (Humble). Panel bunu çağırır |
+| `sim/` | Sunucu başlat/durdur (`sim_baslat.py`), `ayarlar.json` |
+| `ros2_ws/src/demetal_lane` | Köprü, waypoint (Pure Pursuit), şerit takibi (Humble uyarlaması) |
+| `senaryolar/` | Panel senaryoları (`*.json`) |
+| `betikler/` | Bizim ROS'suz deneme betikleri (`carla_kare.py`, `otonom_surus.py`) |
+| `veri/` | Loglar, kayıtlar (git'e girmez) |
 
 **Kurulum arşivi repoda YOK** (106,7 MB, GitHub sınırı 100 MB):
 `~/Desktop/Dematal-YZT-arsiv/carla/demetal_sim_kurulum_v1.tar.gz` (yedeklenmiyor; asıl kopya arkadaşta).
 Doğrulama: `cd ~/Desktop/Dematal-YZT-arsiv/carla && md5sum -c *.md5`
 
+## Hızlı başlangıç (bu PC)
+```bash
+carla/panel.sh          # panel: Sim başlat -> Kontrol seç -> "ROS köprüsünü aç"
+```
+- **Şerit takibi:** Kontrol = "Otonom (şerit takibi sürer)", Şerit takibi + Pencere işaretli → "Lane Follow" penceresi.
+- **Waypoint:** Kontrol = "Waypoint (yalnız rota takibi)", Rota = **ucuncutur** (birincitur haritadaki kopuklukta takılır).
+- "Beemobs kumandası" fiziksel joystick ister. Bee1'in LiDAR/CAN kutucukları bizde çalışmaz (uyarlanmadı).
+- Elle: `carla/sim/sim_baslat.py [--ekransiz] [--kalite Orta]` (çalıştırmak için `~/.venvs/carla/bin/python`), `--durdur`;
+  köprü `carla/calistir.sh [control:=waypoint rota:=ucuncutur]`.
+
 ## ⚠️ Uyumluluk
 Paket **Ubuntu 20.04 + ROS 2 Foxy + Python 3.8** için yazılmış. Bu bilgisayar **22.04 + Humble + Python 3.10**.
 - CARLA 0.9.15 sunucusu 22.04'te çalışır; Python API 3.7–3.10 destekliyor.
-- `ros2_ws` paketleri (Foxy) Humble'da yeniden derlenmeli, küçük uyarlamalar gerekebilir. Denenmedi.
-- Disk: CARLA ~20 GB + torch ~2,5 GB.
+- `demetal_lane` + panel Humble'a uyarlandı (aşağıda). LiDAR/CAN paketleri uyarlanmadı.
+- Disk: CARLA ~20 GB + torch ~2,5 GB (torch yalnız `detector:=yolo` için; kurulmadı).
 
 ## Lokalizasyon / VSLAM için neden önemli
 - Görüntü Gazebo'dan çok daha gerçekçi (Unreal Engine) → Visual SLAM için köşe noktası bol. Gazebo'nun düz dünyasında ORB 0 nokta bulmuştu.
@@ -28,11 +45,11 @@ Paket **Ubuntu 20.04 + ROS 2 Foxy + Python 3.8** için yazılmış. Bu bilgisaya
 - Bee1 aracı gerçek sensör topic adlarıyla geliyor (ZED2 640x360 15 Hz, Xsens IMU/GNSS). Bee1 hazır araç; bizim araç değil.
 
 ## Kurulum (bu PC, 01.12.2026) ✅
-- Paket açık hali: `~/demetal_carla/demetal_sim_kurulum_v1/` (repo dışı). CARLA: `~/carla` (20 GB, yedekler `~/carla/.demetal_yedek`).
+- Paketin açık orijinali: `~/demetal_carla/demetal_sim_kurulum_v1/` (repo dışı, dokunulmadı; `kaldir.sh` orada). CARLA: `~/carla` (20 GB, yedekler `~/carla/.demetal_yedek`).
 - Kurulum: `bash kur.sh --pip-atla --derleme-atla` → CARLA + Gebze + araçlar kuruldu, sonda beklenen "ROS2 Foxy yok" hatasıyla durur.
 - **Python: sanal ortam `~/.venvs/carla`** (`--system-site-packages`; içinde `carla==0.9.15`, pygame, networkx). Sistem numpy 1.21.5 / opencv 4.5.4 / rclpy aynen kullanılır.
   Paketin `pip.txt`'si `--user` kurulursa numpy/opencv'i ezer, **ROS 2 Humble'ı bozabilir**: kullanma.
-- Sunucu: `cd ~/demetal_carla/demetal_sim_kurulum_v1 && ~/.venvs/carla/bin/python sim/sim_baslat.py [--ekransiz] [--kalite Orta]`, kapatma `--durdur`.
+- Sunucu artık repodaki kopyadan: `~/.venvs/carla/bin/python carla/sim/sim_baslat.py`, loglar `carla/veri/loglar/`.
 - Test geçti: harita gebze, `vehicle.demetal.robotaksi` + `vehicle.beemobs.bee1` var, geoReference (40.790331, 29.508967), 194 spawn noktası.
 - **ROS köprüsü Humble'a uyarlandı** (aşağıda).
 
@@ -48,7 +65,7 @@ LiDAR engel zinciri (`gebze_engel`, `talos_*`) ve Bee1 CAN emülatörü alınmad
 ```bash
 cd carla/ros2_ws && source /opt/ros/humble/setup.bash && colcon build --symlink-install   # bir kez
 # sunucu acikken (sim/sim_baslat.py):
-carla/calistir_humble.sh control:=waypoint lane:=false rota:=ucuncutur
+carla/calistir.sh control:=waypoint lane:=false rota:=ucuncutur   # ya da panel
 ```
 
 **Değişiklikler** (kodda `[Demetal-YZT ...]` notuyla işaretli):
@@ -56,7 +73,9 @@ carla/calistir_humble.sh control:=waypoint lane:=false rota:=ucuncutur
 |---|---|---|
 | `carla_bridge.py` `_dingil_mesafesi` | teker konumları aracın kendi çerçevesine çevriliyor | Dünya x farkı alınıyordu: yalnız yaw=0'da doğru. Start yaw 139'da 1,50 m yerine 1,13 m çıkıyordu → Pure Pursuit az direksiyon kırıyor, araç ilk keskin virajda (birincitur i=58) takılıyordu. Düzeltince geçiyor. |
 | `carla_bridge.py`, `lane_follow_node.py` `main` | `if rclpy.ok(): rclpy.shutdown()` | **Foxy→Humble farkı:** Humble'da Ctrl-C gelince rclpy bağlamı kendisi kapatır; ikinci shutdown `rcl_shutdown already called` hatası verir. |
-| `calistir_humble.sh` (yeni) | Humble + `~/.venvs/carla` PYTHONPATH + `LC_NUMERIC=C` | Foxy'li `calistir.sh`'nin karşılığı |
+| `calistir.sh` (yeniden yazıldı) | Humble + `~/.venvs/carla` PYTHONPATH + `LC_NUMERIC=C`; `engel`/`can` uyarı verir | Foxy'li orijinal `/opt/ros/foxy` + `env -i` kullanıyordu |
+| `panel.sh` | PYTHONPATH (carla) + Vulkan yalnız NVIDIA | panel ve açtığı her süreç carla'yı bulsun |
+| `sim/sim_baslat.py` | sunucuya `VK_ICD_FILENAMES=nvidia_icd.json` | Hibrit grafikli laptopta (prime on-demand) pencereli sunucu `VK_ERROR_DEVICE_LOST` ile 2 kez çöktü (ekransızda hiç). Düzeltmeden sonra çökme görülmedi (gözlem kısa) |
 
 Bunun dışında kod Humble'da **değişiklik olmadan** çalıştı (saf Python, aynı rclpy API'si).
 
@@ -72,4 +91,17 @@ Bunun dışında kod Humble'da **değişiklik olmadan** çalıştı (saf Python,
 - Betikten kapatma: `timeout --foreground -s INT`. Arka planda `&` SIGINT'i yok sayar; `--foreground`'suz timeout çift SIGINT atar (temizlik yarıda kalır).
 - `ros2 topic` hiçbir şey göremiyorsa ama düğüm çalışıyorsa: `ros2 daemon stop; ros2 daemon start`.
 - `pkill -f <desen>` kendi kabuğunu da öldürür; PID ile kapat.
-- Sunucu bir kez `VK_ERROR_DEVICE_LOST` ile çöktü (Vulkan, NVIDIA 580, pencereli Orta kalite). Ekransız Düşük'te tekrar etmedi.
+- Pencereli sunucu `VK_ERROR_DEVICE_LOST` ile 2 kez çöktü → `sim_baslat.py`'de Vulkan yalnız NVIDIA. Tekrar ederse: `prime-select nvidia` (sudo + oturum yeniden) dene. Arkadaşın notu: `t.MaxFPS` bu derlemede etkisiz (~250–340 FPS), GPU tam yükte.
+
+## Panel ve iki sürüş modu (01.12.2026)
+Arkadaşın videosu (`~/Desktop/Dematal-YZT-arsiv/carla/arkadas_panel_videosu_20261201.mp4`): panel + CarlaUE4 + RViz (panele gömülü) + "Lane Follow".
+Arkadaş **şerit takibi** modunu kullanıyor; o modda harita rotası kullanılmadığı için birincitur kopukluğuna takılmıyor.
+
+| | Waypoint | Şerit takibi (otonom) |
+|---|---|---|
+| Neye bakar | harita rotası + **konum** | ön kamera → şerit (osm dedektörü) |
+| Lokalizasyon | gerekir | gerekmez (yalnız şeride göre sapma, CTE) |
+| Gözlenen | ucuncutur tam; birincitur harita kopukluğunda takılır | düzde iyi (CTE ±0,1 m); bir kavşakta şeridi kaybetti ("3D HAFIZA güven 0.10") ve bariyere dayandı |
+
+Gerçek araçta ikisi birlikte: şerit takibi aracı şeritte tutar, lokalizasyon + waypoint "hangi yoldan, nerede dur" kararını verir.
+Panel düğmeyle uçtan uca denenmedi (aynı `calistir.sh` argümanları elle denendi; panel açıldı, CARLA'ya bağlandı, harita çizildi).

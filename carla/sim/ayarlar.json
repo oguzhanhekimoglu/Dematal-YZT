@@ -1,0 +1,160 @@
+{
+  "surum": 1,
+  "carla_klasoru": "CARLA",
+  "kalite": "Yuksek",
+  "pencere_cozunurluk": "1600x900",
+  "tam_ekran": false,
+  "ekransiz": false,
+  "rhi": "dx12",
+  "port": 2000,
+  "fps_siniri": 60,
+  "ekran_yuzdesi": 0,
+  "hava": "gebze_sabah",
+  "pozlama": "gebze_kalibre",
+  "surus_cozunurluk": "1280x720",
+  "surus_arac": "vehicle.demetal.robotaksi",
+  "surus_baslangic": "-0.31,1.24,139",
+  "harita": "gebze",
+  "sunucu_bekleme_sn": 300,
+  "ek_argumanlar": "",
+  "kalite_on_ayarlari": {
+    "Dusuk": {
+      "aciklama": "Zayif ekran karti / dizustu. CARLA Low: golge, AO, SSR kapali; gorunum kalibrasyondan sapar.",
+      "quality_level": "Low",
+      "cvar": {
+        "r.ScreenPercentage": 70,
+        "t.MaxFPS": 30
+      }
+    },
+    "Orta": {
+      "aciklama": "6 GB VRAM. Epic malzemeler, dusuk golge cozunurlugu, %80 ic cozunurluk.",
+      "quality_level": "Epic",
+      "cvar": {
+        "r.ScreenPercentage": 80,
+        "r.Shadow.MaxResolution": 1024,
+        "r.Shadow.CSM.MaxCascades": 2,
+        "r.Shadow.DistanceScale": 0.6
+      }
+    },
+    "Yuksek": {
+      "aciklama": "8 GB VRAM (RTX 4060 sinifi). Varsayilan.",
+      "quality_level": "Epic",
+      "cvar": {
+        "r.ScreenPercentage": 100,
+        "r.Shadow.MaxResolution": 2048,
+        "r.Shadow.CSM.MaxCascades": 3,
+        "r.Shadow.DistanceScale": 1.0
+      }
+    },
+    "Epic": {
+      "aciklama": "Veri seti / gorsel olcum. G7 kalibrasyonu bu seviyede yapildi. Ana pencere icin %100 ustu ornekleme yuku artirir.",
+      "quality_level": "Epic",
+      "cvar": {
+        "r.ScreenPercentage": 100,
+        "r.Shadow.MaxResolution": 4096,
+        "r.Shadow.CSM.MaxCascades": 4,
+        "r.Shadow.DistanceScale": 1.0
+      }
+    }
+  },
+  "pozlama_on_ayarlari": {
+    "gebze_kalibre": {
+      "aciklama": "G7 kalibrasyonu (kontrast 1.2 yamasi sonrasi, T7-T10): sabit pozlama E=11.6, temp 5200",
+      "exposure_mode": "histogram",
+      "exposure_min_bright": 11.6,
+      "exposure_max_bright": 11.6,
+      "temp": 5200
+    },
+    "gebze_otomatik": {
+      "aciklama": "Sinirli otomatik pozlama 11.6-12.35",
+      "exposure_mode": "histogram",
+      "exposure_min_bright": 11.6,
+      "exposure_max_bright": 12.35,
+      "temp": 5200
+    },
+    "carla_varsayilan": {
+      "aciklama": "CARLA'nin kendi kamera varsayilanlari (yama devre disi)"
+    },
+    "gebze_eski_12_35": {
+      "aciklama": "Kontrast yamasi oncesi deger (E=12.35); daha koyu",
+      "exposure_mode": "histogram",
+      "exposure_min_bright": 12.35,
+      "exposure_max_bright": 12.35,
+      "temp": 5200
+    }
+  },
+  "hava_on_ayarlari": {
+    "gebze_sabah": {
+      "aciklama": "29.07 07:38 UTC saha kaydi: acik gok, gunes 51.2/202.8 (hava_ayarla.py)",
+      "parametreler": {
+        "cloudiness": 0.0,
+        "precipitation": 0.0,
+        "precipitation_deposits": 0.0,
+        "wind_intensity": 0.0,
+        "sun_azimuth_angle": 202.8,
+        "sun_altitude_angle": 51.2,
+        "fog_density": 0.0,
+        "fog_distance": 0.0,
+        "fog_falloff": 0.0,
+        "wetness": 0.0,
+        "scattering_intensity": 1.0,
+        "mie_scattering_scale": 0.0,
+        "rayleigh_scattering_scale": 0.033,
+        "dust_storm": 0.0
+      }
+    },
+    "gebze_ogle_bulutlu": {
+      "aciklama": "Ogle, parcali bulut",
+      "parametreler": {
+        "cloudiness": 40.0,
+        "precipitation": 0.0,
+        "sun_azimuth_angle": 270.0,
+        "sun_altitude_angle": 65.0,
+        "fog_density": 0.0,
+        "wetness": 0.0,
+        "mie_scattering_scale": 0.0,
+        "rayleigh_scattering_scale": 0.033
+      }
+    },
+    "gebze_aksam": {
+      "aciklama": "Alcak gunes (bati), uzun golgeler",
+      "parametreler": {
+        "cloudiness": 10.0,
+        "precipitation": 0.0,
+        "sun_azimuth_angle": 0.0,
+        "sun_altitude_angle": 12.0,
+        "fog_density": 0.0,
+        "wetness": 0.0,
+        "mie_scattering_scale": 0.0,
+        "rayleigh_scattering_scale": 0.033
+      }
+    },
+    "ClearNoon": {
+      "aciklama": "CARLA hazir ayari",
+      "carla": "ClearNoon"
+    },
+    "CloudyNoon": {
+      "aciklama": "CARLA hazir ayari",
+      "carla": "CloudyNoon"
+    },
+    "WetNoon": {
+      "aciklama": "CARLA hazir ayari (islak zemin)",
+      "carla": "WetNoon"
+    },
+    "HardRainNoon": {
+      "aciklama": "CARLA hazir ayari (yogun yagmur)",
+      "carla": "HardRainNoon"
+    },
+    "ClearSunset": {
+      "aciklama": "CARLA hazir ayari",
+      "carla": "ClearSunset"
+    }
+  },
+  "araclar": {
+    "surus": "CARLA/PythonAPI/examples/manual_control.py",
+    "senaryo": "CARLA/PythonAPI/gebze/gebze_sim_araclar/ue_harita/tabela/senaryo_duzenleyici.py",
+    "tabela": "CARLA/PythonAPI/gebze/gebze_sim_araclar/ue_harita/tabela/tabela_rastgele.py"
+  },
+  "senaryo_ek_argumanlar": "",
+  "tabela_ek_argumanlar": ""
+}

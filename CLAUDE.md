@@ -42,7 +42,7 @@ Bu dosya projenin bağlamını taşır. Yeni oturumda önce bunu oku. Kullanıc�
 | `docs/takim/arac_olculeri/` | araç ölçü ve teknik çizim fotoğrafları |
 | `docs/ogrenme/01..03` | genel notlar. 01 **Hazır Araç** için yazılmış, başka bir depoya gönderme yapıyor; bu projenin kodu sanma |
 | `docs/takim/sartnameler/` | 2022–2026 şartnamelerinin metin halleri + `2026_sartname.pdf` |
-| `carla/` | arkadaşın CARLA 0.9.15 Bilişim Vadisi (Gebze) parkuru: notlar. Arşiv (107 MB) `~/Desktop/Dematal-YZT-arsiv/carla/`. **20.04 + Foxy için yazılmış**, bu PC 22.04 + Humble |
+| `carla/` | arkadaşın CARLA 0.9.15 Bilişim Vadisi (Gebze) parkuru, **Humble'a uyarlanmış**: `panel.sh` (kontrol paneli), `calistir.sh`, `ros2_ws/` (köprü, waypoint, şerit takibi), `betikler/`. Ayrıntı `carla/README.md`. Kurulum arşivi + arkadaşın videosu `~/Desktop/Dematal-YZT-arsiv/carla/` |
 
 Claude Docs (bulutta, repoda değil):
 - Lokalizasyon Öğrenme Planı (8 modül, 8 hafta): https://claude.ai/artifact/JFyyxn9WP76GpkvJdGnxBJ
@@ -92,6 +92,8 @@ Davranış Ağacı (Behavior Tree) → Hybrid A* / D* Lite (küresel yol) → DW
 - GPS sürücüsü mesajı **geldiği an** damgalar (gecikme 5 m/s'de ~25 cm). `gps_stamp_fix.py`'nin `latency`'si gerçek araçta ölçülmeli.
 - `robot_localization` jiroskop sapmasını **tahmin etmez** (`imu_bias.py` durunca ölçüyor). Global EKF'te yön süreç gürültüsü 0,001 (sim için ayarlandı); gerçek araçta IMU sapması ölçülünce yeniden bak.
 - CARLA paketinin `pip.txt`'sini `--user` kurma: numpy/opencv'i ezip ROS 2 Humble'ı bozabilir. `~/.venvs/carla` kullan. Sunucuyu `pkill -f CarlaUE4` ile değil `sim_baslat.py --durdur` ile kapat.
+- CARLA köprüsü çalışırken CARLA'ya ikinci istemci bağlanma (sunucu donabilir, senkron modda `get_actors()` yanıltır); durumu ROS'tan oku. Betikten kapatma `timeout --foreground -s INT`. Pencereli sunucu `VK_ERROR_DEVICE_LOST` ile çöküyordu (hibrit grafik) → `sim_baslat.py` Vulkan'ı yalnız NVIDIA'ya kısıtlıyor.
+- `ros2 topic` hiçbir şey göremiyor ama düğümler çalışıyorsa: `ros2 daemon stop; ros2 daemon start`.
 - Test ipucu: temizlikte `pkill -f` kullanan komutu, metninde "ros2 launch" geçen bir komutla aynı satırda çalıştırma (kendi kabuğunu öldürüyor). `tools/clean_sim.sh`'yi tek başına çağır.
 
 ## Açık sorular (takıma sorulacak)
@@ -118,6 +120,7 @@ Davranış Ağacı (Behavior Tree) → Hybrid A* / D* Lite (küresel yol) → DW
 - **30.11.2026:** `sensor_model.py`'ye **NORTK** GPS durumu (beyaz 0,10 m + ilintili 0,55 m/eksen, τ 300 s) ve launch'a `seed` (her koşu farklı hata yönü). 3 koşu: `results/nortk_20261130/` (**kullanıcıyla henüz yorumlanmadı**; kullanıcıdan tahmin istendi). Dikkat: `err_analyze` hizalaması sabit GPS kaymasını gizler, gerçek hata `goal_eval.csv`'de. Aynı gün dersler: ROS 2 temel (düğüm/konu/remap), karar/planlama mimarisi, Pure Pursuit. Kalman 1B Adım 1 sorusu (K, x, σ) cevapsız.
 - **01.12.2026:** Repo düzenlendi: `DEMETAL/` → `docs/takim` (raporlar ASCII adlı: `kritik_tasarim_raporu_KTR.pdf` vb.) + `docs/ogrenme`. `mergen_ws/results/README.md` (hangi sonuç güncel). Arkadaşın **CARLA Bilişim Vadisi** paketi `carla/` (notlar; 107 MB arşiv repo dışında). **CARLA 0.9.15 kuruldu** (`~/carla`, Python `~/.venvs/carla`, ayrıntı `carla/README.md`). İlk kare ORB 2000 / GFTT 375. ROS köprüsü (Foxy) Humble'a uyarlanmadı.
 - **01.12.2026 (2): CARLA otonom sürüş.** `carla/betikler/otonom_surus.py` (ROS'suz, kusursuz konum + arkadaşın rota.py/waypoint_takip.py). Arkadaşın `demetal_lane` **Humble'a uyarlandı** (`carla/ros2_ws`, `carla/calistir_humble.sh`): dingil hesabı düzeltmesi (1,13 → 1,50 m, çerçeve hatası) + Humble shutdown farkı. birincitur haritadaki kopuklukta bariyere çarpıyor (rota sorunu); **ucuncutur köprüyle baştan sona tamam** (yanal ort 0,20 / max 1,01 m). Ayrıntı: `carla/README.md`.
-- **Sıradaki:** CARLA'da bizim lokalizasyonu bağlamak (köprü bizim araç için IMU/GNSS/teker yayınlamıyor; `sensors: none`); RTK'sız sonuçları kullanıcıyla yorumlamak; stereo VO / RTAB-Map (CARLA görüntüsüyle).
+- **01.12.2026 (3): Panel Humble'a uyarlandı** (`carla/panel.sh`; `calistir.sh` Humble; arkadaşın videosu arşivde). Şerit takibi (otonom) Humble'da çalışıyor; bir kavşakta şeridi kaybedip bariyere dayandı (arkadaşın algoritmasının sınırı). Pencereli sunucu çökmesi için Vulkan yalnız NVIDIA. Panel düğmeyle uçtan uca kullanıcıya bırakıldı (test etmedi, PC kapatıldı).
+- **Sıradaki:** kullanıcı paneli iki modda denesin (şerit takibi / waypoint ucuncutur); CARLA'da bizim lokalizasyonu bağlamak (köprü bizim araç için IMU/GNSS/teker yayınlamıyor; `sensors: none`); RTK'sız sonuçları kullanıcıyla yorumlamak; stereo VO / RTAB-Map (CARLA görüntüsüyle).
 - **Bekleyenler:** GPS kesintisi / bozulma testi (`gps_schedule` hazır), gerçek araçta IMU sapması ve teker yarıçapı kalibrasyonu, gerçek GPS gecikmesinin ölçülmesi ölçümü (+ gerekirse başlangıçta sapma kalibrasyonu), viraj çıkışı yaw sıçraması (muhtemelen ERP + Q düzeltmesiyle gitti, doğrulanmadı), `evo`, stereo VO / RTAB-Map.
 - Bu PC (Ubuntu): 22.04, ROS 2 Humble, Gazebo 11, RTX 4070 Laptop. sudo şifreli; apt kurulumlarını kullanıcı yapar.

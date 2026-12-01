@@ -1,0 +1,18 @@
+{
+ "static.prop.sm_engel_duba": [
+  0.03,
+  0.54
+ ],
+ "vehicle.tesla.model3": [
+  4.79,
+  2.16
+ ],
+ "walker.pedestrian.0001": [
+  0.38,
+  0.38
+ ],
+ "static.prop.trafficcone01": [
+  0.88,
+  0.88
+ ]
+}
