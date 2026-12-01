@@ -34,13 +34,15 @@ Bu dosya projenin bağlamını taşır. Yeni oturumda önce bunu oku. Kullanıc�
 | `mergen_ws/` | ROS 2 workspace. Ayrıntı: `mergen_ws/README.md` |
 | `mergen_ws/src/cart_sim` | TALOS sim'in ROS 2 portu (Gazebo 11), `cart_sim_msgs` |
 | `mergen_ws/src/mergen_localization` | teker odometrisi, EKF, Dual-EKF + GPS, değerlendirme araçları |
-| `mergen_ws/results/` | test koşularının yörüngeleri (TUM) ve logları |
-| `DEMETAL/localization-01.md` | odometri, RTK, IMU, Kalman/EKF/UKF, `robot_localization`, Dual-EKF |
-| `DEMETAL/localization-02.md` / `.pdf` | ROS 2, TF2, kamera geometrisi, VO/VSLAM, WGS84→ENU, GEOJSON, mimari, `evo` |
-| `DEMETAL/Dokümanlar/04-...yol-haritasi.md` | 1 haftalık günlük plan |
-| `DEMETAL/Demetal - YZT 2026 Tüm Raporlar Aşamalar/` | KTR, Simülasyon Raporu, Sunum, TYF. **Gerçek donanımın kaynağı KTR** |
-| `DEMETAL/Dokümanlar/01..03` | genel notlar. 01 **Hazır Araç** için yazılmış, burada olmayan bir `docs/` deposuna gönderme yapıyor; bu projenin kodu sanma |
-| `DEMETAL/Dokümanlar/sartnameler/` | 2022–2026 şartnamelerinin metin halleri |
+| `mergen_ws/results/` | test koşularının sonuçları; dizin ve güncellik: `mergen_ws/results/README.md` |
+| `docs/ogrenme/localization-01.md` | odometri, RTK, IMU, Kalman/EKF/UKF, `robot_localization`, Dual-EKF |
+| `docs/ogrenme/localization-02.md` / `.pdf` | ROS 2, TF2, kamera geometrisi, VO/VSLAM, WGS84→ENU, GEOJSON, mimari, `evo` |
+| `docs/ogrenme/04-...yol-haritasi.md` | 1 haftalık günlük plan |
+| `docs/takim/raporlar_2026/` | `kritik_tasarim_raporu_KTR.pdf`, simülasyon raporu, sunum, TYF. **Gerçek donanımın kaynağı KTR** |
+| `docs/takim/arac_olculeri/` | araç ölçü ve teknik çizim fotoğrafları |
+| `docs/ogrenme/01..03` | genel notlar. 01 **Hazır Araç** için yazılmış, başka bir depoya gönderme yapıyor; bu projenin kodu sanma |
+| `docs/takim/sartnameler/` | 2022–2026 şartnamelerinin metin halleri + `2026_sartname.pdf` |
+| `carla/` | arkadaşın CARLA 0.9.15 Bilişim Vadisi (Gebze) parkuru: notlar. Arşiv (107 MB) `~/Desktop/Dematal-YZT-arsiv/carla/`. **20.04 + Foxy için yazılmış**, bu PC 22.04 + Humble |
 
 Claude Docs (bulutta, repoda değil):
 - Lokalizasyon Öğrenme Planı (8 modül, 8 hafta): https://claude.ai/artifact/JFyyxn9WP76GpkvJdGnxBJ
@@ -109,6 +111,8 @@ Davranış Ağacı (Behavior Tree) → Hybrid A* / D* Lite (küresel yol) → DW
 - **27.11.2026 (7):** Lokalizasyon RViz'i (`mergen_localization/rviz/localization.rviz`, `goals_test ... rviz:=true`). `goals_test` include'u scoped grupta (yoksa `rviz:=false` sızıyordu). Görsel için `map == world` statik TF (sadece rviz:=true).
 - **28.11.2026:** Kullanıcı: **RTK yok, GPS ~80 cm sapma, ana kaynak IMU.** Plan buna göre değişti (yukarıdaki "GPS gerçeği" bölümü).
 - **28.11.2026 (2): Sim stereo hazırlığı.** ZED artık tek `multicamera` sensörü (`stereo_sync`, varsayılan true): sol/sağ aynı damga, `/zed2/stereo/{left,right}/image_raw`. Düz dünyada nokta yok (ORB 0) → VSLAM için `senaryo2` (ORB ~920). **QoS dersi:** 1280x720'de best_effort abone ~%20 kare kaybediyor (büyük mesaj UDP'de parçalanıyor), reliable 30 Hz ve %100 eşleşme (`stereo_check.py`). VO/RTAB-Map aboneleri reliable olmalı; gerçek araçta `net.core.rmem_max`'a da bak. **Açık hata:** iki camera_info'da da Tx = −53,78 ve frame sol optik (sol Tx = 0, sağ frame sağ optik olmalı) → RTAB-Map öncesi düzeltilecek.
-- **Sıradaki:** `sensor_model.py`'ye RTK'sız GPS profili (~0,8 m, ilintili) ekleyip mevcut sistemi yeniden ölçmek; sonra stereo VO / RTAB-Map.
+- **30.11.2026:** `sensor_model.py`'ye **NORTK** GPS durumu (beyaz 0,10 m + ilintili 0,55 m/eksen, τ 300 s) ve launch'a `seed` (her koşu farklı hata yönü). 3 koşu: `results/nortk_20261130/` (**kullanıcıyla henüz yorumlanmadı**; kullanıcıdan tahmin istendi). Dikkat: `err_analyze` hizalaması sabit GPS kaymasını gizler, gerçek hata `goal_eval.csv`'de. Aynı gün dersler: ROS 2 temel (düğüm/konu/remap), karar/planlama mimarisi, Pure Pursuit. Kalman 1B Adım 1 sorusu (K, x, σ) cevapsız.
+- **01.12.2026:** Repo düzenlendi: `DEMETAL/` → `docs/takim` (raporlar ASCII adlı: `kritik_tasarim_raporu_KTR.pdf` vb.) + `docs/ogrenme`. `mergen_ws/results/README.md` (hangi sonuç güncel). Arkadaşın **CARLA Bilişim Vadisi** paketi `carla/` (notlar; 107 MB arşiv repo dışında). Kurulmadı.
+- **Sıradaki:** RTK'sız sonuçları kullanıcıyla yorumlamak (önce tahmin) ve README'ye yazmak; CARLA kurulumuna karar; sonra stereo VO / RTAB-Map.
 - **Bekleyenler:** GPS kesintisi / bozulma testi (`gps_schedule` hazır), gerçek araçta IMU sapması ve teker yarıçapı kalibrasyonu, gerçek GPS gecikmesinin ölçülmesi ölçümü (+ gerekirse başlangıçta sapma kalibrasyonu), viraj çıkışı yaw sıçraması (muhtemelen ERP + Q düzeltmesiyle gitti, doğrulanmadı), `evo`, stereo VO / RTAB-Map.
 - Bu PC (Ubuntu): 22.04, ROS 2 Humble, Gazebo 11, RTX 4070 Laptop. sudo şifreli; apt kurulumlarını kullanıcı yapar.

@@ -1,6 +1,6 @@
 # TEKNOFEST Robotaksi — Şartname Özeti (2022 → 2026)
 
-Kaynak PDF'ler ve metne çevrilmiş halleri `docs/sartnameler/` içinde.
+Kaynak PDF'ler ve metne çevrilmiş halleri `docs/takim/sartnameler/` içinde.
 Bu özet dört yılın şartnamesini karşılaştırarak **neyin değiştiğini** ve
 **2026'da neyin puanlandığını** çıkarıyor.
 
@@ -303,7 +303,7 @@ sağlanacaktır."* İstenen başlıklar:
 
 ## Kaynaklar
 
-Resmî dokümanlar (indirilmiş halleri `docs/sartnameler/` içinde):
+Resmî dokümanlar (indirilmiş halleri `docs/takim/sartnameler/` içinde):
 
 - [2026 Robotaksi Şartnamesi](https://cdn.teknofest.org/media/upload/userFormUpload/2026_Robotaksi_Binek_Otonom_Arac_Yar%C4%B1smas%C4%B1_Sartnamesi_SvtF2.pdf)
 - [2026 Hazır Araç Mimari Tanımlama](https://cdn.teknofest.org/media/upload/userFormUpload/2026_Robotaksi_Binek_Otonom_Ara%C3%A7_Yar%C4%B1%C5%9Fmas%C4%B1_Haz%C4%B1r_Ara%C3%A7_Mimari_Tan%C4%B1mlama_Dok.pdf)

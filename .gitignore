@@ -25,3 +25,6 @@ mergen_ws/src/cart_sim/models/senaryo2/meshes/TEXTURE/
 *.db3
 *.mcap
 *.bag
+
+# CARLA kurulum paketleri (100 MB+) -> ~/Desktop/Dematal-YZT-arsiv/carla/
+carla/*.tar.gz

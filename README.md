@@ -9,7 +9,9 @@ Bu repo **kişisel ve private**; amacı iki makine (Windows + Ubuntu) arasında 
 | Klasör | Ne |
 |---|---|
 | `mergen_ws/` | ROS 2 workspace: TALOS sim portu (`cart_sim`), lokalizasyon paketi (`mergen_localization`). Ayrıntı: [`mergen_ws/README.md`](mergen_ws/README.md) |
-| `DEMETAL/` | notlar (`localization-01/02`), şartnameler, takım raporları, araç ölçüleri |
+| `docs/takim/` | takım raporları (`raporlar_2026/`, KTR dahil), şartnameler, araç ölçüleri |
+| `docs/ogrenme/` | öğrenme notları (`localization-01/02`, otonom araç, terimler, yol haritası) |
+| `carla/` | arkadaşın CARLA Bilişim Vadisi parkuru: notlar ve uyumluluk. Kurulum arşivi repo dışında (100 MB+) |
 | `setup/` | boş Ubuntu 22.04 kurulum script'i |
 | `tools/` | test yardımcıları |
 | `CLAUDE.md` | Claude Code için proje bağlamı ve "nerede kaldık" |
