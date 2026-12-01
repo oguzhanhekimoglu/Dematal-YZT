@@ -1,0 +1,13 @@
+# Demetal Robotaksi (vehicle.demetal.robotaksi) — YALNIZ bu araca ait özellikler.
+# carla_bridge bu dosyayı araç adına göre yükler; ros2 param / launch argümanı verilirse o geçerli olur.
+vehicle: vehicle.demetal.robotaksi
+
+sensors: none
+lane_camera: front
+
+# Kumanda direksiyon motoru teker açısı hızı, °/s (önceki davranış: 0.6 steer/sn x 25° kilit)
+steer_motor_deg_s: 15.0
+# Çubuk boşta: 0 = direksiyon bıraktığı konumda kalır (önceki davranış)
+steer_merkez_deg_s: 0.0
+
+com_z_ofset: 0.0

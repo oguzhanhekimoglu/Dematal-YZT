@@ -1,0 +1,363 @@
+#!/usr/bin/env python3
+
+import rospy
+import inputs
+import time
+import threading
+import numpy as np
+from can_msgs.msg import Frame  
+from smart_can_msgs.msg import rc_unittoOmux
+from smart_can_msgs.msg import RC_THRT_DATA
+from smart_can_msgs.msg import AUTONOMOUS_BrakePedalControl
+from smart_can_msgs.msg import AUTONOMOUS_HB_MotorControl
+from smart_can_msgs.msg import AUTONOMOUS_SteeringMot_Control
+
+from geometry_msgs.msg import Twist
+from sensor_msgs.msg import Joy
+from std_msgs.msg import Bool, Float64
+
+
+class Gamepad(object):
+
+    def __init__(self):
+        
+        self.emergency_stop = True
+        self.speed = 0.0
+        self.joy_stick_standby_value = 128
+
+        self.boom_angle = self.joy_stick_standby_value
+        self.arm_angle = self.joy_stick_standby_value
+        self.bucket_angle = self.joy_stick_standby_value
+        self.swing_angle = self.joy_stick_standby_value
+        self.boom2_angle = self.joy_stick_standby_value
+        self.left_traveller = self.joy_stick_standby_value
+        self.right_traveller = self.joy_stick_standby_value
+
+        self.number_of_control_state = 7
+
+        self.game_pad_max_value = 32767
+        
+        self.abs_ry_counter = 0  # Counter for ABS_RY button
+
+        self.monitor_thread = threading.Thread(target=self.monitor_gamepad, args=())
+        self.monitor_thread.daemon = True
+        self.monitor_thread.start()
+
+        self.pad = inputs.devices.gamepads[0]
+    
+        self.can_pub = rospy.Publisher('/sent_messages', Frame, queue_size=10)
+        
+        self.cmd_publisher = rospy.Publisher('/gamepad_cmd', Joy, queue_size=10)
+
+        self.abs_ry_counter_pub = rospy.Publisher('/abs_ry_count',Float64, queue_size=5)
+
+        self.msg_unittomux = rc_unittoOmux()
+
+        #beemobs pubs
+        self.steering_pub = rospy.Publisher('/beemobs/AUTONOMOUS_SteeringMot_Control', AUTONOMOUS_SteeringMot_Control, queue_size=10)
+        self.unittomux_pub = rospy.Publisher('/beemobs/rc_unittoOmux', rc_unittoOmux, queue_size=10)
+        self.thrt_pub = rospy.Publisher('/beemobs/RC_THRT_DATA', RC_THRT_DATA, queue_size=10)
+        self.brake_pub = rospy.Publisher('/beemobs/AUTONOMOUS_BrakePedalControl', AUTONOMOUS_BrakePedalControl, queue_size=10)
+        self.hb_pub = rospy.Publisher('/beemobs/AUTONOMOUS_HB_MotorControl', AUTONOMOUS_HB_MotorControl, queue_size=10)
+
+
+
+        
+    def limit_gamepad_boom2_down(self,input): # 0,255 to 127 - 1 
+        if 0 == int(abs(round(((float(input) / float(255))) * self.joy_stick_standby_value ))) :  
+            return int(self.joy_stick_standby_value)
+        else :
+            return int(128 - (round(((float(input) / float(255))) * self.joy_stick_standby_value - 1 ))) # scale 127 to 1
+
+    def limit_gamepad_boom2_up(self,input): # 0,255 to 129 - 255 
+        if 0 == int(abs(round(((float(input) / float(255))) * self.joy_stick_standby_value ))) :  
+            return int(self.joy_stick_standby_value)
+        else :
+            return int(128 + (round(((float(input) / float(255))) * self.joy_stick_standby_value - 1 ))) # scale 129 to 255
+
+    def limit_gamepad(self,input): # -32768, 32767 to 1 - 255 
+        if 120 < abs(round(((float(input) / float(self.game_pad_max_value)) + 1) * self.joy_stick_standby_value - 1 )) < 134 :  #gamepad rounding error offset
+            return int(self.joy_stick_standby_value)
+        else :
+            return int(abs(round(((float(input) / float(self.game_pad_max_value)) + 1) * self.joy_stick_standby_value - 1 ))) # scale 1 to 255
+
+    def control_one_state(self): # control for just one state 
+        if(self.swing_angle != self.joy_stick_standby_value and self.arm_angle != self.joy_stick_standby_value ):
+            if(abs(self.joy_stick_standby_value - self.swing_angle) > abs(self.joy_stick_standby_value - self.arm_angle)):
+                self.arm_angle = self.joy_stick_standby_value
+            elif(abs(self.joy_stick_standby_value - self.swing_angle) < abs(self.joy_stick_standby_value - self.arm_angle)):
+                self.swing_angle = self.joy_stick_standby_value
+        if(self.boom_angle != self.joy_stick_standby_value and self.bucket_angle != self.joy_stick_standby_value ):
+            if(abs(self.joy_stick_standby_value - self.boom_angle) > abs(self.joy_stick_standby_value - self.bucket_angle)):
+                self.bucket_angle = self.joy_stick_standby_value
+            elif(abs(self.joy_stick_standby_value - self.boom_angle) < abs(self.joy_stick_standby_value - self.bucket_angle)):
+                self.boom_angle = self.joy_stick_standby_value
+    def send_can_message(self,can_id, can_data):
+
+        can_msg = Frame()
+        can_msg.id = can_id
+        can_msg.is_rtr= False
+        can_msg.is_extended= True
+        can_msg.is_error= False
+        can_msg.dlc = 8
+        can_msg.data = can_data
+
+        self.can_pub.publish(can_msg)
+        rospy.Rate(10) 
+    def monitor_gamepad(self):
+        while True:
+            try:
+                events = inputs.get_gamepad()
+
+                for event in events:
+                    print(event.ev_type, event.code, event.state)
+                    if(event.code == 'ABS_HAT0Y' and event.state== -1):
+                        
+                        self.msg_unittomux.AUTONOMOUS_EMERGENCY = 0
+                        self.msg_unittomux.RC_WindowResintance = 0
+                        self.msg_unittomux.RC_InteriorLight = 0
+                        self.msg_unittomux.RC_ReverseLight = 0
+                        self.msg_unittomux.RC_DRL = 0
+                        self.msg_unittomux.RC_BrakeLight = 0
+                        self.msg_unittomux.AUTONOMOUS_DOOR_OPEN = 0
+                        self.msg_unittomux.AUTONOMOUS_DOOR_CLOSE = 0
+                        self.msg_unittomux.RC_SignalStatus = 0
+                        self.msg_unittomux.RC_LowBeam = 0
+                        self.msg_unittomux.RC_HighBeam = 0
+                        self.msg_unittomux.RC_SelectionGear = 1
+                        self.msg_unittomux.RC_Ignition = 1
+
+                    if(event.code == 'ABS_HAT0Y' and event.state== 1):
+                        can_id = 0x0000800
+                      
+                        can_data =  [3,0,0,0,0,0,0,0]
+                        
+                        self.send_can_message(can_id,can_data)
+                        print("beemobs thrt geri")
+
+                    if(event.code == 'BTN_START' and event.state):
+                        
+                        self.msg_unittomux.AUTONOMOUS_EMERGENCY = 0
+                        self.msg_unittomux.RC_WindowResintance = 0
+                        self.msg_unittomux.RC_InteriorLight = 0
+                        self.msg_unittomux.RC_ReverseLight = 0
+                        self.msg_unittomux.RC_DRL = 0
+                        self.msg_unittomux.RC_BrakeLight = 0
+                        self.msg_unittomux.AUTONOMOUS_DOOR_OPEN = 0
+                        self.msg_unittomux.AUTONOMOUS_DOOR_CLOSE = 0
+                        self.msg_unittomux.RC_SignalStatus = 0
+                        self.msg_unittomux.RC_LowBeam = 0
+                        self.msg_unittomux.RC_HighBeam = 0
+                        self.msg_unittomux.RC_SelectionGear = 0
+                        self.msg_unittomux.RC_Ignition = 1
+                        self.unittomux_pub.publish(self.msg_unittomux)
+                        print("beemobs start")
+                        #fren
+                        msg = AUTONOMOUS_BrakePedalControl()
+
+                        msg.AUTONOMOUS_BrakeMotor_Voltage = 1
+                        msg.AUTONOMOUS_BrakePedalMotor_PER = 0
+                        msg.AUTONOMOUS_BrakePedalMotor_ACC = 10000
+                        msg.AUTONOMOUS_BrakePedalMotor_EN = 1
+
+                        self.brake_pub.publish(msg)
+                        #el freni
+                        #msghb = AUTONOMOUS_HB_MotorControl()
+
+                        #msghb.AUTONOMOUS_HB_Motor_PWM = 200
+                        #msghb.AUTONOMOUS_HB_MotState = 0
+                        #msghb.AUTONOMOUS_HB_MotEN = 1
+
+                        #self.hb_pub.publish(msghb)
+                    
+                    if(event.code == 'BTN_SELECT' and event.state):
+                        
+                        msg_ = RC_THRT_DATA()
+                        msg_.RC_THRT_PEDAL_POSITION = 0
+                        msg_.RC_THRT_PEDAL_PRESS = 1
+                        self.thrt_pub.publish(msg_)
+
+                        msg = AUTONOMOUS_BrakePedalControl()
+                        
+                        msg.AUTONOMOUS_BrakeMotor_Voltage = 0
+                        msg.AUTONOMOUS_BrakePedalMotor_PER = 0
+                        msg.AUTONOMOUS_BrakePedalMotor_ACC = 0
+                        msg.AUTONOMOUS_BrakePedalMotor_EN = 0
+
+                        self.brake_pub.publish(msg)
+
+                        #el freni
+                        # msghb = AUTONOMOUS_HB_MotorControl()
+
+                        # msghb.AUTONOMOUS_HB_Motor_PWM = 200
+                        # msghb.AUTONOMOUS_HB_MotState = 2
+                        # msghb.AUTONOMOUS_HB_MotEN = 1
+
+                        # self.hb_pub.publish(msghb)
+                        # rospy.sleep(0.5)
+                        # msghb.AUTONOMOUS_HB_MotEN = 0
+
+                        # self.hb_pub.publish(msghb)
+
+                        self.msg_unittomux = rc_unittoOmux()
+                        self.msg_unittomux.AUTONOMOUS_EMERGENCY = 0
+                        self.msg_unittomux.RC_WindowResintance = 0
+                        self.msg_unittomux.RC_InteriorLight = 0
+                        self.msg_unittomux.RC_ReverseLight = 0
+                        self.msg_unittomux.RC_DRL = 0
+                        self.msg_unittomux.RC_BrakeLight = 0
+                        self.msg_unittomux.AUTONOMOUS_DOOR_OPEN = 0
+                        self.msg_unittomux.AUTONOMOUS_DOOR_CLOSE = 0
+                        self.msg_unittomux.RC_SignalStatus = 0
+                        self.msg_unittomux.RC_LowBeam = 0
+                        self.msg_unittomux.RC_HighBeam = 0
+                        self.msg_unittomux.RC_SelectionGear = 0
+                        self.msg_unittomux.RC_Ignition = 0
+
+                        self.unittomux_pub.publish(self.msg_unittomux)
+                        print("beemobs stop")
+
+                    if(event.code == 'BTN_SOUTH' and event.state):
+                        self.msg_unittomux.RC_SelectionGear = 2
+                        self.unittomux_pub.publish(self.msg_unittomux)
+
+                        print("beemobs vites geri")
+
+                    if(event.code == 'BTN_NORTH' and event.state ==1):
+                        msghb = AUTONOMOUS_HB_MotorControl()
+
+                        msghb.AUTONOMOUS_HB_Motor_PWM = 200
+                        msghb.AUTONOMOUS_HB_MotState = 0
+                        msghb.AUTONOMOUS_HB_MotEN = 1
+
+                        self.hb_pub.publish(msghb)
+
+                        print("el freni cek ")
+
+                    if(event.code == 'BTN_WEST' and event.state):
+                        self.msg_unittomux.RC_SelectionGear = 1
+                        self.unittomux_pub.publish(self.msg_unittomux)
+
+                        print("beemobs vites ileri")
+                        
+
+                    
+                    if(event.code == 'BTN_EAST' and event.state):
+                        msghb = AUTONOMOUS_HB_MotorControl()
+
+                        msghb.AUTONOMOUS_HB_Motor_PWM = 200
+                        msghb.AUTONOMOUS_HB_MotState = 1
+                        msghb.AUTONOMOUS_HB_MotEN = 1
+
+                        self.hb_pub.publish(msghb)
+
+                        print("el freni indir ")
+                        
+
+                    if event.code == 'ABS_X':
+                        if event.state > 7500: #sag
+                            print(event.state, event.code)
+                            steering_msg = AUTONOMOUS_SteeringMot_Control()
+                            steering_msg.AUTONOMOUS_SteeringMot_EN = 1
+                            steering_msg.AUTONOMOUS_SteeringMot_PWM = 200
+                            self.steering_pub.publish(steering_msg)
+                        elif event.state < -7500: # sol
+                            steering_msg = AUTONOMOUS_SteeringMot_Control()
+                            steering_msg.AUTONOMOUS_SteeringMot_EN = 1
+                            steering_msg.AUTONOMOUS_SteeringMot_PWM = 70
+                            self.steering_pub.publish(steering_msg)
+                        else :
+                            steering_msg = AUTONOMOUS_SteeringMot_Control()
+                            steering_msg.AUTONOMOUS_SteeringMot_EN = 0
+                            steering_msg.AUTONOMOUS_SteeringMot_PWM = 0
+                            self.steering_pub.publish(steering_msg)
+
+                    if event.code == 'ABS_RY':
+                        
+                        if event.state > 7000: #geri
+
+                            self.msg_unittomux.RC_SelectionGear = 0
+                            self.unittomux_pub.publish(self.msg_unittomux)
+
+                            msg = AUTONOMOUS_BrakePedalControl()
+
+                            msg.AUTONOMOUS_BrakeMotor_Voltage = 1
+                            msg.AUTONOMOUS_BrakePedalMotor_PER = 0
+                            msg.AUTONOMOUS_BrakePedalMotor_ACC = 10000
+                            msg.AUTONOMOUS_BrakePedalMotor_EN = 1
+                            if event.state > 7100:
+                                z = (100) * (event.state - 7100) / (34000 - 7100) 
+                                msg.AUTONOMOUS_BrakePedalMotor_PER = int(z)
+
+                            self.brake_pub.publish(msg)
+
+                            print("beemobs frene basildi")
+                        elif event.state < -6000: # ileri
+
+                            # msg = AUTONOMOUS_BrakePedalControl()
+
+                            # msg.AUTONOMOUS_BrakeMotor_Voltage = 1
+                            # msg.AUTONOMOUS_BrakePedalMotor_PER = 0
+                            # msg.AUTONOMOUS_BrakePedalMotor_ACC = 0
+                            # msg.AUTONOMOUS_BrakePedalMotor_EN = 1
+
+                            # self.brake_pub.publish(msg)
+
+                            msg_ = RC_THRT_DATA()
+                            msg_.RC_THRT_PEDAL_POSITION = 0
+                            if event.state < -7500:
+                                y = (120 - 50) * (event.state - -7500) / (-33000 - -7500) + 50
+                                msg_.RC_THRT_PEDAL_POSITION = int(y)
+
+                            msg_.RC_THRT_PEDAL_PRESS = 0
+                            self.thrt_pub.publish(msg_)
+
+                            
+                        else:
+                            msg_ = RC_THRT_DATA()
+                            msg_.RC_THRT_PEDAL_POSITION = 0
+                            msg_.RC_THRT_PEDAL_PRESS = 0
+                            self.thrt_pub.publish(msg_)
+
+                            msg = AUTONOMOUS_BrakePedalControl()
+
+                            msg.AUTONOMOUS_BrakeMotor_Voltage = 1
+                            msg.AUTONOMOUS_BrakePedalMotor_PER = 0
+                            msg.AUTONOMOUS_BrakePedalMotor_ACC = 10000
+                            msg.AUTONOMOUS_BrakePedalMotor_EN = 1
+
+                            self.brake_pub.publish(msg)
+
+            except:
+                rospy.logerr('STH WENT WRONG')
+                self.left_traveller = self.joy_stick_standby_value
+                self.right_traveller = self.joy_stick_standby_value
+                self.boom_angle = self.joy_stick_standby_value
+                self.arm_angle = self.joy_stick_standby_value
+                self.bucket_angle = self.joy_stick_standby_value
+                self.swing_angle = self.joy_stick_standby_value
+                self.boom2_angle = self.joy_stick_standby_value
+
+                print("gamepad error fren aktif ")
+
+
+
+if __name__ == '__main__':
+
+    rospy.init_node('cmd_gamepad_node_', anonymous=False)
+    
+    gamepad = Gamepad()
+    try:
+        rospy.spin()  # ROS düğümünü sürekli açık tutmak için rospy.spin kullanın
+    except KeyboardInterrupt:
+        print("Program durduruldu")
+        rospy.signal_shutdown('Program durduruldu')
+    #while not rospy.is_shutdown():
+        #gamepad.monitor_gamepad()
+    #     if not gamepad.autonomous_mode:
+    #         # command_to_vhc(speed, angle)
+    #         gamepad.command_to_vhc()
+            
+
+            
+        #time.sleep(0.02)

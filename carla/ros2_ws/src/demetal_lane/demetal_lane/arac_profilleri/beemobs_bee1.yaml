@@ -1,0 +1,18 @@
+# Beemobs Bee1 (vehicle.beemobs.bee1) — YALNIZ bu araca ait özellikler.
+# carla_bridge bu dosyayı araç adına göre yükler; ros2 param / launch argümanı verilirse o geçerli olur.
+vehicle: vehicle.beemobs.bee1
+
+# Sensör takımı: gerçek aracın sensörleri (bee1_sensorler.py); şerit kamerası ZED2 sol göz
+sensors: bee1
+lane_camera: zed
+
+# Direksiyon motoru (kumanda: PWM 200 sağ / 70 sol) teker açısı hızı, °/s.
+# Saha ham telemetrisi (talos26_Alan_repo/doc/saha_hazirlik/13_direksiyon_dalgalanma_analizi.md):
+# p50 21 / p90 32 / maks 38 °/s. Ölçülen en yüksek değer alındı -> 31° kilide ~0.8 sn.
+steer_motor_deg_s: 38.0
+# Çubuk boşta: direksiyon bu hızla düzleşir (gerçek kumandadaki gibi). 0 = bıraktığı konumda kalır.
+steer_merkez_deg_s: 38.0
+
+# Gövde yatması: ağırlık merkezi bu kadar aşağı (m, CARLA COM ofsetine eklenir).
+# Uzun/dar/yüksek gövde (2.87x1.38x1.93 m), aküler tabanda; mesh COM'u çok yüksek kalıyor. Tahmin.
+com_z_ofset: -0.45

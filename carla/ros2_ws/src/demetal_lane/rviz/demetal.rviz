@@ -1,0 +1,125 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+    Help Height: 0
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: map
+    Frame Rate: 30
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 10
+      Plane Cell Count: 20
+      Color: 90; 90; 90
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Harita (şeritler)
+      Enabled: true
+      Namespaces: {}
+      Topic:
+        Value: /demetal/harita
+        Depth: 1
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Engeller + araç
+      Enabled: true
+      Namespaces: {}
+      Topic:
+        Value: /demetal/engeller
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Rota (waypoint)
+      Enabled: true
+      Namespaces: {}
+      Topic:
+        Value: /demetal/rota
+        Depth: 1
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/Marker
+      Name: Rota hedefi
+      Enabled: true
+      Namespaces: {}
+      Topic:
+        Value: /demetal/rota_hedef
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Show Names: false
+      Marker Scale: 1
+    - Class: rviz_default_plugins/Odometry
+      Name: Odom
+      Enabled: false
+      Topic:
+        Value: /demetal/odom
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Velodyne (Bee1)
+      Enabled: true
+      Size (m): 0.05
+      Style: Points
+      Color Transformer: Intensity
+      Decay Time: 0
+      Topic:
+        Value: /velodyne_points
+        Depth: 2
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+    - Class: rviz_default_plugins/Image
+      Name: Ön kamera (Demetal)
+      Enabled: true
+      Topic:
+        Value: /demetal/front_camera/image_raw
+        Depth: 1
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+    - Class: rviz_default_plugins/Image
+      Name: ZED sol (Bee1)
+      Enabled: true
+      Topic:
+        Value: /zed2/zed_node/left/image_rect_color
+        Depth: 1
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/Measure
+  Views:
+    Current:
+      Class: rviz_default_plugins/ThirdPersonFollower
+      Name: Takip
+      Target Frame: base_link
+      Distance: 18
+      Pitch: 0.55
+      Yaw: 3.14
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 0
+      Near Clip Distance: 0.01
+Window Geometry:
+  Width: 1200
+  Height: 800
+  Hide Left Dock: false

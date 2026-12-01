@@ -28,3 +28,8 @@ mergen_ws/src/cart_sim/models/senaryo2/meshes/TEXTURE/
 
 # CARLA kurulum paketleri (100 MB+) -> ~/Desktop/Dematal-YZT-arsiv/carla/
 carla/*.tar.gz
+
+# CARLA ros2_ws derleme ciktilari
+carla/ros2_ws/build/
+carla/ros2_ws/install/
+carla/ros2_ws/log/

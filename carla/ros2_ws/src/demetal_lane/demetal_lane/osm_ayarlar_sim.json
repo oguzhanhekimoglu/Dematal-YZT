@@ -1,0 +1,16 @@
+{
+  "SRC_UST_Y": 0.585,
+  "SRC_ALT_Y": 0.95,
+  "SRC_UST_X": [
+    0.18,
+    0.82
+  ],
+  "SRC_ALT_X": [
+    0.02,
+    0.98
+  ],
+  "tophat_min_esik": 28,
+  "beyaz_max_sat": 48,
+  "serit_genislik_px": 240.0,
+  "merkez_oran": 0.44
+}
