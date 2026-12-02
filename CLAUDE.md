@@ -38,6 +38,8 @@ Bu dosya projenin bağlamını taşır. Yeni oturumda önce bunu oku. Kullanıc�
 | `docs/ogrenme/localization-01.md` | odometri, RTK, IMU, Kalman/EKF/UKF, `robot_localization`, Dual-EKF |
 | `docs/ogrenme/localization-02.md` / `.pdf` | ROS 2, TF2, kamera geometrisi, VO/VSLAM, WGS84→ENU, GEOJSON, mimari, `evo` |
 | `docs/ogrenme/04-...yol-haritasi.md` | 1 haftalık günlük plan |
+| `docs/ogrenme/lokalizasyon_ogrenme_plani.pdf`, `lokalizasyon_anlatimli_rehber.pdf` | aşağıdaki iki Claude Docs belgesinin PDF kopyası |
+| `docs/ogrenme/medium/` | Medium yazı serisi. 1. yazı **yayında** ("Otonom Bir Araç Nerede Olduğunu Nasıl Bilir?", medium.com/@ogzhekimoglu): `.md` kaynak, `01-medium-yapistir.html` (Medium'a yapıştırmalık, görsel yerleri işaretli), `gorseller/01-N-*.png/jpg` (yazıdaki sırayla). Sıradaki yazı: Kalman filtresi (RTK'sız gerçek durumu da anlatmalı; 1. yazıdaki 3,6 cm sonucu RTK varsayımlı sim) |
 | `docs/takim/raporlar_2026/` | `kritik_tasarim_raporu_KTR.pdf`, simülasyon raporu, sunum, TYF. **Gerçek donanımın kaynağı KTR** |
 | `docs/takim/arac_olculeri/` | araç ölçü ve teknik çizim fotoğrafları |
 | `docs/ogrenme/01..03` | genel notlar. 01 **Hazır Araç** için yazılmış, başka bir depoya gönderme yapıyor; bu projenin kodu sanma |

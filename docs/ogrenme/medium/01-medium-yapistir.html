@@ -1,0 +1,115 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Medium yapıştır 01</title><style>body{max-width:720px;margin:40px auto;padding:0 16px;font-family:Georgia,serif;font-size:20px;line-height:1.6;color:#222}img{max-width:100%}pre{background:#f2f2f2;padding:12px;font-size:16px}h1{font-family:sans-serif}h2{font-family:sans-serif;margin-top:40px}.ph{background:#fff3c4;border:2px dashed #e0a800;padding:10px 14px;font-family:sans-serif;font-size:16px}</style></head><body><h1>Otonom Bir Araç Nerede Olduğunu Nasıl Bilir?</h1>
+<p><em>Lokalizasyona sıfırdan giriş: odometri, drift, GPS, IMU ve sensör füzyonu fikri. 1. yazı.</em></p>
+<hr />
+<p class="ph">📷 GÖRSEL 1: <b>01-1-otoyol.jpg</b> dosyasını buraya yükle<br>Altına açıklama olarak yaz: <i>Her ışık izi bir aracın yolu. Sürücüsüz bir araç bu yolun her anında nerede olduğunu bilmek zorunda. Fotoğraf: Lucas Gallone / Unsplash</i></p>
+
+<p>Bir araç düşünün: içinde sürücü yok, direksiyonu bir bilgisayar çeviriyor. O bilgisayarın her an cevaplaması gereken ilk soru şu: <strong>"Ben neredeyim?"</strong> Cevabı birkaç metre yanlış bilirse yolcu durağını ıskalar, kendini yan şeritte sanır, yanlış yere döner.</p>
+<p>Bu sorunun cevabını bulmaya <strong>lokalizasyon</strong> deniyor. Ve tahmin ettiğinizden çok daha zor.</p>
+<p class="ph">📷 GÖRSEL 2: <b>01-2-yorungeler.png</b> dosyasını buraya yükle<br>Altına açıklama olarak yaz: <i>Simülasyonda aynı rotada giden aracın dört konum tahmini. Kesikli gri çizgi aracın gerçek yolu. Kırmızı: sadece tekerleklere bakan tahmin. Yeşil: tekerlek + IMU. Mavi: tekerlek + IMU + RTK-GPS.</i></p>
+
+<p>Yukarıdaki grafikteki kırmızı çizgiye bakın. Araç düz gidiyor, iki kez dönüyor, sonra yine düz gidiyor. Kırmızı çizgi ise ilk düzlükte bile yavaşça aşağı kayıyor, virajlardan sonra gerçek yoldan metrelerce uzaklaşıyor ve rotanın sonunda aracı <strong>8 metreden fazla</strong> yanlış yerde gösteriyor.</p>
+<p>İşin ilginç yanı şu: kırmızı çizgiyi üreten tekerlek sensörü hiçbir anda büyük bir hata yapmadı. Her ölçümü neredeyse doğruydu. Bu yazı, "neredeyse doğru" ölçümlerin nasıl metrelerce hataya dönüştüğünü ve otonom araçların bununla nasıl başa çıktığını anlatıyor.</p>
+<p><strong>Bu yazıda öğrenecekleriniz:</strong></p>
+<ul>
+<li>Odometri nedir ve neden zamanla sapar (drift)?</li>
+<li>GPS neden metrelerce yanılır, RTK bunu nasıl 2 cm'ye indirir?</li>
+<li>IMU ne işe yarar?</li>
+<li>Bu sensörleri birleştirmek (sensör füzyonu) hatayı ne kadar küçültür? Gerçek simülasyon sonuçlarıyla.</li>
+</ul>
+<h2>Lokalizasyon nedir?</h2>
+<p>Otonom bir araç sürekli bir döngü içinde çalışır: çevresini <strong>algılar</strong>, <strong>nerede olduğunu</strong> bulur, gideceği yolu <strong>planlar</strong>, karar verir ve direksiyonu, gazı, freni <strong>kontrol</strong> eder.
+Lokalizasyon bu döngüdeki tek bir soruyu cevaplar: <strong>"Şu an tam olarak neredeyim ve hangi yöne bakıyorum?"</strong></p>
+<p>Düz bir zeminde cevap üç sayıdır: <code>x</code>, <code>y</code> ve yön açısı (<code>yaw</code>). Ama iyi bir lokalizasyon sistemi bir dördüncü şey daha söyler: <strong>bu tahmine ne kadar güvendiğini.</strong> "Buradayım, ±3 cm" ile "buradayım, ±2 m" çok farklı cümlelerdir.</p>
+<p>Bu neden bu kadar önemli? Yarışmada yolcu alma noktası ±1 metre toleransla tanımlanıyor. Aracın konumunu 1,5 metre yanlış bilirseniz durağı ıskalarsınız. Şerit 3 metre genişliğindeyse, kendinizi yan şeritte sanıp direksiyonu yanlış yöne kırarsınız. Algılama ne kadar iyi olursa olsun, araç nerede olduğunu bilmiyorsa geri kalan her şey çöker.</p>
+<h2>Birinci fikir: Adımları saymak (odometri)</h2>
+<p>En basit yöntem, gözlerinizi kapatıp yürümeye benzer. Başladığınız yeri <code>(0, 0)</code> kabul edersiniz ve her adımda kendinize şunu söylersiniz: <em>"Az önce buradaydım, 50 cm ileri gittim, 2 derece sola döndüm, o zaman şimdi buradayım."</em></p>
+<p>Buna <strong>odometri</strong> denir. Araçta bu iş genelde tekerleklerdeki <strong>enkoderlerle</strong> yapılır: enkoder tekerleğin kaç tur döndüğünü sayar, bir tur tekerleğin çevresi kadar yol demektir, direksiyon açısı da ne kadar döndüğünüzü söyler.</p>
+<p class="ph">📷 GÖRSEL 3: <b>01-3-gosterge.jpg</b> dosyasını buraya yükle<br>Altına açıklama olarak yaz: <i>Arabadaki kilometre sayacının İngilizcesi "odometer". Odometri de aynı işi yapar: tekerlek turlarını sayarak ne kadar yol gidildiğini bulur. Fotoğraf: Gaurav Yadav / Unsplash</i></p>
+
+<p>Odometrinin güçlü yanları:</p>
+<ul>
+<li><strong>Hızlıdır.</strong> Saniyede 50–100 kez yeni bir konum üretir.</li>
+<li><strong>Pürüzsüzdür.</strong> Ani sıçramalar yapmaz.</li>
+<li><strong>Her koşulda çalışır.</strong> Tünelde, karanlıkta, yağmurda, dış dünyaya bakmadan.</li>
+</ul>
+<p>Ama kritik bir zayıflığı var: odometri size <strong>"başladığım yerden 15 m ileri, 4 m soldayım"</strong> der, <strong>"haritada şu köşedeyim"</strong> demez. Ve her yeni adımı bir önceki tahminin üstüne ekler.</p>
+<h2>Asıl düşman: Drift (sürüklenme)</h2>
+<p>Gözünüz kapalı düz yürümeye çalıştığınızı düşünün. Her adımda farkında olmadan <strong>1 derece</strong> sağa sapıyorsunuz. İlk birkaç adımda hiçbir şey fark etmezsiniz. Ama 100 metre sonra?</p>
+<p>Basit bir hesap: yönünüz sadece 1 derece yanlışsa, 100 metre düz gittiğinizde</p>
+<pre><code class="language-text">yanal hata ≈ 100 m × sin(1°) ≈ 1,75 m
+</code></pre>
+<p>olur.</p>
+<p class="ph">📷 GÖRSEL 4: <b>01-4-drift.png</b> dosyasını buraya yükle<br>Altına açıklama olarak yaz: <i>Yön sadece 1° yanlışsa sapma her metrede büyür: 25 m'de 44 cm, 50 m'de 87 cm, 100 m'de 1,75 m. Gri bant, 3 metrelik bir şeritte yan şeride geçilen bölgeyi gösteriyor.</i></p>
+
+<p><strong>Tek bir derecelik</strong> sabit bir hata, 100 metrede sizi şerit değiştirmiş gibi gösterir. Hata her adımda yeniden yapılıyorsa ve birikiyorsa durum daha da kötüdür.</p>
+<p>Buna <strong>drift</strong> denir. Odometrinin her ölçümü küçük bir hata içerir:</p>
+<ul>
+<li>Lastik ıslak zeminde biraz <strong>patinaj</strong> yapar: tekerlek döner, araç o kadar gitmez.</li>
+<li>Lastik havası biraz azalır, tekerleğin <strong>yarıçapı</strong> küçülür: her turda biraz daha az yol gidilmiş olur.</li>
+<li>Virajda tekerlekler zemin üzerinde hafifçe <strong>kayar</strong>.</li>
+</ul>
+<p>Bu hataların hiçbiri tek başına büyük değildir. Sorun, <strong>silinmemeleri.</strong> Her yeni adım hatalı bir konumun üstüne kurulduğu için hata birikir, ve özellikle <strong>yön hatası</strong> zamanla büyüyen bir konum hatasına dönüşür.</p>
+<p>Açılıştaki kırmızı çizgi tam olarak budur. Benim simülasyonumda araç sadece tekerleklere güvendiğinde, virajlarda yaptığı küçük yön hataları sonraki her metreye taşındı.</p>
+<h2>İkinci fikir: Uzaydan sormak (GPS ve RTK)</h2>
+<p>Odometrinin derdi "mutlak" konumu bilmemesiyse, çözüm dışarıdan mutlak bir referans almaktır. Akla ilk gelen <strong>GPS</strong>.</p>
+<p>GPS alıcısı, uydulardan gelen sinyallerin kendisine ne kadar sürede ulaştığını ölçerek dünya üzerindeki yerini hesaplar. En büyük artısı: <strong>drift yapmaz.</strong> Bir saat sürseniz de hatası birikmez.</p>
+<p class="ph">📷 GÖRSEL 5: <b>01-5-uydu.jpg</b> dosyasını buraya yükle<br>Altına açıklama olarak yaz: <i>Konumumuzu bulmak için sinyallerini dinlediğimiz uydular yaklaşık 20.000 km yukarıda. Fotoğraf: Kevin Stadnyk / Unsplash</i></p>
+
+<p>Ama telefonunuzdaki sıradan GPS <strong>1,5–3 metre</strong> yanılır. Sinyal atmosferden geçerken gecikir ve bükülür. ±1 metrelik bir durağı tutturmak için bu yetmez.</p>
+<p>Burada <strong>RTK</strong> (Real-Time Kinematic) devreye girer. Yeri milimetresine kadar bilinen sabit bir <strong>baz istasyonu</strong> aynı uyduları dinler. Kendi ölçtüğü konumla gerçek konumu arasındaki farkı görür ("atmosfer şu an herkesi 1,8 m kuzeye kaydırıyor") ve bu düzeltmeyi araca gönderir. Araç bu düzeltmeyi uygulayınca hata <strong>2 santimetreye</strong> kadar iner.
+RTK'nın da zayıf yanları var:</p>
+<ul>
+<li><strong>Yavaştır.</strong> Saniyede yaklaşık 10 ölçüm verir, odometrinin 5–10'da biri.</li>
+<li><strong>Gökyüzünü görmesi gerekir.</strong> Tünelde, kapalı alanda, yüksek bina dibinde kesilir.</li>
+<li><strong>Sinyal geri geldiğinde konum aniden zıplayabilir.</strong> Direksiyonu kontrol eden bir sistem için zıplayan konum tehlikelidir.</li>
+</ul>
+<h2>Üçüncü fikir: İç kulak (IMU)</h2>
+<p>Gözleriniz kapalı bir arabada oturduğunuzu düşünün. Dışarıyı görmeseniz de gaza basıldığında koltuğa yapıştığınızı, sola dönüldüğünde sağa yattığınızı hissedersiniz.</p>
+<p><strong>IMU</strong> (Ataletsel Ölçüm Birimi) aracın iç kulağıdır. İçinde iki temel sensör vardır:</p>
+<ul>
+<li><strong>İvmeölçer:</strong> ileri-geri ve sağa-sola hızlanmayı ölçer.</li>
+<li><strong>Jiroskop:</strong> aracın saniyede kaç derece döndüğünü ölçer.
+IMU çok hızlıdır (saniyede 100 ve üzeri ölçüm), dış dünyaya bakmaz, tünelde de çalışır. Özellikle <strong>dönüşleri</strong> çok iyi ölçer. Tekerleklerin en çok yanıldığı an viraj olduğu için bu çok değerlidir.</li>
+</ul>
+<p>Zayıf yanı: jiroskop dururken bile sıfırdan biraz farklı bir değer okur (<strong>sapma</strong>, İngilizcesi <em>bias</em>). Bu küçük sapma zamanla toplanır, yani IMU da tek başına bırakılırsa drift yapar.</p>
+<h2>Kimse tek başına yetmiyor</h2>
+<p>Üç sensörü yan yana koyalım:</p>
+<p class="ph">📷 GÖRSEL 6: <b>01-6-sensorler.png</b> dosyasını buraya yükle</p>
+
+<p>Her sensör <strong>farklı bir şekilde yanılıyor.</strong> Birinin zayıf olduğu yerde diğeri güçlü:</p>
+<ul>
+<li>Kısa vadede <strong>hızlı ama kayan</strong> sensörler (tekerlek, IMU) aracı pürüzsüzce taşır.</li>
+<li>Uzun vadede <strong>yavaş ama kaymayan</strong> sensör (GPS) biriken hatayı düzeltir.</li>
+<li>GPS kesildiğinde (tünel) tekerlek ve IMU bir süre idare eder.</li>
+<li>Tekerlek kaydığında IMU "hayır, o kadar dönmedik" der.</li>
+</ul>
+<p>Bu sensörleri, her birine <strong>o anki güvenilirliğine göre</strong> ağırlık vererek birleştirmeye <strong>sensör füzyonu</strong> denir. Bunu yapan en yaygın araç <strong>Kalman filtresidir</strong>: önce hareket sensörleriyle "şu an burada olmalıyım" diye tahmin eder, sonra GPS ölçümü gelince tahminiyle ölçümü kıyaslar ve hangisi daha güvenilirse ona daha çok inanarak ikisini harmanlar. Kalman filtresi serinin bir sonraki yazısının konusu.</p>
+<h2>Simülasyonda ne gördüm?</h2>
+<p>Bu fikirleri kendi simülasyonumda denedim. Takımımızın aracının ROS 2 ve Gazebo üzerindeki bir modelini, düzlükler ve iki tam tur içeren <strong>171 metrelik</strong> bir rotada beş kez sürdüm. Her seferinde üç farklı tahmini aracın gerçek yoluyla karşılaştırdım:</p>
+<ul>
+<li><strong>Sadece tekerlek:</strong> ortalama hata (RMSE) <strong>3,6 metre.</strong> Beş koşunun en kötüsünde hata <strong>10 metreye</strong> çıktı. Koşudan koşuya çok değişken, çünkü sonuç virajlarda ne kadar kayıldığına bağlı.</li>
+<li><strong>Tekerlek + IMU:</strong> ortalama hata <strong>0,32 metre.</strong> IMU virajlardaki yön hatasını yakaladığı için kayma neredeyse on kat azaldı. Ama hâlâ birikiyor: rotanın sonuna doğru büyüyor.</li>
+<li><strong>Tekerlek + IMU + RTK-GPS:</strong> ortalama hata <strong>3,6 santimetre.</strong> GPS biriken hatayı sürekli sıfırladığı için rota boyunca hata büyümedi.</li>
+</ul>
+<p class="ph">📷 GÖRSEL 7: <b>01-7-sonuclar.png</b> dosyasını buraya yükle<br>Altına açıklama olarak yaz: <i>Renkli daireler ortalama hatayı araç ve 3 metrelik şeritle aynı ölçekte gösteriyor. Her sensör eklendiğinde hata yaklaşık 10 kat küçülüyor.</i></p>
+
+<p>Açılıştaki grafikte gördüğünüz kırmızı, yeşil ve mavi çizgiler bu üç durum. Mavi çizgi gerçek yolun (gri kesikli) neredeyse tam üstünde.</p>
+<p>Dürüst bir not: bunlar <strong>simülasyon</strong> sonuçları. Simülasyondaki sensörler gerçek sensörlerden daha "temiz" olabilir. Gerçek araçta sayılar farklı çıkacak, onları da ölçüp ayrı bir yazıda paylaşacağım. Ama ana fikir değişmiyor: <strong>tek bir sensöre güvenen araç kaybolur, sensörlerini birleştiren araç kaybolmaz.</strong></p>
+<h2>Özet</h2>
+<ul>
+<li>Lokalizasyon, aracın <strong>nerede olduğunu, hangi yöne baktığını ve buna ne kadar güvendiğini</strong> bilmesidir.</li>
+<li><strong>Odometri</strong> adım sayarak konum bulur. Hızlı ve pürüzsüzdür ama hatası <strong>birikir (drift).</strong> 1 derecelik yön hatası 100 metrede yaklaşık 1,75 metre sapma demektir.</li>
+<li><strong>RTK-GPS</strong> santimetre hassasiyetinde mutlak konum verir ve drift yapmaz, ama yavaştır ve kapalı alanda kesilir.</li>
+<li><strong>IMU</strong> dönüşleri çok iyi ölçer ama onun da sapması zamanla toplanır.</li>
+<li>Hiçbiri tek başına yetmez. <strong>Sensör füzyonu</strong> her birinin kör noktasını diğeriyle kapatır.</li>
+</ul>
+<h2>Sıradaki yazı</h2>
+<p>Bir sonraki yazıda bu sensörleri birleştiren <strong>Kalman filtresini</strong> formüllere boğulmadan, adım adım ve küçük bir sayısal örnekle anlatacağım: filtre bir ölçüme ne zaman güvenir, ne zaman güvenmez?</p>
+<p>Seriyi takip etmek için beni takip edebilirsiniz. Sorularınızı ve düzeltmelerinizi yorumlarda bekliyorum. Ben de öğreniyorum.</p>
+<h2>Kaynaklar</h2>
+<ul>
+<li>Coursera, University of Toronto, <em>Self-Driving Cars Specialization</em>, Kurs 2: <em>State Estimation and Localization for Self-Driving Cars</em></li>
+<li>Roger Labbe, <em>Kalman and Bayesian Filters in Python</em> (GitHub: rlabbe/Kalman-and-Bayesian-Filters-in-Python)</li>
+<li>ROS 2 <code>robot_localization</code> paketi dokümantasyonu</li>
+<li>MATLAB, <em>Understanding Kalman Filters</em> video serisi</li>
+</ul></body></html>
