@@ -45,9 +45,16 @@ def nodes(context):
     if gps:
         # Gazebo gps_test.launch.py ile ayni: GPS damga duzeltmesi -> yon tespiti (datum modu) -> navsat -> global EKF.
         # /gnss (CARLA, gurultusuz: kopruye gnss_sigma:=0) --sensor_model (NORTK ~0,8 m + 50 ms gecikme)--> /real/gps/fix
+        kal = LaunchConfiguration('gps_kalibrasyon').perform(context).lower() in ('true', '1')
+        if kal:
+            # Bilinen noktada ofset: start'ta dururken GPS kaymasini olc, cikar. Sim'de "bilinen nokta" =
+            # CARLA'nin gurultusuz /gnss'i (kopru gnss_sigma:=0). Gercek aracta ref_lat/ref_lon parametresi.
+            out.append(Node(package='mergen_localization', executable='gps_ofset_kalibrasyon.py', output='screen',
+                            parameters=[sim, {'ref_topic': '/gnss'}], remappings=[('/gps/fix', '/real/gps/fix')]))
         out += [
             Node(package='mergen_localization', executable='gps_stamp_fix.py', output='screen',
-                 parameters=[sim, {'latency': 0.05}], remappings=[('/gps/fix', '/real/gps/fix')]),
+                 parameters=[sim, {'latency': 0.05}],
+                 remappings=[('/gps/fix', '/gps/fix_kal' if kal else '/real/gps/fix')]),
             Node(package='robot_localization', executable='ekf_node', name='ekf_global', output='screen',
                  parameters=[params], remappings=[('odometry/filtered', '/odometry/global'), ('/imu', '/imu/corrected')]),
             Node(package='mergen_localization', executable='gps_heading.py', output='screen',
@@ -65,5 +72,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('gps', default_value='true', description='false: yalniz yerel EKF (IMU + teker)'),
         DeclareLaunchArgument('seed', default_value='1'),
+        DeclareLaunchArgument('gps_kalibrasyon', default_value='false',
+                              description='true: start\'ta bilinen noktaya gore GPS kaymasini olc ve cikar'),
         DeclareLaunchArgument('gps_schedule', default_value='0:NORTK', description='RTK yok: ~0,8 m ilintili'),
         OpaqueFunction(function=nodes)])

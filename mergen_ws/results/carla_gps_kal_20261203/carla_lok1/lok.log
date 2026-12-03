@@ -1,0 +1,40 @@
+[INFO] [launch]: All log files can be found below /home/th3g3ntl3man/.ros/log/2026-12-03-16-13-04-933513-th3g3ntl3man-8973
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [carla_adaptor.py-1]: process started with pid [8974]
+[INFO] [sensor_model.py-2]: process started with pid [8976]
+[INFO] [imu_bias.py-3]: process started with pid [8978]
+[INFO] [wheel_odometry.py-4]: process started with pid [8980]
+[INFO] [ekf_node-5]: process started with pid [8982]
+[carla_adaptor.py-1] [INFO] [1796303585.327979735] [carla_adaptor]: sanal enkoder: r=0.2575 m, iz=1.07112 m  (/demetal/odom -> /joint_states)
+[wheel_odometry.py-4] [INFO] [1796303585.331024503] [wheel_odometry]: Tekerlek odometrisi: r=0.2575 m, iz=1.07112 m, joint=(rear_left_wheel_joint, rear_right_wheel_joint), publish_tf=False
+[sensor_model.py-2] [INFO] [1796303585.346035980] [sensor_model]: Gercekci sensor: jiro sapma +0.0050 rad/s (+0.29 deg/s), olcek +0.5%, gurultu 0.003; teker olcek sol +0.5% sag +0.2%, enkoder 2000 cpr; GPS 0:NORTK, gecikme 50 ms
+[sensor_model.py-2] [WARN] [1796303591.819567164] [sensor_model]: GPS durumu: None -> NORTK (t=803.9 s)
+[imu_bias.py-3] [INFO] [1796303600.189056603] [imu_bias]: ilk jiroskop sapmasi: +0.301 deg/s
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [ekf_node-5]: sending signal 'SIGINT' to process[ekf_node-5]
+[INFO] [wheel_odometry.py-4]: sending signal 'SIGINT' to process[wheel_odometry.py-4]
+[INFO] [imu_bias.py-3]: sending signal 'SIGINT' to process[imu_bias.py-3]
+[INFO] [sensor_model.py-2]: sending signal 'SIGINT' to process[sensor_model.py-2]
+[INFO] [carla_adaptor.py-1]: sending signal 'SIGINT' to process[carla_adaptor.py-1]
+[ekf_node-5] [INFO] [1796303704.724965464] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[wheel_odometry.py-4] Traceback (most recent call last):
+[wheel_odometry.py-4]   File "/home/th3g3ntl3man/Desktop/Dematal-YZT/mergen_ws/install/mergen_localization/lib/mergen_localization/wheel_odometry.py", line 132, in <module>
+[wheel_odometry.py-4]     main()
+[wheel_odometry.py-4]   File "/home/th3g3ntl3man/Desktop/Dematal-YZT/mergen_ws/install/mergen_localization/lib/mergen_localization/wheel_odometry.py", line 128, in main
+[wheel_odometry.py-4]     rclpy.spin(WheelOdometry())
+[wheel_odometry.py-4]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/__init__.py", line 229, in spin
+[wheel_odometry.py-4]     executor.spin_once()
+[wheel_odometry.py-4]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+[wheel_odometry.py-4]     self._spin_once_impl(timeout_sec)
+[wheel_odometry.py-4]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+[wheel_odometry.py-4]     handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+[wheel_odometry.py-4]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+[wheel_odometry.py-4]     return next(self._cb_iter)
+[wheel_odometry.py-4]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681, in _wait_for_ready_callbacks
+[wheel_odometry.py-4]     wait_set.wait(timeout_nsec)
+[wheel_odometry.py-4] KeyboardInterrupt
+[ERROR] [wheel_odometry.py-4]: process has died [pid 8980, exit code -2, cmd '/home/th3g3ntl3man/Desktop/Dematal-YZT/mergen_ws/install/mergen_localization/lib/mergen_localization/wheel_odometry.py --ros-args --params-file /tmp/launch_params_vjtum0z8 -r /joint_states:=/real/joint_states'].
+[INFO] [ekf_node-5]: process has finished cleanly [pid 8982]
+[INFO] [sensor_model.py-2]: process has finished cleanly [pid 8976]
+[INFO] [carla_adaptor.py-1]: process has finished cleanly [pid 8974]
+[INFO] [imu_bias.py-3]: process has finished cleanly [pid 8978]

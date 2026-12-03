@@ -220,6 +220,32 @@ Gerçekçi mod iki gerçek sorunu ortaya çıkardı; ikisi için de gerçek ara�
 - `goal_eval.py` hatası düzeltildi: tahmin bazen GT'den 1 ms önce geliyor ve koşunun tamamında eşleşme kayboluyordu ("veri yok"). Artık tahminler GT gelene kadar bekletiliyor.
 - Koşu: `tools/run_err_test.sh <etiket> realistic:=true [gps_schedule:=0:FIX,60:NONE,75:FIX]`. Sonuçlar `results/gercekci_20261127/`.
 
+### CARLA'da lokalizasyon (03.12.2026, Bilişim Vadisi `ucuncutur`, 149 m, gerçekçi sensör)
+Zincir Gazebo ile aynı düğümler: `carla_lokalizasyon.launch.py` + köprü (`carla/calistir.sh ... sensors:=bee1 publish_tf:=false gnss_sigma:=0 gnss_hz:=10 baslangic_bekleme_s:=12`).
+`carla_adaptor.py` köprünün kusursuz hızından sanal arka teker enkoderi üretir (patinaj yok); hataları `sensor_model.py` ekler. GPS: CARLA `/gnss` (gürültüsüz) → `sensor_model` NORTK (~0,8 m ilintili + 50 ms). Test: `tools/carla/lok_toplu.sh`.
+
+**Önce saat:** köprü duvar saatiyle damgalıyordu; sim 0,91× hızda koşunca hız×dt **%10 fazla yol** veriyordu. Köprü artık `/clock` + sim saati damgası (fark %0,3).
+
+| Kaynak | Sonuç (mutlak, hizalamasız) |
+|---|---|
+| Yalnız teker | son 16,8 m, yön −23° (sol/sağ yarıçap farkı = sürekli dönüş) |
+| Yerel EKF (IMU + teker) | son 1,16 m (%0,8), max 1,74 m. IMU 14× iyileştiriyor |
+| Global EKF + RTK'sız GPS, **kalibrasyonsuz** (3 seed) | ort **0,57 m**, %95 0,78, max 1,08, ±1 m içinde %96 |
+| Global EKF + RTK'sız GPS, **start kalibrasyonlu** (3 seed) | ort **0,30 m**, %95 0,46, max 0,64, ±1 m içinde %100 |
+
+Koşu koşu (`tools/carla/kal_analiz.py mergen_ws/results/carla_gps_kal_20261203`):
+| seed | ham GPS ort | EKF kalibrasyonsuz ort / kayma | EKF kalibrasyonlu ort / kayma | start'ta ölçülen GPS kayması |
+|---|---|---|---|---|
+| 1 | 0,45–0,51 | 0,53 / 0,52 | 0,47 / 0,45 | 0,93 m |
+| 2 | 0,49–0,55 | 0,36 / 0,32 | 0,22 / 0,06 | 0,50 m |
+| 3 | 0,87–1,33 | 0,80 / 0,75 | 0,20 / 0,13 | 1,06 m |
+
+Öğrenilenler:
+- **Kalman rastgele hatayı siler, ilintili kaymayı silemez:** kalibrasyonsuz EKF'in ortalama kayması GPS'inkine kilitli (ilk koşu: EKF −0,56/−0,64, GPS −0,45/−0,58 m).
+- **Start kalibrasyonu** (`gps_ofset_kalibrasyon.py`, `gps_kalibrasyon:=true`): araç dururken GPS'i bilinen noktaya göre ölç, çıkar. Ortalama hatayı yarıya indirdi. Etkisi kaymanın ne kadar hızlı değiştiğine bağlı: seed 1'de bir dakikada kayma 0,45 m değişmiş (model τ = 300 s). **Gerçek araçta τ ölçülmeli** (dururken 20–30 dk GPS kaydı) ve **start koordinatı verilmeli/ölçülmeli** (açık soru 3); referans ANTEN konumu olmalı.
+- Aynı seed farklı zamanlamada farklı GPS hatası üretiyor (start beklemesi 8 → 12 s: seed 1 EKF 0,87 → 0,53 m). Tek koşudan sonuç çıkarma.
+- Sınırlar: sanal enkoderde patinaj yok; sensörler en fazla 20 Hz (sim adımı); referans nokta simde kusursuz.
+
 ## Bilinen sorunlar
 - **Gazebo, sabit eklemli link'leri birleştirirken sensörün `<pose>` etiketini eziyor.** Bu yüzden her sensör kendi link'ine bağlı. Yeni sensör eklerken de `<pose>` kullanma, link aç.
 - Araç dururken `/base_pose_ground_truth` dikey hız ≈ −0,06 m/s, `/imu` pitch hızı ≈ −0,017 rad/s (ODE temas artefaktı; 27.11'deki kd düzeltmesinden önce −0,38 / −0,08 idi). EKF'e IMU'dan sadece yaw hızı ver.

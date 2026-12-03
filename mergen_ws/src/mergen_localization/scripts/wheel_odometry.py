@@ -125,7 +125,15 @@ class WheelOdometry(Node):
 
 def main():
     rclpy.init()
-    rclpy.spin(WheelOdometry())
+    n = WheelOdometry()
+    try:
+        rclpy.spin(n)
+    except KeyboardInterrupt:      # Ctrl-C: sessiz kapan (Humble'da baglam zaten kapanmis olabilir)
+        pass
+    finally:
+        n.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

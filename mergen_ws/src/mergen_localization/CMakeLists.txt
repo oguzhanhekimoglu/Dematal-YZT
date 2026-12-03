@@ -22,6 +22,7 @@ install(PROGRAMS
   scripts/feature_count.py
   scripts/stereo_check.py
   scripts/carla_adaptor.py
+  scripts/gps_ofset_kalibrasyon.py
   DESTINATION lib/${PROJECT_NAME})
 # geo_utils.py: scriptlerin ortak modulu (calistirilabilir degil, yanlarina kurulur)
 install(FILES scripts/geo_utils.py DESTINATION lib/${PROJECT_NAME})

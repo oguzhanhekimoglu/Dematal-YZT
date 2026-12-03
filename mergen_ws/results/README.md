@@ -20,6 +20,7 @@ Bu düzeltmelerden önceki koşular yalnız **tarihçe** içindir; yeni sonuçla
 | `evo_20261127/` | 27.11 | **5 koşu evo istatistiği, son ayarlar** | ideal (kusursuz) | ✅ güncel referans | evo ile 5 koşu |
 | `gercekci_20261127/` | 27.11 | **gerçekçi sensör modu**: düzeltmesiz / düzeltmeli (3 koşu) / ideal zincir | RTK FIX (~2 cm) | ✅ güncel, ama RTK varsayımı | Gerçekçi sensör modu |
 | `nortk_20261130/` | 30.11 | **RTK'sız GPS (~0,8 m, ilintili)**, gerçekçi mod, 3 koşu (seed 1/2/3) | NORTK | ✅ en gerçekçi; **yorumlanmadı** | — (README'ye yazılacak) |
+| `carla_gps_kal_20261203/` | 03.12 | **CARLA** Bilişim Vadisi ucuncutur: yerel EKF (`carla_lok1`), global EKF kalibrasyonsuz/kalibrasyonlu × 3 seed (`kal{true,false}_sN`), `mutlak.csv` = hizalamasız. Analiz: `tools/carla/kal_analiz.py` | NORTK (+ start kalibrasyonu) | ✅ güncel | CARLA'da lokalizasyon |
 
 **Dikkat (nortk):** `analiz.txt` map→dünya hizalaması yapıyor; GPS'in sabit kaymasını da hizalayıp **gizler**.
 Gerçek hedef hatası için `goal_eval.csv`'ye bak.

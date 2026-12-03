@@ -105,3 +105,14 @@ Arkadaş **şerit takibi** modunu kullanıyor; o modda harita rotası kullanılm
 
 Gerçek araçta ikisi birlikte: şerit takibi aracı şeritte tutar, lokalizasyon + waypoint "hangi yoldan, nerede dur" kararını verir.
 Panel düğmeyle uçtan uca denenmedi (aynı `calistir.sh` argümanları elle denendi; panel açıldı, CARLA'ya bağlandı, harita çizildi).
+
+## YOLO şerit dedektörü (03.12.2026)
+`~/.venvs/carla`'ya `ultralytics` kuruldu (torch 2.14 + CUDA 13, RTX 4070'i görüyor; venv 6 GB; numpy 1.24 / opencv 4.11 **yalnız venv'de**, sistem 1.21 / 4.5 aynı). `best.pt` = **segmentasyon**, tek sınıf `lane`.
+- **Görme:** start karesinde şerit çizgilerini iyi buluyor (sağ çizgi 0,87, sol kıvrık işaret 0,79, orta kesikli 0,10–0,15). "Gerçek fotoğrafla eğitilmiş model simde kör" beklentisi yanlış çıktı.
+- **Sürüş:** `detector:=yolo` ile araç start'tan ~2 m sonra sağa (çadırlara) döndü; toplam 68 m. `osm` aynı koşulda 245 m gitti.
+  Tespit iyi ama direksiyon kötü → sorun tespit→karar halkasında. Hipotezler (doğrulanmadı): (1) Talos yöntemi en sol/en sağ çizginin ortasını yol merkezi sayıyor; start'ta en soldaki çizgi yol kenarı değil kıvrık işaret; (2) ilk YOLO karesi (GPU'ya yükleme) birkaç saniye sürüyor, köprü bu arada fren yapıyor (araç uzun süre kıpırdamadı).
+- Not: `kareler.py` denemesinde 6 karenin hepsi aynı yerden çekildi (`wp.next` beklenen gibi ilerlemedi); rota boyunca karşılaştırma yapılmadı.
+- Kapanışta bir kez `Fatal Python error: PyGILState_Release` (köprü, Ctrl-C sonrası CARLA iş parçacıkları). Zararsız.
+
+## Sunucu kararlılığı
+Ekransız sunucu ~40 dk ve birçok köprü bağlan/kopar sonrası **segfault (Signal 11)** ile çöktü (bir köprü kapanırken takılıp −9 ile öldürüldü). Uzun testlerde her koşu için sunucuyu yeniden başlat (`tools/carla/lok_toplu.sh` öyle yapıyor).
