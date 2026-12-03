@@ -13,7 +13,7 @@ Asıl soru: **"Bizim yazılımımız bu dağıtımda, Jetson'da çalışır mı?
 | 4. Bizim kod | mergen-01 engelden kaçınma | ✅ 9/9 | ✅ 9 dünyada temas 0; 8'i Humble'la ±2 cm aynı; `w7` farklı (park) | — |
 | 5. Jetson + takım | JetPack sürümü, dağıtımlar arası haberleşme | ❓ kaptana sor | ❓ | Ubuntu 26.04 ister → Jetson'da doğal değil |
 
-## Seviye 2 + 4: Jazzy portu (`~/Desktop/mergen-jazzy`, repo dışı)
+## Seviye 2 + 4: Jazzy portu (`mergen-jazzy/`, çalışma kopyası `~/Desktop/mergen-jazzy`)
 
 - Docker (`ros:jazzy` + TurtleBot3 + Gazebo Harmonic), tek komut: `./calistir.sh [dunya] [gui|headless|rviz]`. Ayrıntı ve tablo: o klasörün README'si.
 - **Karar kodu ve ROS düğümleri hiç değişmedi**, 50/50 birim testi geçti. Bütün iş simülatörde:

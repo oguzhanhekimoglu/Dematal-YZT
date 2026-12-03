@@ -1,0 +1,165 @@
+<?xml version="1.0" ?>
+<!-- ====================================================================
+     OTOMATIK URETILDI. Elle duzenleme kalici olmaz.
+     Kaynak: ros2_ws/src/mergen_avoidance/mergen_avoidance/sim2d.py
+             scenario("w8_pedestrian")
+     Yeniden uretmek icin: python3 scripts/generate_worlds.py w8_pedestrian
+     ==================================================================== -->
+<sdf version="1.6">
+  <world name="w8_pedestrian">
+
+    <!-- [Jazzy] Yeni Gazebo (Harmonic) sistemleri ACIKCA yuklemek ister.
+         Gazebo Classic bunlari kendiliginden aciyordu. Sensors olmazsa lidar
+         (gpu_lidar) hic veri uretmez, Imu olmazsa IMU susar. -->
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+
+    <!-- Isik ve zemin DOGRUDAN burada tanimli; model://ground_plane gibi
+         harici modeller Gazebo Fuel'den indirilmeye calisilir ve internet
+         yoksa dunya acilmaz. Self-contained olmasi kasitli. -->
+    <light name="sun" type="directional">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.2 -0.9</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+          <surface><friction><ode><mu>100</mu><mu2>50</mu2></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <cast_shadows>false</cast_shadows>
+          <geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+          <material>
+            <ambient>0.4 0.4 0.4 1</ambient>
+            <diffuse>0.5 0.5 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <scene>
+      <ambient>0.5 0.5 0.5 1</ambient>
+      <background>0.6 0.7 0.8 1</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <physics type="ode">
+      <!-- 1 ms adim / 1000 Hz: diff_drive ve lidar icin fazlasiyla yeterli.
+           Toplu testte hizlandirmak icin real_time_update_rate'i 0 yap
+           (olabildigince hizli kos); bkz. scripts/batch_test.sh -->
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>1000</real_time_update_rate>
+    </physics>
+
+    <model name="wall_0">
+      <static>true</static>
+      <pose>5.000 1.800 0.350 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>14.000 0.200 0.700</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>14.000 0.200 0.700</size></box></geometry>
+          <material>
+            <ambient>0.75 0.75 0.78 1</ambient>
+            <diffuse>0.85 0.85 0.88 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wall_1">
+      <static>true</static>
+      <pose>5.000 -1.800 0.350 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>14.000 0.200 0.700</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>14.000 0.200 0.700</size></box></geometry>
+          <material>
+            <ambient>0.75 0.75 0.78 1</ambient>
+            <diffuse>0.85 0.85 0.88 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ================= DINAMIK ENGEL (yaya) =================
+         kizak eklemi (JointController) modeli hiz komutuyla
+         surer. Komut: /pedestrian/cmd_vel  (mergen_avoidance/pedestrian)
+         <static> OLMAMALI, yoksa eklenti modeli hareket ettiremez.
+         ======================================================== -->
+    <model name="pedestrian">
+      <pose>4.000 -2.000 0.370 0 0 0</pose>
+
+      <!-- ODE hareketsiz govdeleri bir sure sonra UYKU MODUNA alir
+           (auto-disable). Yaya tetiklenene kadar ~16 saniye kipirdamadan
+           bekledigi icin uykuya daliyor ve `SetLinearVel` onu uyandirmiyor:
+           komut gidiyor, model yerinde kaliyor. Olculdu: 3 saniyelik
+           0.45 m/s komuttan sonra yer degistirme 0.0001 m. -->
+      <allow_auto_disable>false</allow_auto_disable>
+
+      <!-- [Jazzy] Yaya = dunyaya sabit kizak (prismatic eklem, y ekseni) uzerinde kutu.
+           Classic'teki <kinematic> + planar_move yok; VelocityControl da bu kutuyu
+           hareket ettirmedi (olculdu). JointController eklem hizini dogrudan ayarlar.
+           Komut: /pedestrian/kizak_hizi (gz.msgs.Double) <- yaya_kopru <- /pedestrian/cmd_vel -->
+      <link name="ped_ray">
+        <inertial><mass>1.0</mass>
+          <inertia><ixx>0.01</ixx><iyy>0.01</iyy><izz>0.01</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+        </inertial>
+      </link>
+      <joint name="ped_sabit" type="fixed">
+        <parent>world</parent>
+        <child>ped_ray</child>
+      </joint>
+      <link name="ped_link">
+        <gravity>false</gravity>
+        <inertial>
+          <mass>20.0</mass>
+          <inertia>
+            <ixx>1.5</ixx><iyy>1.5</iyy><izz>0.6</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry><box><size>0.45 0.45 0.700</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.45 0.45 0.700</size></box></geometry>
+          <material>
+            <ambient>0.85 0.1 0.1 1</ambient>
+            <diffuse>1.0 0.15 0.15 1</diffuse>
+          </material>
+        </visual>
+      </link>
+      <joint name="ped_kizak" type="prismatic">
+        <parent>ped_ray</parent>
+        <child>ped_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <!-- Sinir YOK: <effort> eklenince kizak hic hareket etmedi, <lower>/<upper>
+               tek basina "effort ekle" hatasi veriyor. Yaya zaten 4 m gidip duruyor. -->
+        </axis>
+      </joint>
+      <plugin filename="gz-sim-joint-controller-system" name="gz::sim::systems::JointController">
+        <joint_name>ped_kizak</joint_name>
+        <topic>/pedestrian/kizak_hizi</topic>
+        <initial_velocity>0.0</initial_velocity>
+      </plugin>
+    </model>
+
+  </world>
+</sdf>
