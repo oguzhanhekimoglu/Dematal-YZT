@@ -26,7 +26,9 @@ import cv2
 import numpy as np
 import rclpy
 from geometry_msgs.msg import Point, TransformStamped
+from builtin_interfaces.msg import Time as TimeMsg
 from nav_msgs.msg import Odometry
+from rosgraph_msgs.msg import Clock
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
@@ -92,6 +94,13 @@ class CarlaBridge(Node):
             'pedal_throttle_max': 0.7,            # pedal 120 -> bu gaz
             # RViz
             'rviz': True, 'publish_raw': True, 'map_frame': 'map',
+            # [Demetal-YZT] sim_saati: /clock yayinla, mesajlari SIM saatiyle damgala (duvar saati sim hizi
+            # gercek zamandan farkliyken hiz*dt'yi bozar: 0.91x'te %10 fazla yol olculdu). publish_tf: false ->
+            # kusursuz map->base_link TF'i yayinlanmaz (bizim EKF yayinlarken: her donusumun tek yayincisi).
+            'sim_saati': True, 'publish_tf': True,
+            # [Demetal-YZT] waypoint modunda start'ta bekleme (sim s): gercek yarista arac start'ta durur;
+            # imu_bias.py jiroskop sapmasini bu surede olcer. 0 = hemen baslar (eski davranis).
+            'baslangic_bekleme_s': 0.0,
         }
         for k, v in p.items():
             self.declare_parameter(k, v)
@@ -117,6 +126,9 @@ class CarlaBridge(Node):
         self.sensorler = None
         self.son_kare = -1                        # şerit kamerasının son kare numarası
         self.tick_frame = -2
+        self.sim_saat_s = 0.0                      # son tick'in sim zamani (s)
+        self.kare_ref = None                       # (carla kare no, sim zamani) ilk tick
+        self.clock_pub = None
         self.her_tick_kare = True                 # şerit kamerası her sim adımında kare verir mi
         self.cam_tf = None                        # ön kamera (CARLA araç çerçevesi): x, y, z, pitch
         self.base = (0.0, 0.0, 0.0)               # base_link (arka aks, zemin), CARLA araç çerçevesi
@@ -349,6 +361,9 @@ class CarlaBridge(Node):
 
     def _waypoint_kontrol(self, hiz):
         """-> (direksiyon derece, hedef hız m/s)"""
+        bekle = float(self.P['baslangic_bekleme_s'])
+        if bekle > 0 and self.kare_ref is not None and self.sim_saat_s - self.kare_ref[1] < bekle:
+            return 0.0, 0.0                                 # start'ta bekle (hedef hiz 0)
         konum, yaw = self._arka_aks_dunya()
         onceki = self.wp.bitti
         aci, v = self.wp.adim(konum.x, konum.y, yaw, hiz)
@@ -361,7 +376,7 @@ class CarlaBridge(Node):
             'bitti': self.wp.bitti}, ensure_ascii=False)))
         if self.P['rviz']:
             m = Marker()
-            m.header.frame_id, m.header.stamp = self.P['map_frame'], self.get_clock().now().to_msg()
+            m.header.frame_id, m.header.stamp = self.P['map_frame'], self.zaman_msg()
             m.ns, m.id, m.type, m.action = 'rota_hedef', 0, Marker.SPHERE, Marker.ADD
             m.pose.position.x, m.pose.position.y, m.pose.position.z = \
                 float(self.wp.hedef_xy[0]), -float(self.wp.hedef_xy[1]), 0.3
@@ -372,7 +387,7 @@ class CarlaBridge(Node):
         return aci, v
 
     def _rota_yayinla(self):
-        now = self.get_clock().now().to_msg()
+        now = self.zaman_msg()
         ma = MarkerArray()
         m = Marker()
         m.header.frame_id, m.header.stamp = self.P['map_frame'], now
@@ -420,7 +435,7 @@ class CarlaBridge(Node):
         if not ok:
             return
         msg = CompressedImage()
-        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.header.stamp = self.zaman_msg()
         msg.header.frame_id = 'front_camera'
         msg.format = 'jpeg'
         msg.data = jpg.tobytes()
@@ -457,8 +472,44 @@ class CarlaBridge(Node):
         if self.P['sync']:
             self.kare_bekleniyor, self.cevap, self.kare_wall = True, False, time.time()
             self.tick_frame = self.world.tick()
+            snap = self.world.get_snapshot()
         else:
-            self.world.wait_for_tick()
+            snap = self.world.wait_for_tick()
+        self._saat_guncelle(snap)
+
+    # [Demetal-YZT] sim saati: zamanlayici duvar saatinde kalir (sim saatinde olsa kilitlenir: saat ancak
+    # tick ile ilerler, tick de zamanlayiciyla atilir); yalniz damgalar ve /clock sim zamanidir.
+    def _saat_guncelle(self, snap):
+        if snap is None:
+            return
+        self.sim_saat_s = snap.timestamp.elapsed_seconds
+        if self.kare_ref is None:
+            self.kare_ref = (snap.frame, self.sim_saat_s)
+        if self.P['sim_saati']:
+            if self.clock_pub is None:
+                self.clock_pub = self.create_publisher(Clock, '/clock', 10)
+            c = Clock()
+            c.clock = self._sn_msg(self.sim_saat_s)
+            self.clock_pub.publish(c)
+
+    @staticmethod
+    def _sn_msg(t):
+        m = TimeMsg()
+        m.sec = int(t)
+        m.nanosec = int(round((t - int(t)) * 1e9)) % 1000000000
+        return m
+
+    def zaman_msg(self):
+        """Mesaj damgasi: sim_saati ise son tick'in sim zamani, degilse duvar saati."""
+        return self._sn_msg(self.sim_saat_s) if self.P['sim_saati'] else self.zaman_msg()
+
+    def kare_zamani(self, frame):
+        """CARLA kare numarasinin sim zamani (senkron modda dt sabit -> kesin), saniye."""
+        if not self.P['sim_saati']:
+            return self.get_clock().now().nanoseconds * 1e-9
+        if self.kare_ref is None or not self.P['sync']:
+            return self.sim_saat_s
+        return self.kare_ref[1] + (frame - self.kare_ref[0]) * float(self.P['dt'])
 
     def kontrol_dongusu(self):
         P = self.P
@@ -614,7 +665,7 @@ class CarlaBridge(Node):
     # -------------------------------------------------------------- RViz
     def _rviz_statik(self):
         """base_link -> front_camera_link -> front_camera_optical (ön kamera varsa); şeritler (kalıcı)."""
-        now = self.get_clock().now().to_msg()
+        now = self.zaman_msg()
         if self.cam_tf is not None:
             bx, by, bz = self.base
             cx, cy, cz, pitch = self.cam_tf
@@ -656,14 +707,15 @@ class CarlaBridge(Node):
         t = self.vehicle.get_transform()
         bx, by, bz = self.base
         konum = t.transform(carla.Location(x=bx, y=by, z=bz))
-        now = self.get_clock().now().to_msg()
+        now = self.zaman_msg()
         q = quat_rpy(math.radians(t.rotation.roll), math.radians(-t.rotation.pitch), math.radians(-t.rotation.yaw))
         tf = TransformStamped()
         tf.header.stamp, tf.header.frame_id, tf.child_frame_id = now, self.P['map_frame'], 'base_link'
         tf.transform.translation.x, tf.transform.translation.y, tf.transform.translation.z = \
             konum.x, -konum.y, konum.z
         tf.transform.rotation.x, tf.transform.rotation.y, tf.transform.rotation.z, tf.transform.rotation.w = q
-        self.tf_pub.sendTransform(tf)
+        if self.P['publish_tf']:
+            self.tf_pub.sendTransform(tf)
         o = Odometry()
         o.header.stamp, o.header.frame_id, o.child_frame_id = now, self.P['map_frame'], 'base_link'
         o.pose.pose.position.x, o.pose.pose.position.y, o.pose.pose.position.z = konum.x, -konum.y, konum.z
@@ -674,7 +726,7 @@ class CarlaBridge(Node):
 
     def _engelleri_yayinla(self):
         """Araç kutusu (base_link) + panelin koyduğu engeller (role_name=panel_engel)."""
-        now = self.get_clock().now().to_msg()
+        now = self.zaman_msg()
         ma = MarkerArray()
         sil = Marker()
         sil.action = Marker.DELETEALL

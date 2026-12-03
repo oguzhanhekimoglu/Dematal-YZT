@@ -43,6 +43,7 @@ import threading
 import carla
 import cv2
 import numpy as np
+import rclpy
 from builtin_interfaces.msg import Time
 from geometry_msgs.msg import (QuaternionStamped, TransformStamped, TwistWithCovarianceStamped,
                                Vector3Stamped)
@@ -256,7 +257,7 @@ class Bee1Sensorler:
              ('zed2_camera_center', 'zed2_mag_link', (0, 0, 0), (0, 0, 0, 1)),
              ('zed2_left_camera_frame', 'zed2_temp_left_link', (0, 0, 0), (0, 0, 0, 1)),
              ('zed2_right_camera_frame', 'zed2_temp_right_link', (0, 0, 0), (0, 0, 0, 1))]
-        now = self.node.get_clock().now().to_msg()
+        now = self.node.zaman_msg()
         out = []
         for ana, cocuk, t, q in L:
             m = TransformStamped()
@@ -269,11 +270,11 @@ class Bee1Sensorler:
         self.tf_yayinci.sendTransform(out)
 
     def _header(self, frame, frame_id):
-        """Aynı sim karesinin tüm sensörleri aynı zaman damgasını taşır (duvar saati)."""
+        """Aynı sim karesinin tüm sensörleri aynı zaman damgasını taşır (sim saati; sim_saati:=false ise duvar)."""
         with self.lock:
             t = self.stamp_cache.get(frame)
             if t is None:
-                t = self.node.get_clock().now().nanoseconds * 1e-9
+                t = self.node.kare_zamani(frame)    # [Demetal-YZT] sim saati (eskiden duvar saati)
                 self.stamp_cache[frame] = t
                 if len(self.stamp_cache) > 64:
                     for k in sorted(self.stamp_cache)[:32]:
@@ -293,7 +294,13 @@ class Bee1Sensorler:
     def _tak(self, bp, tf, cb):
         a = self.world.spawn_actor(bp, tf, attach_to=self.vehicle)
         self.actors.append(a)
-        a.listen(cb)
+
+        def korumali(veri):
+            # [Demetal-YZT, Humble] Ctrl-C'de rclpy baglami hemen kapanir (Foxy'de acik kalirdi); CARLA sensor
+            # is parcaciklari birkac veri daha getirir -> "publisher's context is invalid". Kapandiysa birak.
+            if rclpy.ok():
+                cb(veri)
+        a.listen(korumali)
         return a
 
     def _kamera_bp(self, tur, hz):

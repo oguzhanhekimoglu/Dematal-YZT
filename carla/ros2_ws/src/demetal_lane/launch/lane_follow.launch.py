@@ -29,12 +29,21 @@ def generate_launch_description():
         DeclareLaunchArgument('rota', default_value='birincitur',
                               description='control:=waypoint rotası: rotalar/<ad>.geojson (birincitur | ikincitur | ucuncutur) ya da tam yol'),
         DeclareLaunchArgument('joy_dev', default_value='auto', description='auto | /dev/input/eventN'),
+        # [Demetal-YZT] false: kusursuz map->base_link TF yayinlanmaz (bizim EKF calisirken)
+        DeclareLaunchArgument('publish_tf', default_value='true'),
+        DeclareLaunchArgument('baslangic_bekleme_s', default_value='0.0', description='waypoint: start bekleme (sim s)'),
+        # [Demetal-YZT] Bee1 GNSS: varsayilan Xsens benzeri 1,5 m beyaz gurultu, 4 Hz. Bizim zincir hatayi
+        # kendisi ekler (sensor_model NORTK) -> gnss_sigma:=0 gnss_hz:=10
+        DeclareLaunchArgument('gnss_sigma', default_value='1.5'),
+        DeclareLaunchArgument('gnss_hz', default_value='4.0'),
     ]
     bridge = Node(package='demetal_lane', executable='carla_bridge', output='screen', parameters=[{
         'host': L('host'), 'port': L('port'), 'target_speed': L('target_speed'),
         'vehicle': L('vehicle'), 'spawn': L('spawn'),
         'sensors': L('sensors'), 'lane_camera': L('lane_camera'),
-        'control': L('control'), 'joy_dev': L('joy_dev'), 'rota': L('rota')}])
+        'control': L('control'), 'joy_dev': L('joy_dev'), 'rota': L('rota'),
+        'publish_tf': L('publish_tf'), 'baslangic_bekleme_s': L('baslangic_bekleme_s'),
+        'gnss_sigma': L('gnss_sigma'), 'gnss_hz': L('gnss_hz')}])
     lane = Node(package='demetal_lane', executable='lane_follow', output='screen', parameters=[{
         'detector': L('detector'), 'kp': L('kp'), 'show': L('show'),
         'conf': L('conf'), 'point_mode': L('point_mode')}], condition=IfCondition(PythonExpression(
