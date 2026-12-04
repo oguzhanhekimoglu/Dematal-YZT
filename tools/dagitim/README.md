@@ -3,15 +3,19 @@
 Takım görevi (01.12.2026 haftası): dağıtımları araştır, basit bir TurtleBot ile test et, öneri sun.
 Asıl soru: **"Bizim yazılımımız bu dağıtımda, Jetson'da çalışır mı?"**
 
-## Seviyeler ve durum (03.12.2026)
+**Takıma sunulacak rapor: [`docs/takim/ros2_dagitim_raporu.md`](../../docs/takim/ros2_dagitim_raporu.md)** (04.12.2026, öneri: Jazzy, iki koşullu)
 
-| Seviye | Ne | Humble | Jazzy | Lyrical |
-|---|---|---|---|---|
-| 1. Paketler | apt'te var mı (`paket_kontrol.sh` → `sonuc_seviye1.md`) | ✅ hepsi | ✅ Gazebo Classic hariç | ❌ Gazebo Classic, BT v3, turtlebot3 yok |
-| 2. TurtleBot sim | Gazebo açılıyor, sensörler geliyor mu | ✅ (mergen-01) | ✅ scan 10 Hz, odom 50, IMU 200, RTF ≈ 1 | — |
-| 3. Bizim parçalar | robot_localization EKF, Nav2 | ⏳ | ⏳ | — |
-| 4. Bizim kod | mergen-01 engelden kaçınma | ✅ 9/9 | ✅ 9 dünyada temas 0; 8'i Humble'la ±2 cm aynı; `w7` farklı (park) | — |
-| 5. Jetson + takım | JetPack sürümü, dağıtımlar arası haberleşme | ❓ kaptana sor | ❓ | Ubuntu 26.04 ister → Jetson'da doğal değil |
+## Seviyeler ve durum (04.12.2026)
+
+| Seviye | Ne | Humble | Iron | Jazzy | Kilted |
+|---|---|---|---|---|---|
+| 1. Paketler (19) | `paket_kontrol.sh` → `sonuc_seviye1_dort.md` | ✅ hepsi | ❌ turtlebot3 | ✅ Gazebo Classic hariç | Gazebo Classic, BT v3 yok |
+| 2+4. TurtleBot3, 9 senaryo | `mergen-klasik/` (Classic), `mergen-jazzy/` (yeni Gazebo; `DAGITIM=kilted`) | ✅ 8/9, w7 sürttü | ❌ imaj kurulamadı (`turtlebot3-description` yok) | ✅ 8/9, temas 0 | ✅ 8/9, temas 0 |
+| 3. Bizim lokalizasyon | `seviye3/`: aynı rosbag, Dual-EKF + navsat, 3 koşu | global 0,288 m | 0,288 m | 0,291–0,299 m | 0,291–0,300 m |
+| 5. Jetson + ekosistem | `dis_kriterler.md` (web) | JetPack 6, Isaac ROS 3.2 | — | JetPack 7.2, Isaac ROS 4.6 | — |
+
+Rolling 26.04'e geçmiş (kapsam dışı). Lyrical 26.04 ister (Jetson'da yok). w7 (kapan cebi) hiçbir dağıtımda çözülmüyor ve koşudan koşuya değişiyor.
+Açık: yerel EKF bazı koşularda 0,1–0,4 m oynuyor (dağıtımdan bağımsız; muhtemelen `imu_bias` başlangıç zamanlaması).
 
 ## Seviye 2 + 4: Jazzy portu (`mergen-jazzy/`, çalışma kopyası `~/Desktop/mergen-jazzy`)
 
