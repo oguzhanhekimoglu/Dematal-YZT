@@ -1,0 +1,6 @@
+# Kayittaki /tf_static'i "kalici" (transient_local) yayinla; yoksa tf2'nin statik dinleyicisiyle QoS uyusmaz.
+/tf_static:
+  history: keep_last
+  depth: 1
+  reliability: reliable
+  durability: transient_local

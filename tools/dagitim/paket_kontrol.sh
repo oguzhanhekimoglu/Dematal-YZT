@@ -4,7 +4,8 @@
 #
 # Kullanim:  bash tools/dagitim/paket_kontrol.sh [humble jazzy lyrical ...]
 # (docker grubunda degilsen: sg docker -c "bash tools/dagitim/paket_kontrol.sh")
-# Cikti: her paket icin surum ya da "YOK". Sonuc tablosu tools/dagitim/sonuc_seviye1.md'ye yazilir.
+# Cikti: her paket icin surum ya da "YOK". Sonuc tablosu tools/dagitim/sonuc_seviye1.md'ye yazilir
+# (CIKTI_ADI ortam degiskeniyle degistirilebilir).
 set -u
 if [ $# -gt 0 ]; then DAGITIMLAR=("$@"); else DAGITIMLAR=(humble jazzy lyrical); fi
 
@@ -24,9 +25,14 @@ PAKETLER=(
   "image-pipeline|kamera kalibrasyon / stereo isleme"
   "nmea-navsat-driver|GPS surucusu"
   "ublox|u-blox GPS surucusu"
+  "slam-toolbox|2B SLAM (lidar)"
+  "cartographer-ros|SLAM (TurtleBot3 ornekleri)"
+  "nav2-bringup|Nav2 hazir baslatma"
+  "ros2-control|donanim arayuzu (motor/aktuator)"
+  "foxglove-bridge|uzaktan izleme"
 )
 
-CIKTI="$(dirname "$0")/sonuc_seviye1.md"
+CIKTI="$(dirname "$0")/${CIKTI_ADI:-sonuc_seviye1.md}"
 {
   echo "# Seviye 1: paket kontrolu ($(date +%d.%m.%Y))"
   echo

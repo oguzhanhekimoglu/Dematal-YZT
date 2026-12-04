@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # mergen-01 engelden kacinma, ROS 2 JAZZY (Ubuntu 24.04) Docker konteynerinde.
+# Ayni port Kilted icin:  DAGITIM=kilted ./calistir.sh ...  (varsayilan jazzy)
 #
 #   ./calistir.sh                         # w2_cone_slalom, Gazebo penceresiyle
 #   ./calistir.sh w8_pedestrian           # baska dunya (worlds/ altindakiler)
@@ -13,15 +14,16 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 DIR="$PWD"
-IMAJ=mergen-jazzy
-AD=mergen-jazzy
+DAGITIM="${DAGITIM:-jazzy}"
+IMAJ=mergen-$DAGITIM
+AD=mergen-$DAGITIM
 
 ARG1="${1:-w2_cone_slalom}"
 MOD="${2:-gui}"
 
 if ! docker image inspect "$IMAJ" >/dev/null 2>&1; then
   echo "==> Docker imaji yok, kuruluyor (ilk sefer, birkac dakika)"
-  docker build -t "$IMAJ" docker/
+  docker build --build-arg DAGITIM="$DAGITIM" -t "$IMAJ" docker/
 fi
 
 # Calisan konteynere ikinci terminal
@@ -49,7 +51,7 @@ DOCKER_ARGS=(
 )
 [ -t 0 ] && DOCKER_ARGS+=(-it)
 
-ORTAM='source /opt/ros/jazzy/setup.bash'
+ORTAM="source /opt/ros/$DAGITIM/setup.bash"
 DERLE='cd /ws/ros2_ws && colcon build --symlink-install 2>&1 | tail -3 && source install/setup.bash && cd /ws'
 
 case "$ARG1" in
@@ -67,6 +69,6 @@ case "$MOD" in
   *) echo "bilinmeyen mod: $MOD (gui | rviz | viz | headless)"; exit 1 ;;
 esac
 mkdir -p "$DIR/sonuclar"
-echo "==> Jazzy konteyneri: dunya $ARG1, mod $MOD  (Ctrl-C ile kapat)"
+echo "==> $DAGITIM konteyneri: dunya $ARG1, mod $MOD  (Ctrl-C ile kapat)"
 exec docker run "${DOCKER_ARGS[@]}" "$IMAJ" bash -c \
   "$ORTAM && $DERLE && ros2 launch mergen_avoidance avoid.launch.py world:=$ARG1 $L output_dir:=/ws/sonuclar ${EK_ARGS:-}"

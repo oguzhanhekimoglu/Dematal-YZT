@@ -1,0 +1,7 @@
+[wheel] yol= 171.2 m | konum hatasi=23.05 m (13.5%) max=23.05 m | yaw hatasi=-27.57 deg
+[local] yol= 171.2 m | konum hatasi= 2.12 m ( 1.2%) max= 2.13 m | yaw hatasi= +2.93 deg
+[global] yol= 171.2 m | konum hatasi= 0.50 m ( 0.3%) max= 0.63 m | yaw hatasi= +1.73 deg
+Yon bulundu: theta0 = -179.75 deg (38 GPS ornegi, 15.0 m). Su anki mutlak yon (ENU, dogu=0): -179.5 deg
+Datum gonderildi (base_link): (48.6260993, 1.7723811), map x ekseni -179.75 deg ENU, anten ofseti (0.30, 0.00) m cikarildi
+python3: can't open file '/tmp/i/lib/mergen_localization/traj_align.py': [Errno 2] No such file or directory
+python3: can't open file '/tmp/i/lib/mergen_localization/traj_align.py': [Errno 2] No such file or directory

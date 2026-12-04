@@ -1,0 +1,15 @@
+[wheel] yol= 171.2 m | konum hatasi=23.05 m (13.5%) max=23.05 m | yaw hatasi=-27.57 deg
+[local] yol= 171.2 m | konum hatasi= 1.95 m ( 1.1%) max= 1.96 m | yaw hatasi= +2.57 deg
+[global] yol= 171.2 m | konum hatasi= 0.51 m ( 0.3%) max= 0.64 m | yaw hatasi= +1.62 deg
+Yon bulundu: theta0 = -179.70 deg (38 GPS ornegi, 15.1 m). Su anki mutlak yon (ENU, dogu=0): -179.5 deg
+Datum gonderildi (base_link): (48.6260993, 1.7723812), map x ekseni -179.70 deg ENU, anten ofseti (0.30, 0.00) m cikarildi
+[global] 3543 ornek, 171 m yol (ilk 20 m atlandi)
+  cerceve donuklugu : -0.06 deg, kayma (-0.17, -0.05) m
+  hizalamasiz       : ort 0.319  rmse 0.342  max 0.635 m
+  hizalamali        : ort 0.256  rmse 0.281  max 0.518 m
+  en kotu an        : yolun 37. metresi
+[local] 3547 ornek, 171 m yol (ilk 20 m atlandi)
+  cerceve donuklugu : -1.65 deg, kayma (-0.00, +0.87) m
+  hizalamasiz       : ort 1.332  rmse 1.495  max 1.956 m
+  hizalamali        : ort 0.206  rmse 0.226  max 0.435 m
+  en kotu an        : yolun 133. metresi

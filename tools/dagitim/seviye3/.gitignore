@@ -1,0 +1,5 @@
+kayit/
+sonuc/*/*.tum
+sonuc/*/derleme.log
+sonuc/*/play.log
+__pycache__/
