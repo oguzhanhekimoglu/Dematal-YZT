@@ -116,3 +116,9 @@ Panel düğmeyle uçtan uca denenmedi (aynı `calistir.sh` argümanları elle de
 
 ## Sunucu kararlılığı
 Ekransız sunucu ~40 dk ve birçok köprü bağlan/kopar sonrası **segfault (Signal 11)** ile çöktü (bir köprü kapanırken takılıp −9 ile öldürüldü). Uzun testlerde her koşu için sunucuyu yeniden başlat (`tools/carla/lok_toplu.sh` öyle yapıyor).
+
+## Klavye ile sürüş (manual_control.py) — açık hata (04.12.2026)
+`~/carla/PythonAPI/examples/manual_control.py --filter vehicle.demetal.robotaksi --spawn=-0.306,1.242` (venv python, sunucu açıkken).
+Pencere açılıyor, ama **dokunulmasa da ~54 s sonra segfault** (çıkış 139; bir kez önce "destroyed actor" hatası). 3/3 tekrarlandı, sebebi bakılmadı.
+Ayrıca: waypoint modunda `lane_follow.launch.py` şerit düğümünü bilerek başlatmaz. Şerit penceresi için ayrıca
+`ros2 run demetal_lane lane_follow --ros-args -p detector:=osm -p show:=true` (köprü `/line`'ı waypoint'te dinlemez, sürüşe karışmaz).
