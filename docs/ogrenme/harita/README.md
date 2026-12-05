@@ -69,7 +69,8 @@ Bir oturumda tek kutu. Yan konu çıkarsa park listesine.
 | **GPS start kalibrasyonu** | bilinen nokta → GPS kayması | ucuz ve etkili; bilinen koordinat gerekir, zamanla eskir | `gps_ofset_kalibrasyon.py` | ◐ |
 | **Görsel odometri (VO)** | ardışık kareler → hareket | teker kaymasından etkilenmez; doku (desen) gerekir | henüz yok | ○ |
 | **RTAB-Map** | kamera + önceden çıkarılmış harita → mutlak konum | GPS'ten bağımsız düzeltme; ışık değişimine hassas, işlem gücü ister | not: [lokalizasyon-rtabmap.md](lokalizasyon-rtabmap.md) | ○ |
-| **cuVSLAM**, **ZED Positional Tracking** | RTAB-Map'in alternatifleri | GPU'da hızlı / kameranın kendi çözümü | CLAUDE.md "Alınan kararlar" | · |
+| **cuVSLAM** (Isaac ROS) | stereo (+ IMU) → odometri + harita + mutlak konum | GPU'da hızlı, Orin'in zayıf işlemcisini boşaltır; NVIDIA'ya bağlı, kara kutu, sürümü ROS dağıtımına kilitli | not: [lokalizasyon-isaac-ros.md](lokalizasyon-isaac-ros.md) | ○ |
+| **ZED Positional Tracking** | ZED görüntü + IMU → konum | kurulumu en kolay, düşük yük; yalnız ZED, kapalı kod | CLAUDE.md "Alınan kararlar" | · |
 
 ## PLANLAMA + KARAR: "Ne yapayım, nereye gideyim?"
 
@@ -97,15 +98,16 @@ Bir oturumda tek kutu. Yan konu çıkarsa park listesine.
 | **TF2, REP-105** | `map → odom → base_link` koordinat zinciri | ◐ |
 | **Gazebo 11**, **CARLA 0.9.15** | simülatörler (TALOS sim portu / Bilişim Vadisi parkuru) | ◐ |
 | **Docker** | farklı ROS dağıtımlarını aynı PC'de denemek | · |
+| **Isaac ROS** (NITROS) | NVIDIA'nın GPU'lu ROS 2 paketleri; veri düğümler arasında GPU'da kalır. Not: [lokalizasyon-isaac-ros.md](lokalizasyon-isaac-ros.md) | ○ |
 
 ---
 
 ## Park listesi (sonra bakılacak)
 
 - [ ] UFLD nasıl çalışıyor, osm'ye göre farkı
-- [ ] ⏰ ROS 2 dağıtım seçimi + TurtleBot testi (takım görevi)
+- [x] ROS 2 dağıtım seçimi + TurtleBot testi → `docs/takim/ros2_dagitim_raporu.md` (04.12; takıma sunulacak)
 - [ ] Stanley / MPC
-- [ ] cuVSLAM
+- [x] cuVSLAM → [lokalizasyon-isaac-ros.md](lokalizasyon-isaac-ros.md) (05.12)
 - [ ] "osm" adının açılımı (arkadaşa sorulacak; kodda yazmıyor)
 - [ ] Kalman 1B adım 1 sorusu (K, x, σ) cevaplanacak
 
