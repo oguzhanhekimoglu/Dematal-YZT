@@ -12,6 +12,7 @@
 #include <sstream>
 
 #include "mergen_davranis/basit_json.hpp"
+#include "mergen_davranis/plan_takibi.hpp"
 
 namespace mergen_davranis {
 
@@ -68,6 +69,10 @@ DunyaDurumu::DunyaDurumu(rclcpp::Node* dugum, const Ayarlar& ayarlar)
       "/goals", goals_qos,
       [this](const geometry_msgs::msg::PoseArray::SharedPtr msg) { onGoals(msg); });
 
+  sub_plan_ = dugum_->create_subscription<nav_msgs::msg::Path>(
+      "/plan", goals_qos,
+      [this](const nav_msgs::msg::Path::SharedPtr msg) { onPlan(msg); });
+
   sub_levha_ = dugum_->create_subscription<std_msgs::msg::String>(
       "/algi/levha", 10,
       [this](const std_msgs::msg::String::SharedPtr msg) { onLevha(msg); });
@@ -95,6 +100,9 @@ DunyaDurumu::DunyaDurumu(rclcpp::Node* dugum, const Ayarlar& ayarlar)
   sub_arac_olculeri_ = dugum_->create_subscription<std_msgs::msg::String>(
       "/demetal/arac_olculeri", goals_qos,
       [this](const std_msgs::msg::String::SharedPtr msg) { onAracOlculeri(msg); });
+
+  pub_yasak_ = dugum_->create_publisher<std_msgs::msg::String>("/planlama/yasak", 10);
+  cli_yeniden_planla_ = dugum_->create_client<std_srvs::srv::Trigger>("/planlama/yeniden_planla");
 }
 
 void DunyaDurumu::geojsonYukle(const std::string& yol) {
@@ -265,6 +273,39 @@ void DunyaDurumu::onGoals(const geometry_msgs::msg::PoseArray::SharedPtr msg) {
               poses.size(), gorev_listesi_.size(), park_var_ ? "evet" : "hayir");
 }
 
+void DunyaDurumu::onPlan(const nav_msgs::msg::Path::SharedPtr msg) {
+  std::vector<PlanNoktasi> noktalar;
+  noktalar.reserve(msg->poses.size());
+  for (const auto& ps : msg->poses) {
+    PlanNoktasi pn;
+    pn.x = ps.pose.position.x;
+    pn.y = ps.pose.position.y;
+    const auto& qmsg = ps.pose.orientation;
+    const bool birim_q =
+        std::abs(qmsg.x) < 1e-4 && std::abs(qmsg.y) < 1e-4 &&
+        std::abs(qmsg.z) < 1e-4 && std::abs(qmsg.w - 1.0) < 1e-4;
+    if (!birim_q) {
+      tf2::Quaternion q;
+      tf2::fromMsg(qmsg, q);
+      double r = 0.0;
+      double p = 0.0;
+      double yaw = 0.0;
+      tf2::Matrix3x3(q).getRPY(r, p, yaw);
+      pn.yaw = yaw;
+      pn.yaw_var = true;
+    }
+    noktalar.push_back(pn);
+  }
+
+  std::lock_guard<std::mutex> kilit(mutex_);
+  plan_noktalari_ = std::move(noktalar);
+  plan_hazir_ = !plan_noktalari_.empty();
+  plan_surum_ += 1;
+  RCLCPP_INFO(dugum_->get_logger(),
+              "/plan alindi (surum=%d, %zu nokta)",
+              plan_surum_, plan_noktalari_.size());
+}
+
 void DunyaDurumu::onLevha(const std_msgs::msg::String::SharedPtr msg) {
   double t = dugum_->now().seconds();
   std::lock_guard<std::mutex> kilit(mutex_);
@@ -338,6 +379,81 @@ void DunyaDurumu::onAracOlculeri(const std_msgs::msg::String::SharedPtr msg) {
                 "/demetal/arac_olculeri alindi: on_uc_ofset_m=%.3f m kullaniliyor",
                 aktif_on_uc_m_);
   }
+}
+
+void DunyaDurumu::karaTahtayaGeriCagrilariYaz(const BT::Blackboard::Ptr& kara_tahta) {
+  if (!kara_tahta) return;
+  YenidenPlanIstekCb yp_cb = [this](double sim_zaman_s) {
+    return this->yenidenPlanIstegiGonder(sim_zaman_s);
+  };
+  YasakYayinlaCb yasak_cb = [this](const std::string& tur, double x, double y) {
+    this->yasakYayinla(tur, x, y);
+  };
+  kara_tahta->set(anahtar::YENIDEN_PLAN_ISTEK_CB, yp_cb);
+  kara_tahta->set(anahtar::YASAK_YAYINLA_CB, yasak_cb);
+}
+
+bool DunyaDurumu::yenidenPlanIstegiGonder(double sim_zaman_s) {
+  std::lock_guard<std::mutex> kilit(mutex_);
+  if (yeniden_plan_istek_devam_ediyor_) {
+    return false;
+  }
+  if (!cli_yeniden_planla_ || !cli_yeniden_planla_->service_is_ready()) {
+    RCLCPP_WARN(dugum_->get_logger(),
+                "/planlama/yeniden_planla servisi hazir degil; istek atlandi");
+    son_yeniden_plan_zaman_s_ = sim_zaman_s;
+    son_yeniden_plan_basarili_ = false;
+    son_yeniden_plan_mesaj_ = "servis_hazir_degil";
+    return false;
+  }
+
+  auto req = std::make_shared<std_srvs::srv::Trigger::Request>();
+  yeniden_plan_istek_devam_ediyor_ = true;
+  cli_yeniden_planla_->async_send_request(
+      req,
+      [this, sim_zaman_s](rclcpp::Client<std_srvs::srv::Trigger>::SharedFuture fut) {
+        bool basarili = false;
+        std::string mesaj;
+        try {
+          auto resp = fut.get();
+          basarili = resp->success;
+          mesaj = resp->message;
+        } catch (const std::exception& e) {
+          basarili = false;
+          mesaj = e.what();
+        }
+        {
+          std::lock_guard<std::mutex> lk(mutex_);
+          yeniden_plan_istek_devam_ediyor_ = false;
+          double t_now = dugum_->now().seconds();
+          son_yeniden_plan_zaman_s_ = (t_now > 0.0) ? t_now : sim_zaman_s;
+          son_yeniden_plan_basarili_ = basarili;
+          son_yeniden_plan_mesaj_ = mesaj;
+        }
+        if (basarili) {
+          RCLCPP_INFO(dugum_->get_logger(),
+                      "Yeniden planlama basarili: %s", mesaj.c_str());
+        } else {
+          RCLCPP_WARN(dugum_->get_logger(),
+                      "Yeniden planlama basarisiz: %s", mesaj.c_str());
+        }
+      });
+  RCLCPP_INFO(dugum_->get_logger(),
+              "Yeniden planlama istegi gonderildi (/planlama/yeniden_planla)");
+  return true;
+}
+
+void DunyaDurumu::yasakYayinla(const std::string& tur, double x, double y) {
+  if (!pub_yasak_) return;
+  std::ostringstream oss;
+  oss << std::fixed << std::setprecision(3)
+      << "{\"tur\":\"" << jsonMetinKacis(tur)
+      << "\",\"x\":" << x << ",\"y\":" << y << "}";
+  std_msgs::msg::String msg;
+  msg.data = oss.str();
+  pub_yasak_->publish(msg);
+  RCLCPP_INFO(dugum_->get_logger(),
+              "/planlama/yasak yayinlandi: %s", msg.data.c_str());
 }
 
 bool DunyaDurumu::tazeMi(bool alindi, double son_zaman_s,
@@ -486,6 +602,23 @@ void DunyaDurumu::karaTahtayiGuncelle(const BT::Blackboard::Ptr& kara_tahta, dou
   kara_tahta->set(anahtar::HEDEF_GECILDI, iz.gecildi);
   kara_tahta->set(anahtar::HEDEF_EN_YAKIN_M, iz.en_yakin_m);
   kara_tahta->set(anahtar::HEDEF_ILERI_MESAFE_M, iz.ileri_mesafe_m);
+
+  // 4) Plan ve yeniden planlama durumlari
+  kara_tahta->set(anahtar::PLAN_HAZIR, plan_hazir_);
+  kara_tahta->set(anahtar::PLAN_SURUM, plan_surum_);
+  kara_tahta->set(anahtar::PLAN_NOKTALARI, plan_noktalari_);
+  if (plan_hazir_ && konum_taze) {
+    const auto sapma = planSapmaHesapla(plan_noktalari_, aktif_odom.x, aktif_odom.y, aktif_odom.yaw);
+    kara_tahta->set(anahtar::PLAN_YANAL_MESAFE_M, sapma.gecerli ? sapma.yanal_mesafe_m : -1.0);
+    kara_tahta->set(anahtar::PLAN_YON_FARK_DEG, sapma.gecerli ? sapma.yon_fark_deg : 0.0);
+  } else {
+    kara_tahta->set(anahtar::PLAN_YANAL_MESAFE_M, -1.0);
+    kara_tahta->set(anahtar::PLAN_YON_FARK_DEG, 0.0);
+  }
+  kara_tahta->set(anahtar::YENIDEN_PLAN_BEKLEME_DEVAM, yeniden_plan_istek_devam_ediyor_);
+  kara_tahta->set(anahtar::SON_YENIDEN_PLAN_ZAMAN_S, son_yeniden_plan_zaman_s_);
+  kara_tahta->set(anahtar::SON_YENIDEN_PLAN_BASARILI, son_yeniden_plan_basarili_);
+  kara_tahta->set(anahtar::SON_YENIDEN_PLAN_MESAJ, son_yeniden_plan_mesaj_);
 }
 
 void DunyaDurumu::sonGorevGunlugeYaz(const BT::Blackboard::Ptr& kara_tahta) {
@@ -592,7 +725,23 @@ std::string DunyaDurumu::ozetJsonOlustur(const BT::Blackboard::Ptr& kara_tahta,
   oss << ",\"engel_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::ENGEL_MESAFE_M, sonsuzMesafe()));
   oss << ",\"yaya_var\":" << (mantikAl(anahtar::YAYA_VAR, false) ? "true" : "false");
   oss << ",\"kopru_mod\":\"" << jsonMetinKacis(metinAl(anahtar::KOPRU_MOD, "yok")) << "\"";
+  oss << ",\"plan_yanal_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::PLAN_YANAL_MESAFE_M, -1.0));
+  oss << ",\"yeniden_plan_sayisi\":" << tamAl(anahtar::YENIDEN_PLAN_SAYISI, 0);
   oss << "}";
+
+  const int yp_sayisi = tamAl(anahtar::YENIDEN_PLAN_SAYISI, 0);
+  const double yp_zaman = sayiAl(anahtar::SON_YENIDEN_PLAN_ZAMAN_S, -1.0);
+  const bool yp_basarili = mantikAl(anahtar::SON_YENIDEN_PLAN_BASARILI, false);
+  const std::string yp_mesaj = metinAl(anahtar::SON_YENIDEN_PLAN_MESAJ, "");
+  oss << ",\"yeniden_plan_sayisi\":" << yp_sayisi;
+  oss << ",\"son_yeniden_plan\":";
+  if (yp_zaman >= 0.0) {
+    oss << "{\"zaman_s\":"; jsonSayi(oss, yp_zaman);
+    oss << ",\"basarili\":" << (yp_basarili ? "true" : "false");
+    oss << ",\"mesaj\":\"" << jsonMetinKacis(yp_mesaj) << "\"}";
+  } else {
+    oss << "null";
+  }
 
   oss << ",\"son_gorev_sonucu\":";
   if (mantikAl(anahtar::SON_GOREV_VAR, false)) {

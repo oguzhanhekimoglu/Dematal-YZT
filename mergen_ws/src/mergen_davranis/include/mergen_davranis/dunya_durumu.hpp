@@ -3,10 +3,12 @@
 #include <behaviortree_cpp/blackboard.h>
 #include <geometry_msgs/msg/pose_array.hpp>
 #include <nav_msgs/msg/odometry.hpp>
+#include <nav_msgs/msg/path.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/bool.hpp>
 #include <std_msgs/msg/float32.hpp>
 #include <std_msgs/msg/string.hpp>
+#include <std_srvs/srv/trigger.hpp>
 
 #include <map>
 #include <mutex>
@@ -48,6 +50,9 @@ class DunyaDurumu {
   // front_tip/hedef mesafelerini kara tahtaya aktarir.
   void karaTahtayiGuncelle(const BT::Blackboard::Ptr& kara_tahta, double sim_zaman_s);
 
+  // Asenkron /planlama/yeniden_planla ve /planlama/yasak geri cagrilarini kara tahtaya yazar.
+  void karaTahtayaGeriCagrilariYaz(const BT::Blackboard::Ptr& kara_tahta);
+
   // /karar/durum ozeti icin mevcut kara tahta durumundan JSON metni uretir.
   std::string ozetJsonOlustur(const BT::Blackboard::Ptr& kara_tahta,
                               double sim_zaman_s,
@@ -67,6 +72,7 @@ class DunyaDurumu {
   void onOdomLocal(const nav_msgs::msg::Odometry::SharedPtr msg);
   void onOdomGps(const nav_msgs::msg::Odometry::SharedPtr msg);
   void onGoals(const geometry_msgs::msg::PoseArray::SharedPtr msg);
+  void onPlan(const nav_msgs::msg::Path::SharedPtr msg);
   void onLevha(const std_msgs::msg::String::SharedPtr msg);
   void onLevhaMesafe(const std_msgs::msg::Float32::SharedPtr msg);
   void onIsik(const std_msgs::msg::String::SharedPtr msg);
@@ -74,6 +80,9 @@ class DunyaDurumu {
   void onYaya(const std_msgs::msg::Bool::SharedPtr msg);
   void onSurusDurum(const std_msgs::msg::String::SharedPtr msg);
   void onAracOlculeri(const std_msgs::msg::String::SharedPtr msg);
+
+  bool yenidenPlanIstegiGonder(double sim_zaman_s);
+  void yasakYayinla(const std::string& tur, double x, double y);
 
   static OdometriKaydi odometriCoz(const nav_msgs::msg::Odometry& msg, double sim_zaman_s);
   bool tazeMi(bool alindi, double son_zaman_s, double zaman_asimi_s, double sim_zaman_s) const;
@@ -131,11 +140,21 @@ class DunyaDurumu {
   bool on_uc_uyarisi_yazildi_ = false;
   double ilk_kara_tahta_s_ = -1.0;
 
-  // Abonelikler
+  // Plan ve yeniden planlama / yasak durumlari
+  bool plan_hazir_ = false;
+  int plan_surum_ = 0;
+  std::vector<PlanNoktasi> plan_noktalari_;
+  bool yeniden_plan_istek_devam_ediyor_ = false;
+  double son_yeniden_plan_zaman_s_ = -1.0;
+  bool son_yeniden_plan_basarili_ = false;
+  std::string son_yeniden_plan_mesaj_;
+
+  // Abonelikler, yayinci ve servis istemcisi
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_global_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_local_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_gps_;
   rclcpp::Subscription<geometry_msgs::msg::PoseArray>::SharedPtr sub_goals_;
+  rclcpp::Subscription<nav_msgs::msg::Path>::SharedPtr sub_plan_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_levha_;
   rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr sub_levha_mesafe_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_isik_;
@@ -143,6 +162,8 @@ class DunyaDurumu {
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr sub_yaya_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_surus_durum_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_arac_olculeri_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr pub_yasak_;
+  rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr cli_yeniden_planla_;
 };
 
 }  // namespace mergen_davranis

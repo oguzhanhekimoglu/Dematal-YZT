@@ -21,6 +21,8 @@ void dugumleriKaydet(BT::BehaviorTreeFactory& fabrika) {
   fabrika.registerNodeType<TumGorevlerBittiMi>("TumGorevlerBittiMi");
   fabrika.registerNodeType<LokalizasyonBekliyorMu>("LokalizasyonBekliyorMu");
   fabrika.registerNodeType<YonAraniyorMu>("YonAraniyorMu");
+  fabrika.registerNodeType<RotadanSaptiMi>("RotadanSaptiMi");
+  fabrika.registerNodeType<GirilmezPlanaGiriyorMu>("GirilmezPlanaGiriyorMu");
 
   // Eylemler
   fabrika.registerNodeType<RotaSur>("RotaSur");
@@ -32,6 +34,8 @@ void dugumleriKaydet(BT::BehaviorTreeFactory& fabrika) {
   fabrika.registerNodeType<SiradakiGorev>("SiradakiGorev");
   fabrika.registerNodeType<ParkEt>("ParkEt");
   fabrika.registerNodeType<AcilDur>("AcilDur");
+  fabrika.registerNodeType<YenidenPlanla>("YenidenPlanla");
+  fabrika.registerNodeType<YasakBildir>("YasakBildir");
 }
 
 }  // namespace mergen_davranis

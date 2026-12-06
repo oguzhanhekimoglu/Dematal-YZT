@@ -158,6 +158,20 @@ int main(int argc, char** argv) {
   kara_tahta->set(mergen_davranis::anahtar::SON_GOREV_ILERI_MESAFE_M, mergen_davranis::sonsuzMesafe());
   kara_tahta->set(mergen_davranis::anahtar::SON_GOREV_TOLERANS_ICINDE, false);
   kara_tahta->set(mergen_davranis::anahtar::SON_GOREV_KAYIT_SAYACI, 0);
+  kara_tahta->set(mergen_davranis::anahtar::PLAN_HAZIR, false);
+  kara_tahta->set(mergen_davranis::anahtar::PLAN_SURUM, 0);
+  kara_tahta->set(mergen_davranis::anahtar::PLAN_YANAL_MESAFE_M, -1.0);
+  kara_tahta->set(mergen_davranis::anahtar::PLAN_YON_FARK_DEG, 0.0);
+  kara_tahta->set(mergen_davranis::anahtar::YENIDEN_PLAN_BEKLEME_DEVAM, false);
+  kara_tahta->set(mergen_davranis::anahtar::YENIDEN_PLAN_SAYISI, 0);
+  kara_tahta->set(mergen_davranis::anahtar::SON_YENIDEN_PLAN_ZAMAN_S, -1.0);
+  kara_tahta->set(mergen_davranis::anahtar::SON_YENIDEN_PLAN_BASARILI, false);
+  kara_tahta->set(mergen_davranis::anahtar::SON_YENIDEN_PLAN_MESAJ, std::string(""));
+  kara_tahta->set(mergen_davranis::anahtar::SON_YENIDEN_PLAN_TETIK_S, -1.0);
+  kara_tahta->set(mergen_davranis::anahtar::YAYINLANAN_YASAK_SAYISI, 0);
+  kara_tahta->set(mergen_davranis::anahtar::SON_GIRILMEZ_YASAK_ZAMAN_S, -1.0);
+  kara_tahta->set(mergen_davranis::anahtar::SON_GIRILMEZ_YASAK_PLAN_SURUM, -1);
+  dunya.karaTahtayaGeriCagrilariYaz(kara_tahta);
 
   BT::Tree agac;
   try {

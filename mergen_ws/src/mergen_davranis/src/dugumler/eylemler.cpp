@@ -379,4 +379,119 @@ BT::NodeStatus AcilDur::tick() {
   return BT::NodeStatus::SUCCESS;
 }
 
+// --------------------------------------------------------------------------- YenidenPlanla
+YenidenPlanla::YenidenPlanla(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::SyncActionNode(ad, ayar) {}
+
+BT::PortsList YenidenPlanla::providedPorts() {
+  return {
+      BT::InputPort<double>("bekleme_s", 5.0, "Yeniden planlama istekleri arasi bekleme suresi (s)"),
+  };
+}
+
+BT::NodeStatus YenidenPlanla::tick() {
+  double bekleme_s = 5.0;
+  if (auto b = getInput<double>("bekleme_s")) bekleme_s = b.value();
+
+  const auto& bb = config().blackboard;
+  if (!bb) return BT::NodeStatus::FAILURE;
+
+  const bool devam = karaTahtadanAl(bb, anahtar::YENIDEN_PLAN_BEKLEME_DEVAM, false);
+  if (devam) {
+    // Asenkron servis cagrisi surerken yavaslamaya devam et
+    return BT::NodeStatus::SUCCESS;
+  }
+
+  const double sim_t = karaTahtadanAl(bb, anahtar::ZAMAN_S, 0.0);
+  const double son_tetik = karaTahtadanAl(bb, anahtar::SON_YENIDEN_PLAN_TETIK_S, -1.0);
+  if (son_tetik >= 0.0 && sim_t >= son_tetik && (sim_t - son_tetik + 1e-6) < bekleme_s) {
+    return BT::NodeStatus::FAILURE;
+  }
+
+  bb->set(anahtar::SON_YENIDEN_PLAN_TETIK_S, sim_t);
+  const int sayac = karaTahtadanAl(bb, anahtar::YENIDEN_PLAN_SAYISI, 0);
+  bb->set(anahtar::YENIDEN_PLAN_SAYISI, sayac + 1);
+
+  YenidenPlanIstekCb cb;
+  if (bb->get(anahtar::YENIDEN_PLAN_ISTEK_CB, cb) && cb) {
+    if (!cb(sim_t)) {
+      return BT::NodeStatus::FAILURE;
+    }
+  }
+  return BT::NodeStatus::SUCCESS;
+}
+
+// --------------------------------------------------------------------------- YasakBildir
+YasakBildir::YasakBildir(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::SyncActionNode(ad, ayar) {}
+
+BT::PortsList YasakBildir::providedPorts() {
+  return {
+      BT::InputPort<double>("mesafe_m", 15.0, "Yasak levhasinin bildirilecegi azami mesafe (m)"),
+      BT::InputPort<double>("tekrar_yaricap_m", 8.0, "Ayni levhayi tekrar yayinlamama yaricapi (m)"),
+  };
+}
+
+BT::NodeStatus YasakBildir::tick() {
+  double mesafe_m = 15.0;
+  double tekrar_yaricap_m = 8.0;
+  if (auto m = getInput<double>("mesafe_m")) mesafe_m = m.value();
+  if (auto r = getInput<double>("tekrar_yaricap_m")) tekrar_yaricap_m = r.value();
+
+  const auto& bb = config().blackboard;
+  if (!bb) return BT::NodeStatus::FAILURE;
+
+  const std::string asama = karaTahtadanAl(bb, anahtar::LOK_ASAMA, std::string("bekleme"));
+  if (asama != "hazir") return BT::NodeStatus::FAILURE;
+
+  const std::string kaynak = karaTahtadanAl(bb, anahtar::KONUM_KAYNAK, std::string("yok"));
+  const bool taze = karaTahtadanAl(bb, anahtar::KONUM_TAZE, false);
+  const double v_xy = karaTahtadanAl(bb, anahtar::KONUM_VARYANS_XY, 0.0);
+  const double v_yaw = karaTahtadanAl(bb, anahtar::KONUM_VARYANS_YAW, 0.0);
+  const bool guvenilir =
+      taze && ((kaynak == "local") ||
+               (kaynak == "global" && std::isfinite(v_xy) && v_xy >= 0.0 && v_xy <= 4.0 &&
+                std::isfinite(v_yaw) && v_yaw >= 0.0 && v_yaw <= 0.5));
+  if (!guvenilir) return BT::NodeStatus::FAILURE;
+
+  const std::string levha = karaTahtadanAl(bb, anahtar::LEVHA, std::string("yok"));
+  if (levha != "sola_donulmez" && levha != "saga_donulmez" && levha != "girilmez") {
+    return BT::NodeStatus::FAILURE;
+  }
+
+  const double levha_mesafe = karaTahtadanAl(bb, anahtar::LEVHA_MESAFE_M, sonsuzMesafe());
+  if (!std::isfinite(levha_mesafe) || levha_mesafe < 0.0 || levha_mesafe >= mesafe_m) {
+    return BT::NodeStatus::FAILURE;
+  }
+
+  const double on_x = karaTahtadanAl(bb, anahtar::ARAC_ON_X, 0.0);
+  const double on_y = karaTahtadanAl(bb, anahtar::ARAC_ON_Y, 0.0);
+  const double yaw = karaTahtadanAl(bb, anahtar::ARAC_YAW, 0.0);
+  const double sx = on_x + levha_mesafe * std::cos(yaw);
+  const double sy = on_y + levha_mesafe * std::sin(yaw);
+
+  for (const auto& y : yayinlananlar_) {
+    if (y.tur == levha && std::hypot(sx - y.x, sy - y.y) < tekrar_yaricap_m) {
+      return BT::NodeStatus::FAILURE;
+    }
+  }
+
+  yayinlananlar_.push_back({levha, sx, sy});
+  const int sayac = karaTahtadanAl(bb, anahtar::YAYINLANAN_YASAK_SAYISI, 0);
+  bb->set(anahtar::YAYINLANAN_YASAK_SAYISI, sayac + 1);
+
+  if (levha == "girilmez") {
+    const double sim_t = karaTahtadanAl(bb, anahtar::ZAMAN_S, 0.0);
+    const int plan_surum = karaTahtadanAl(bb, anahtar::PLAN_SURUM, 0);
+    bb->set(anahtar::SON_GIRILMEZ_YASAK_ZAMAN_S, sim_t);
+    bb->set(anahtar::SON_GIRILMEZ_YASAK_PLAN_SURUM, plan_surum);
+  }
+
+  YasakYayinlaCb cb;
+  if (bb->get(anahtar::YASAK_YAYINLA_CB, cb) && cb) {
+    cb(levha, sx, sy);
+  }
+  return BT::NodeStatus::SUCCESS;
+}
+
 }  // namespace mergen_davranis

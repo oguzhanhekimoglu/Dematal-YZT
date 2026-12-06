@@ -130,4 +130,26 @@ class YonAraniyorMu : public BT::ConditionNode {
   BT::NodeStatus tick() override;
 };
 
+// base_link konumunun /plan'a en yakin parcasindan esik_m'yi sure_s boyunca asmasini veya
+// ters yone (> ters_yon_deg) gitmesini denetler (yalniz lok_asama=="hazir" ve konum guvenilirken).
+class RotadanSaptiMi : public BT::ConditionNode {
+ public:
+  RotadanSaptiMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+
+ private:
+  double sapma_baslangic_s_ = -1.0;
+  int son_plan_surum_ = -1;
+};
+
+// Girilmez levhasinda mevcut /plan'in yasaklanan yola girip girmedigini denetler.
+// Yasak bildirimi yeni yapildiysa yeni /plan gelene kadar bekleme_s boyunca bekler.
+class GirilmezPlanaGiriyorMu : public BT::ConditionNode {
+ public:
+  GirilmezPlanaGiriyorMu(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
 }  // namespace mergen_davranis

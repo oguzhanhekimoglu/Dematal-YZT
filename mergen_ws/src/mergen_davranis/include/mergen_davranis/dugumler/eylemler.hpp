@@ -4,6 +4,7 @@
 #include <behaviortree_cpp/bt_factory.h>
 
 #include <string>
+#include <vector>
 
 namespace mergen_davranis {
 
@@ -95,6 +96,31 @@ class AcilDur : public BT::SyncActionNode {
   AcilDur(const std::string& ad, const BT::NodeConfig& ayar);
   static BT::PortsList providedPorts();
   BT::NodeStatus tick() override;
+};
+
+// Rotadan sapma algilandiginda /planlama/yeniden_planla servisini asenkron cagirir (cooldown bekleme_s).
+class YenidenPlanla : public BT::SyncActionNode {
+ public:
+  YenidenPlanla(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// sola_donulmez / saga_donulmez / girilmez levhalari mesafe_m icinde gorulunce
+// her levha icin bir kez /planlama/yasak yayinlar.
+class YasakBildir : public BT::SyncActionNode {
+ public:
+  YasakBildir(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+
+ private:
+  struct YayinlananYasak {
+    std::string tur;
+    double x = 0.0;
+    double y = 0.0;
+  };
+  std::vector<YayinlananYasak> yayinlananlar_;
 };
 
 }  // namespace mergen_davranis

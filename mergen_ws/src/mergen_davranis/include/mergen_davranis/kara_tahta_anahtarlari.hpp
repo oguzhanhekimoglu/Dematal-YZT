@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <limits>
 #include <string>
 #include <vector>
@@ -58,6 +59,26 @@ inline constexpr const char* ISIK = "isik";
 inline constexpr const char* ENGEL_MESAFE_M = "engel_mesafe_m";
 inline constexpr const char* YAYA_VAR = "yaya_var";
 
+// Planlama, rotadan sapma ve yasak bildirimi
+inline constexpr const char* PLAN_HAZIR = "plan_hazir";
+inline constexpr const char* PLAN_NOKTALARI = "plan_noktalari";
+inline constexpr const char* PLAN_SURUM = "plan_surum";
+inline constexpr const char* PLAN_YANAL_MESAFE_M = "plan_yanal_mesafe_m";
+inline constexpr const char* PLAN_YON_FARK_DEG = "plan_yon_fark_deg";
+
+inline constexpr const char* YENIDEN_PLAN_ISTEK_CB = "yeniden_plan_istek_cb";
+inline constexpr const char* YENIDEN_PLAN_BEKLEME_DEVAM = "yeniden_plan_bekleme_devam";
+inline constexpr const char* YENIDEN_PLAN_SAYISI = "yeniden_plan_sayisi";
+inline constexpr const char* SON_YENIDEN_PLAN_ZAMAN_S = "son_yeniden_plan_zaman_s";
+inline constexpr const char* SON_YENIDEN_PLAN_BASARILI = "son_yeniden_plan_basarili";
+inline constexpr const char* SON_YENIDEN_PLAN_MESAJ = "son_yeniden_plan_mesaj";
+inline constexpr const char* SON_YENIDEN_PLAN_TETIK_S = "son_yeniden_plan_tetik_s";
+
+inline constexpr const char* YASAK_YAYINLA_CB = "yasak_yayinla_cb";
+inline constexpr const char* YAYINLANAN_YASAK_SAYISI = "yayinlanan_yasak_sayisi";
+inline constexpr const char* SON_GIRILMEZ_YASAK_ZAMAN_S = "son_girilmez_yasak_zaman_s";
+inline constexpr const char* SON_GIRILMEZ_YASAK_PLAN_SURUM = "son_girilmez_yasak_plan_surum";
+
 // Surus parametreleri ve hiz siniri
 inline constexpr const char* SURUS_MODU_ISTENEN = "surus_modu_istenen";  // "waypoint" | "hibrit"
 inline constexpr const char* HIZ_SINIRI_MS = "hiz_siniri_ms";
@@ -83,6 +104,17 @@ struct GorevBilgisi {
   double y = 0.0;
   bool konum_hazir = false;
 };
+
+// /plan uzerindeki bir poz (map cercevesinde)
+struct PlanNoktasi {
+  double x = 0.0;
+  double y = 0.0;
+  double yaw = 0.0;
+  bool yaw_var = false;
+};
+
+using YenidenPlanIstekCb = std::function<bool(double sim_zaman_s)>;
+using YasakYayinlaCb = std::function<void(const std::string& tur, double x, double y)>;
 
 inline double sonsuzMesafe() {
   return std::numeric_limits<double>::infinity();

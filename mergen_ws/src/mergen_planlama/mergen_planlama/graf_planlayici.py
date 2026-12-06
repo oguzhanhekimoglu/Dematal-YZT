@@ -6,6 +6,7 @@ carla/ros2_ws/src/demetal_lane/demetal_lane/rota.py icindeki RotaPlanlayici mant
 calisma aninda CARLA API'sine ve networkx'e ihtiyac duymadan disariya aktarilmis
 yol grafi JSON dosyasi uzerinde calistirir.
 """
+from collections import deque
 import heapq
 import json
 import math
@@ -24,7 +25,12 @@ def yaw_fark(a_deg: float, b_deg: float) -> float:
     return abs(((float(a_deg) - float(b_deg)) + 180.0) % 360.0 - 180.0)
 
 
-def _dijkstra(adj, baslangic: int, hedefler=None):
+def yaw_fark_isaretli(hedef_deg: float, referans_deg: float) -> float:
+    """hedef - referans farkini [-180, 180) derece dondurur (+ sol, - sag REP-103)."""
+    return ((float(hedef_deg) - float(referans_deg) + 180.0) % 360.0) - 180.0
+
+
+def _dijkstra(adj, baslangic: int, hedefler=None, yasak_kenarlar=None):
     """Saf Python heapq Dijkstra: baslangictan erisilen (mesafe, onceki) sozluklerini dondurur."""
     dist = {baslangic: 0.0}
     onceki = {}
@@ -40,6 +46,8 @@ def _dijkstra(adj, baslangic: int, hedefler=None):
             if not kalan:
                 break
         for v, w, _atl in adj[u]:
+            if yasak_kenarlar and (u, v) in yasak_kenarlar:
+                continue
             nd = d + w
             if nd < dist.get(v, float('inf')):
                 dist[v] = nd
@@ -134,6 +142,9 @@ class GrafPlanlayici:
 
         self.adj = adj
         self._adj2 = None
+        self.yasak_kenarlar = set()
+        self.yasak_girilmez_dugumler = set()
+        self.yasak_kayitlari = []
 
     @classmethod
     def dosyadan(cls, dosya_yolu: str, **kwargs):
@@ -167,15 +178,228 @@ class GrafPlanlayici:
             self._adj2 = adj2
         return self._adj2
 
-    def oturt(self, x: float, y: float, yaw_deg=None, yaricap: float = 4.0) -> int:
-        """(x, y, yaw_deg) icin en yakin, yonu uyumlu dugum indeksi."""
+    def oturt(
+        self,
+        x: float,
+        y: float,
+        yaw_deg=None,
+        yaricap=4.0,
+        uyari=None,
+        yon_tolerans_deg: float = 45.0,
+    ) -> int:
+        """(x, y, yaw_deg) icin en yakin, yonu uyumlu dugum indeksi.
+
+        yaricap icinde yon_tolerans_deg (<45 deg) uyumlu dugum yoksa yaricapi
+        4 -> 8 -> 15 m buyutur; hicbiri yoksa son care argmin + uyari doner.
+        """
         d = np.hypot(self.xy[:, 0] - float(x), self.xy[:, 1] - float(y))
         if yaw_deg is None:
             return int(np.argmin(d))
-        aday = [int(i) for i in np.where(d < yaricap)[0] if yaw_fark(self.yaw_deg[i], yaw_deg) < 30.0]
-        if not aday:
-            aday = [int(np.argmin(d))]
-        return int(min(aday, key=lambda i: d[i]))
+
+        if isinstance(yaricap, (tuple, list)):
+            yaricaplar = sorted({float(r) for r in yaricap if float(r) > 0.0})
+        else:
+            bas_r = float(yaricap)
+            yaricaplar = [bas_r] + [r for r in (8.0, 15.0) if r > bas_r]
+
+        for r in yaricaplar:
+            aday = [
+                int(i) for i in np.where(d <= r)[0]
+                if yaw_fark(self.yaw_deg[i], yaw_deg) < float(yon_tolerans_deg)
+            ]
+            if aday:
+                return int(min(aday, key=lambda i: d[i]))
+
+        en_yakin = int(np.argmin(d))
+        if uyari is not None:
+            uyari(
+                'oturt: (%.1f, %.1f) konumunda %.0f m icinde yon uyumlu (<%.0f deg) dugum yok; '
+                'son care argmin=%d (mesafe=%.1f m, yaw_fark=%.1f deg)'
+                % (
+                    float(x),
+                    float(y),
+                    yaricaplar[-1] if yaricaplar else 0.0,
+                    float(yon_tolerans_deg),
+                    en_yakin,
+                    float(d[en_yakin]),
+                    yaw_fark(self.yaw_deg[en_yakin], yaw_deg),
+                )
+            )
+        return en_yakin
+
+    def _dal_donus_acisi(self, u: int, v: int, ref_yaw_deg: float, max_adim: int = 8) -> float:
+        """u -> v dalini kavsak boyunca takip ederek toplam isaretli donus acisini dondurur."""
+        cur = v
+        ziyaret = {u, v}
+        son_yaw = float(self.yaw_deg[v])
+        for _ in range(max_adim):
+            adaylar = [
+                (nxt, yaw_fark(self.yaw_deg[cur], self.yaw_deg[nxt]))
+                for nxt, _w, atl in self.adj[cur]
+                if not atl and nxt not in ziyaret and yaw_fark(self.yaw_deg[cur], self.yaw_deg[nxt]) < 45.0
+            ]
+            if not adaylar:
+                break
+            cur_rid = self.dugumler[cur].get('road_id')
+            ayni_yol = [item for item in adaylar if self.dugumler[item[0]].get('road_id') == cur_rid]
+            havuz = ayni_yol if (cur_rid is not None and ayni_yol) else adaylar
+            nxt = min(havuz, key=lambda item: item[1])[0]
+            ziyaret.add(nxt)
+            son_yaw = float(self.yaw_deg[nxt])
+            cur = nxt
+        return yaw_fark_isaretli(son_yaw, ref_yaw_deg)
+
+    def _donus_yonu_uygun_mu(self, tur: str, dy0: float, dyd: float) -> bool:
+        if tur == 'sola_donulmez':
+            return dy0 >= 15.0 or (dy0 >= 8.0 and dyd >= 25.0)
+        if tur == 'saga_donulmez':
+            return dy0 <= -15.0 or (dy0 <= -8.0 and dyd <= -25.0)
+        return False
+
+    def yasak_ekle(
+        self,
+        tur: str,
+        x: float,
+        y: float,
+        arac_yaw_deg=None,
+        arac_xy=None,
+        uyari=None,
+    ):
+        """Levha turune gore ilgili kavsak donus veya girilmez yol kenarlarini yasaklar.
+
+        tur: 'sola_donulmez' | 'saga_donulmez' | 'girilmez'
+        Donus: yeni yasaklanan [(u, v), ...] listesi.
+        """
+        tur_norm = str(tur).strip().lower()
+        if tur_norm not in ('sola_donulmez', 'saga_donulmez', 'girilmez'):
+            raise ValueError('Gecersiz yasak turu: %r' % tur)
+
+        sx, sy = float(x), float(y)
+        if arac_yaw_deg is None:
+            ref_x, ref_y = (float(arac_xy[0]), float(arac_xy[1])) if arac_xy is not None else (sx, sy)
+            ref_idx = self.oturt(ref_x, ref_y, yaw_deg=None)
+            arac_yaw = float(self.yaw_deg[ref_idx])
+        else:
+            arac_yaw = float(arac_yaw_deg)
+
+        yeni_kenarlar = []
+
+        if tur_norm in ('sola_donulmez', 'saga_donulmez'):
+            bas_node = self.oturt(sx, sy, yaw_deg=arac_yaw, uyari=uyari)
+            giris_yaw_ref = float(self.yaw_deg[bas_node])
+            dist = {bas_node: 0.0}
+            q = deque([bas_node])
+            kavsak_aday = []
+            max_arama_m = 30.0
+
+            while q:
+                u = q.popleft()
+                if dist[u] > max_arama_m:
+                    continue
+                if len(self.adj[u]) >= 2:
+                    y0 = float(self.yaw_deg[u])
+                    donen = []
+                    for v, _w, atl in self.adj[u]:
+                        if atl:
+                            continue
+                        dy0 = yaw_fark_isaretli(self.yaw_deg[v], y0)
+                        dyd = self._dal_donus_acisi(u, v, y0)
+                        if self._donus_yonu_uygun_mu(tur_norm, dy0, dyd):
+                            donen.append(v)
+                    if donen:
+                        kavsak_aday.append((dist[u], u, donen))
+
+                for v, w, _atl in self.adj[u]:
+                    if (u, v) in self.yasak_kenarlar:
+                        continue
+                    if yaw_fark(self.yaw_deg[v], giris_yaw_ref) < 75.0:
+                        nd = dist[u] + w
+                        if nd <= max_arama_m and nd < dist.get(v, float('inf')):
+                            dist[v] = nd
+                            q.append(v)
+
+            if kavsak_aday:
+                kavsak_aday.sort(key=lambda item: item[0])
+                d_k0, k0, donen_k0 = kavsak_aday[0]
+                yasak_ridler = {
+                    self.dugumler[v].get('road_id')
+                    for v in donen_k0
+                    if self.dugumler[v].get('road_id') is not None
+                }
+                for v in donen_k0:
+                    if (k0, v) not in self.yasak_kenarlar:
+                        self.yasak_kenarlar.add((k0, v))
+                        yeni_kenarlar.append((k0, v))
+
+                for d_u, u, donen_u in kavsak_aday[1:]:
+                    if d_u > d_k0 + 6.0:
+                        break
+                    if math.hypot(self.xy[u, 0] - self.xy[k0, 0], self.xy[u, 1] - self.xy[k0, 1]) > 8.0:
+                        continue
+                    if yaw_fark(self.yaw_deg[u], self.yaw_deg[k0]) >= 35.0:
+                        continue
+                    for v in donen_u:
+                        rid = self.dugumler[v].get('road_id')
+                        if (rid is not None and rid in yasak_ridler) or (d_u <= d_k0 + 3.0):
+                            if (u, v) not in self.yasak_kenarlar:
+                                self.yasak_kenarlar.add((u, v))
+                                yeni_kenarlar.append((u, v))
+        else:
+            # girilmez: levhanin arkasindaki yol parcasina giren kenarlari yasakla
+            rad = math.radians(arac_yaw)
+            ileri = np.array([math.cos(rad), math.sin(rad)])
+            px = sx + 1.5 * float(ileri[0])
+            py = sy + 1.5 * float(ileri[1])
+            hedef_v = self.oturt(px, py, yaw_deg=arac_yaw, uyari=uyari)
+            hedef_rid = self.dugumler[hedef_v].get('road_id')
+
+            yasak_v = {hedef_v}
+            if hedef_rid is not None:
+                rel = self.xy - np.array([sx, sy])
+                proj = rel @ ileri
+                dist_s = np.hypot(rel[:, 0], rel[:, 1])
+                for i in range(len(self.xy)):
+                    if (
+                        self.dugumler[i].get('road_id') == hedef_rid
+                        and dist_s[i] <= 8.0
+                        and proj[i] >= 0.0
+                        and yaw_fark(self.yaw_deg[i], arac_yaw) < 60.0
+                    ):
+                        yasak_v.add(int(i))
+
+            # Ayrica hedef_v'den ileri dogru en fazla 6 m takip et (sentetik graflar dahil)
+            q_g = deque([(hedef_v, 0.0)])
+            gorulen_g = {hedef_v}
+            while q_g:
+                cur, d_cur = q_g.popleft()
+                for nxt, w, atl in self.adj[cur]:
+                    if atl or nxt in gorulen_g:
+                        continue
+                    if hedef_rid is not None and self.dugumler[nxt].get('road_id') != hedef_rid:
+                        continue
+                    if d_cur + w <= 6.0 and yaw_fark(self.yaw_deg[nxt], self.yaw_deg[hedef_v]) < 35.0:
+                        gorulen_g.add(nxt)
+                        yasak_v.add(nxt)
+                        q_g.append((nxt, d_cur + w))
+
+            self.yasak_girilmez_dugumler.update(yasak_v)
+            for adj_list in (self.adj, self._atlamali()):
+                for u in range(len(adj_list)):
+                    for v, _w, _atl in adj_list[u]:
+                        if v in yasak_v:
+                            ileri_giris = float(np.dot(self.xy[v] - self.xy[u], ileri)) > 0.0
+                            if (u not in yasak_v or ileri_giris) and (u, v) not in self.yasak_kenarlar:
+                                self.yasak_kenarlar.add((u, v))
+                                yeni_kenarlar.append((u, v))
+
+        self.yasak_kayitlari.append({
+            'tur': tur_norm,
+            'x': sx,
+            'y': sy,
+            'arac_yaw_deg': arac_yaw,
+            'kenar_sayisi': len(yeni_kenarlar),
+        })
+        return yeni_kenarlar
 
     def _bacak(self, a: int, x: float, y: float, yaw_deg=None, yaricap: float = 4.0, yon_cezasi: float = 40.0):
         """a dugumunden (x, y, yaw_deg) noktasina en ucuz yol -> (dugum listesi, not)."""
@@ -189,7 +413,9 @@ class GrafPlanlayici:
             for adaylar, ceza, yon in ((uyan, 0.0, ''), (diger, yon_cezasi, 'yon farkli')):
                 if not adaylar:
                     continue
-                mesafe, onceki = _dijkstra(adj, a, hedefler=adaylar)
+                mesafe, onceki = _dijkstra(
+                    adj, a, hedefler=adaylar, yasak_kenarlar=self.yasak_kenarlar
+                )
                 ulasan = [b for b in adaylar if b in mesafe]
                 if ulasan:
                     b = min(ulasan, key=lambda b: mesafe[b] + 2.0 * float(d[b]) + ceza)
@@ -227,7 +453,11 @@ class GrafPlanlayici:
             adaylar = [
                 (v, w, yaw_fark(cur_yaw, self.yaw_deg[v]))
                 for (v, w, atl) in self.adj[cur]
-                if not atl and v not in gorulen and w > 1e-4 and yaw_fark(cur_yaw, self.yaw_deg[v]) < 25.0
+                if not atl
+                and (cur, v) not in self.yasak_kenarlar
+                and v not in gorulen
+                and w > 1e-4
+                and yaw_fark(cur_yaw, self.yaw_deg[v]) < 25.0
             ]
             if not adaylar:
                 break
@@ -270,7 +500,7 @@ class GrafPlanlayici:
         if not noktalar:
             raise ValueError('Rota icin en az bir nokta gereklidir')
 
-        a = self.oturt(*noktalar[0][1:])
+        a = self.oturt(*noktalar[0][1:], uyari=uyari)
         yol = [a]
         hedefler = {noktalar[0][0]: 0}
         onceki = noktalar[0][0]

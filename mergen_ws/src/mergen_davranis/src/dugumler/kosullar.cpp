@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "mergen_davranis/kara_tahta_anahtarlari.hpp"
+#include "mergen_davranis/plan_takibi.hpp"
 
 namespace mergen_davranis {
 
@@ -453,6 +454,148 @@ BT::PortsList YonAraniyorMu::providedPorts() {
 BT::NodeStatus YonAraniyorMu::tick() {
   std::string asama = karaTahtadanAl(config().blackboard, anahtar::LOK_ASAMA, std::string("bekleme"));
   return (asama == "yon_arama") ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+}
+
+// --------------------------------------------------------------------------- RotadanSaptiMi
+RotadanSaptiMi::RotadanSaptiMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList RotadanSaptiMi::providedPorts() {
+  return {
+      BT::InputPort<double>("esik_m", 3.0, "Plana yanal sapma esigi (m)"),
+      BT::InputPort<double>("sure_s", 1.5, "Yanal sapmanin kesintisiz surme suresi (s)"),
+      BT::InputPort<double>("ters_yon_deg", 90.0, "Ters yon sayilacak aci farki esigi (derece)"),
+  };
+}
+
+BT::NodeStatus RotadanSaptiMi::tick() {
+  double esik_m = 3.0;
+  double sure_s = 1.5;
+  double ters_yon_deg = 90.0;
+  if (auto e = getInput<double>("esik_m")) esik_m = e.value();
+  if (auto s = getInput<double>("sure_s")) sure_s = s.value();
+  if (auto t = getInput<double>("ters_yon_deg")) ters_yon_deg = t.value();
+
+  const auto& bb = config().blackboard;
+  if (!bb) {
+    sapma_baslangic_s_ = -1.0;
+    return BT::NodeStatus::FAILURE;
+  }
+
+  const std::string asama = karaTahtadanAl(bb, anahtar::LOK_ASAMA, std::string("bekleme"));
+  if (asama != "hazir") {
+    sapma_baslangic_s_ = -1.0;
+    return BT::NodeStatus::FAILURE;
+  }
+
+  const std::string kaynak = karaTahtadanAl(bb, anahtar::KONUM_KAYNAK, std::string("yok"));
+  const bool taze = karaTahtadanAl(bb, anahtar::KONUM_TAZE, false);
+  const double v_xy = karaTahtadanAl(bb, anahtar::KONUM_VARYANS_XY, 0.0);
+  const double v_yaw = karaTahtadanAl(bb, anahtar::KONUM_VARYANS_YAW, 0.0);
+  const bool guvenilir =
+      taze && ((kaynak == "local") ||
+               (kaynak == "global" && std::isfinite(v_xy) && v_xy >= 0.0 && v_xy <= 4.0 &&
+                std::isfinite(v_yaw) && v_yaw >= 0.0 && v_yaw <= 0.5));
+  if (!guvenilir) {
+    sapma_baslangic_s_ = -1.0;
+    return BT::NodeStatus::FAILURE;
+  }
+
+  if (!karaTahtadanAl(bb, anahtar::PLAN_HAZIR, false)) {
+    sapma_baslangic_s_ = -1.0;
+    return BT::NodeStatus::FAILURE;
+  }
+  std::vector<PlanNoktasi> plan;
+  if (!bb->get(anahtar::PLAN_NOKTALARI, plan) || plan.empty()) {
+    sapma_baslangic_s_ = -1.0;
+    return BT::NodeStatus::FAILURE;
+  }
+
+  const int plan_surum = karaTahtadanAl(bb, anahtar::PLAN_SURUM, 0);
+  if (plan_surum != son_plan_surum_) {
+    son_plan_surum_ = plan_surum;
+    sapma_baslangic_s_ = -1.0;
+  }
+
+  const double arac_x = karaTahtadanAl(bb, anahtar::ARAC_X, 0.0);
+  const double arac_y = karaTahtadanAl(bb, anahtar::ARAC_Y, 0.0);
+  const double arac_yaw = karaTahtadanAl(bb, anahtar::ARAC_YAW, 0.0);
+  const auto sapma = planSapmaHesapla(plan, arac_x, arac_y, arac_yaw, esik_m);
+  if (!sapma.gecerli) {
+    sapma_baslangic_s_ = -1.0;
+    return BT::NodeStatus::FAILURE;
+  }
+
+  bb->set(anahtar::PLAN_YANAL_MESAFE_M, sapma.yanal_mesafe_m);
+  bb->set(anahtar::PLAN_YON_FARK_DEG, sapma.yon_fark_deg);
+
+  if (sapma.yon_fark_deg > ters_yon_deg) {
+    return BT::NodeStatus::SUCCESS;
+  }
+
+  if (sapma.yanal_mesafe_m > esik_m) {
+    const double sim_t = karaTahtadanAl(bb, anahtar::ZAMAN_S, 0.0);
+    if (sapma_baslangic_s_ < 0.0 || sim_t < sapma_baslangic_s_) {
+      sapma_baslangic_s_ = sim_t;
+    }
+    if ((sim_t - sapma_baslangic_s_ + 1e-6) >= sure_s) {
+      return BT::NodeStatus::SUCCESS;
+    }
+    return BT::NodeStatus::FAILURE;
+  }
+
+  sapma_baslangic_s_ = -1.0;
+  return BT::NodeStatus::FAILURE;
+}
+
+// --------------------------------------------------------------------------- GirilmezPlanaGiriyorMu
+GirilmezPlanaGiriyorMu::GirilmezPlanaGiriyorMu(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList GirilmezPlanaGiriyorMu::providedPorts() {
+  return {
+      BT::InputPort<double>("bekleme_s", 0.5,
+                            "Yasak bildirimi sonrasi yeni /plan gelmesi icin beklenebilecek azami sure (s)"),
+  };
+}
+
+BT::NodeStatus GirilmezPlanaGiriyorMu::tick() {
+  double bekleme_s = 0.5;
+  if (auto b = getInput<double>("bekleme_s")) bekleme_s = b.value();
+
+  const auto& bb = config().blackboard;
+  if (!bb) return BT::NodeStatus::FAILURE;
+
+  const bool plan_hazir = karaTahtadanAl(bb, anahtar::PLAN_HAZIR, false);
+  std::vector<PlanNoktasi> plan;
+  const bool plan_var = plan_hazir && bb->get(anahtar::PLAN_NOKTALARI, plan) && plan.size() >= 2;
+
+  if (plan_var) {
+    const double arac_x = karaTahtadanAl(bb, anahtar::ARAC_X, 0.0);
+    const double arac_y = karaTahtadanAl(bb, anahtar::ARAC_Y, 0.0);
+    const double arac_yaw = karaTahtadanAl(bb, anahtar::ARAC_YAW, 0.0);
+    const double on_x = karaTahtadanAl(bb, anahtar::ARAC_ON_X, arac_x);
+    const double on_y = karaTahtadanAl(bb, anahtar::ARAC_ON_Y, arac_y);
+    const double levha_m = karaTahtadanAl(bb, anahtar::LEVHA_MESAFE_M, sonsuzMesafe());
+    const double lx = std::isfinite(levha_m) ? (on_x + levha_m * std::cos(arac_yaw)) : on_x;
+    const double ly = std::isfinite(levha_m) ? (on_y + levha_m * std::sin(arac_yaw)) : on_y;
+
+    if (!planGirilmezYolunaGiriyorMu(plan, arac_x, arac_y, arac_yaw, lx, ly)) {
+      return BT::NodeStatus::FAILURE;
+    }
+  }
+
+  // Yasak yeni gonderildiyse yeni /plan gelene kadar kisa sure bekle
+  const double sim_t = karaTahtadanAl(bb, anahtar::ZAMAN_S, 0.0);
+  const double son_yasak_t = karaTahtadanAl(bb, anahtar::SON_GIRILMEZ_YASAK_ZAMAN_S, -1.0);
+  const int son_yasak_surum = karaTahtadanAl(bb, anahtar::SON_GIRILMEZ_YASAK_PLAN_SURUM, -1);
+  const int plan_surum = karaTahtadanAl(bb, anahtar::PLAN_SURUM, 0);
+  if (son_yasak_t >= 0.0 && plan_surum == son_yasak_surum &&
+      sim_t >= son_yasak_t && (sim_t - son_yasak_t) < bekleme_s) {
+    return BT::NodeStatus::FAILURE;
+  }
+
+  return BT::NodeStatus::SUCCESS;
 }
 
 }  // namespace mergen_davranis

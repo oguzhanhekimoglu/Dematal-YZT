@@ -228,3 +228,30 @@ def test_waypoint_takip_regresyon_birebir():
         assert abs(v_pp - v_wp) < 1e-6
         assert wp.i == pp.i
         assert wp.bitti == pp.bitti
+
+
+def test_yeni_plan_ilerlemeyi_sifirlar_ve_en_yakin_noktadan_baslar():
+    pp = PurePursuitKontrolcu(dingil_m=1.50, varsayilan_hiz=3.0, wp_bitis_m=0.0)
+    xy1, yaw1 = _duz_yol(20)
+    pp.rota_guncelle(xy1, yaw1)
+
+    # Eski planin sonuna kadar ilerle
+    _, _, d1 = pp.adim(19.8, 0.0, 0.0, 1.0)
+    assert d1['bitti'] is True
+    assert pp.i > 0
+
+    # Yeni plan gelir (aracin bulundugu x=20 cevresinden baslar, x=18..45)
+    xs2 = np.arange(18.0, 46.0, 1.0)
+    xy2 = np.column_stack([xs2, np.full_like(xs2, 5.0)])
+    yaw2 = np.zeros_like(xs2)
+    pp.rota_guncelle(xy2, yaw2)
+
+    assert pp.i == 0
+    assert pp.bitti is False
+
+    # Arac (21.0, 5.2) konumundayken yeni plandaki en yakin noktadan (x=21 -> indeks 3) baslar
+    delta, v, d2 = pp.adim(21.0, 5.2, 0.0, 1.0)
+    assert pp.i == 3
+    assert d2['bitti'] is False
+    assert v > 0.0
+    assert delta < 0.0  # y=5.2 -> rota y=5.0'a donmek icin saga (-) kirar

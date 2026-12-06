@@ -78,10 +78,15 @@ CARLA sunucusu **açıkken** ve köprü (`carla_bridge`) **kapalıyken** bir kez
 | `/odometry/gps` | `nav_msgs/Odometry` | Girdi | Datum hazır sinyali (gelene kadar bekler ve loglar) |
 | `/odometry/global` | `nav_msgs/Odometry` | Girdi | Başlangıç konumu ve yeniden plan başlangıcı |
 | `/karar/durum` | `std_msgs/String` | Girdi | `gorev_indeksi` yalnız yeniden planlama istendiğinde kullanılır |
+| `/planlama/yasak` | `std_msgs/String` | Girdi | JSON (`{"tur": "sola_donulmez"\|"saga_donulmez"\|"girilmez", "x", "y"}`); yasak ekler ve yeniden planlar |
 | `/fromLL` | `robot_localization/srv/FromLL` | İstemci | Tek seferlik 3 nokta ENU→`map` kalibrasyonu |
 | `/plan` | `nav_msgs/Path` (`transient_local`) | Çıktı | `map` çerçevesinde küresel rota |
-| `/planlama/durum` | `std_msgs/String` (`transient_local`) | Çıktı | JSON: `kaynak` (`graf`\|`duz`), `uzunluk`, `hedef_sayisi`, `uyarilar` |
-| `/planlama/yeniden_planla` | `std_srvs/Trigger` | Servis | Aracın o anki konumundan kalan hedeflere yeniden plan üretir |
+| `/planlama/durum` | `std_msgs/String` (`transient_local`) | Çıktı | JSON: `kaynak` (`graf`\|`duz`), `uzunluk`, `hedef_sayisi`, `yasak_sayisi`, `uyarilar` |
+| `/planlama/yeniden_planla` | `std_srvs/Trigger` | Servis | Aracın o anki konumundan ve yönünden kalan hedeflere yeniden plan üretir |
+
+### Yeniden Planlama (`oturt`) ve Dönüş/Giriş Yasakları (`/planlama/yasak`)
+- **Yöne duyarlı oturtma (`oturt`):** Yeniden planlamada araç rotadan 10–20 m sapmış veya iki yönlü yolda ters şeride yakın olabilir. Bu yüzden `oturt()` aracın yönüyle `< 45°` uyumlu düğümleri `4 m → 8 m → 15 m` artan yarıçaplarda arar; ters şeritteki düğüme oturmaz, yalnızca 15 m içinde yön uyumlu düğüm yoksa son çare olarak `argmin` seçip uyarı verir.
+- **Yasak kenarlar (`/planlama/yasak`):** `sola_donulmez` / `saga_donulmez` levhasında levhanın önündeki ilk kavşakta giriş–çıkış yön farkı işaretine göre (`+` sol, `-` sağ REP-103; kıvrımlı kavşak kollarında dal boyunca takip ile) dönen kenarlar, `girilmez` levhasında ise levhanın arkasındaki yol parçasına giren kenarlar koşu boyunca kalıcı olarak yasaklanır ve hemen yeniden planlanır. Düz planlayıcıda (graf yok) yasak yalnız loglanır.
 
 ---
 

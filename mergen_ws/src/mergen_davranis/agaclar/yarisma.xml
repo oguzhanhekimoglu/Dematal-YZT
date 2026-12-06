@@ -32,7 +32,9 @@
       <SubTree ID="Baslangic" _autoremap="true"/>
       <!-- Oncelik 4: Trafik Isaret ve Isaretcilerine Uymak (Sartname s.20-22, s.30) -->
       <SubTree ID="Levhalar" _autoremap="true"/>
-      <!-- Oncelik 5: Gorev Noktalari, Yolcu Indirme/Bindirme ve Park (Sartname s.28, s.30, s.33-34) -->
+      <!-- Oncelik 5: Rotadan Sapma / Donus Kacirma Durumunda Yeniden Planlama -->
+      <SubTree ID="YenidenPlanlama" _autoremap="true"/>
+      <!-- Oncelik 6: Gorev Noktalari, Yolcu Indirme/Bindirme ve Park (Sartname s.28, s.30, s.33-34) -->
       <SubTree ID="Gorev" _autoremap="true"/>
     </ReactiveFallback>
   </BehaviorTree>
@@ -112,10 +114,16 @@
         </Sequence>
       </ForceFailure>
 
-      <!-- Sartname s.7 Ters Yon Ihlali & s.30 Tabela Ihlali (-50 p): girilmez levhasinda dur -->
-      <!-- TAHMIN, sartnamede yok: mesafe_m=6.0 -->
+      <!-- Yasak levhalari (sola_donulmez, saga_donulmez, girilmez): < 15 m'de bir kez /planlama/yasak yayinla -->
+      <ForceFailure name="YasakLevhasiBildir">
+        <YasakBildir name="LevhaYasakBildir" mesafe_m="15.0" tekrar_yaricap_m="8.0"/>
+      </ForceFailure>
+
+      <!-- Sartname s.7 Ters Yon Ihlali & s.30 Tabela Ihlali (-50 p): plan yasaga ragmen hala girilmez yoluna giriyorsa dur -->
+      <!-- TAHMIN, sartnamede yok: mesafe_m=6.0, bekleme_s=0.5 -->
       <Sequence name="GirilmezKurali">
         <LevhaVarMi tur="girilmez" mesafe_m="6.0"/>
+        <GirilmezPlanaGiriyorMu bekleme_s="0.5"/>
         <Dur name="GirilmezDur" neden="girilmez_levhasi"/>
       </Sequence>
 
@@ -157,7 +165,16 @@
     </Fallback>
   </BehaviorTree>
 
-  <!-- 5. GOREV ALT AGACI -->
+  <!-- 5. YENIDEN PLANLAMA ALT AGACI (Rotadan sapma / ters yon) -->
+  <BehaviorTree ID="YenidenPlanlama">
+    <Sequence name="RotadanSapmaYonetimi">
+      <RotadanSaptiMi esik_m="3.0" sure_s="1.5" ters_yon_deg="90.0"/>
+      <YenidenPlanla bekleme_s="5.0"/>
+      <RotaSur name="YenidenPlanlamaYavasla" hedef_hiz="1.0" neden="yeniden_planlama"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- 6. GOREV ALT AGACI -->
   <BehaviorTree ID="Gorev">
     <Fallback name="GorevSecimi">
       <!-- Sartname s.28 Park Bolgesine Ulasilmasi (+20 p) ve Park Gorevi (+80 p): tum yolcu gorevleri bitince park girisine git -->
@@ -264,6 +281,14 @@
     <Condition ID="TumGorevlerBittiMi"/>
     <Condition ID="LokalizasyonBekliyorMu"/>
     <Condition ID="YonAraniyorMu"/>
+    <Condition ID="RotadanSaptiMi">
+      <input_port name="esik_m" default="3.0"/>
+      <input_port name="sure_s" default="1.5"/>
+      <input_port name="ters_yon_deg" default="90.0"/>
+    </Condition>
+    <Condition ID="GirilmezPlanaGiriyorMu">
+      <input_port name="bekleme_s" default="0.5"/>
+    </Condition>
 
     <Action ID="RotaSur">
       <input_port name="hedef_hiz" default="3.0"/>
@@ -295,6 +320,13 @@
     </Action>
     <Action ID="AcilDur">
       <input_port name="neden" default="acil_dur"/>
+    </Action>
+    <Action ID="YenidenPlanla">
+      <input_port name="bekleme_s" default="5.0"/>
+    </Action>
+    <Action ID="YasakBildir">
+      <input_port name="mesafe_m" default="15.0"/>
+      <input_port name="tekrar_yaricap_m" default="8.0"/>
     </Action>
   </TreeNodesModel>
 

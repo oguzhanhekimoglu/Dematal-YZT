@@ -7,6 +7,7 @@ Girdiler:
   /odometry/gps    (nav_msgs/Odometry; navsat_transform datum hazır sinyali)
   /gps/fix         (sensor_msgs/NavSatFix; [boylam, enlem] sıra denetimi için)
   /karar/durum     (std_msgs/String JSON; gorev_indeksi yalnızca servis yeniden planında okunur)
+  /planlama/yasak  (std_msgs/String JSON: {tur, x, y}; dönüş yasağı / girilmez ekler ve yeniden planlar)
   /fromLL          (robot_localization/srv/FromLL; ENU <-> map tabanı kalibrasyonu, tek seferde 3 çağrı)
 
 Çıktılar:
@@ -85,6 +86,7 @@ class PlanlayiciDugumu(Node):
         self.declare_parameter('map_frame', 'map')
         self.declare_parameter('plan_topic', '/plan')
         self.declare_parameter('durum_topic', '/planlama/durum')
+        self.declare_parameter('yasak_topic', '/planlama/yasak')
         self.declare_parameter('yeniden_planla_service', '/planlama/yeniden_planla')
         self.declare_parameter('max_hedef_uzaklik_m', 20000.0)
 
@@ -139,6 +141,9 @@ class PlanlayiciDugumu(Node):
         )
         self.create_subscription(
             String, str(p('karar_durum_topic')), self.on_karar_durum, 10
+        )
+        self.create_subscription(
+            String, str(p('yasak_topic')), self.on_yasak, 10
         )
 
         self.create_service(
@@ -370,6 +375,76 @@ class PlanlayiciDugumu(Node):
         resp.message = mesaj
         return resp
 
+    def on_yasak(self, msg: String):
+        """/planlama/yasak (JSON: {tur, x, y}) ile graf kenar yasagi ekler ve yeniden planlar."""
+        try:
+            d = json.loads(msg.data)
+        except ValueError:
+            self.get_logger().warn('Gecersiz /planlama/yasak JSON: %r' % msg.data)
+            return
+        if not isinstance(d, dict):
+            return
+
+        tur = str(d.get('tur', '')).strip().lower()
+        if tur not in ('sola_donulmez', 'saga_donulmez', 'girilmez'):
+            self.get_logger().warn('Bilinmeyen yasak turu: %r' % tur)
+            return
+
+        if self.graf is None:
+            self.get_logger().info(
+                'Duz planlayici (graf yok): yasak yalniz loglandi (tur=%s, veri=%s)'
+                % (tur, msg.data)
+            )
+            return
+
+        if not self.datum_hazir or self._map_donusum is None or self.son_odom is None:
+            self.get_logger().warn(
+                'Yasak (%s) islendi ama datum/konum henuz hazir degil' % tur
+            )
+            return
+
+        vx_map, vy_map, vyaw_map = self.son_odom
+        if d.get('x') is not None and d.get('y') is not None:
+            try:
+                sx_map = float(d['x'])
+                sy_map = float(d['y'])
+            except (TypeError, ValueError):
+                sx_map, sy_map = vx_map, vy_map
+        else:
+            sx_map, sy_map = vx_map, vy_map
+
+        if d.get('yaw') is not None:
+            try:
+                syaw_map = float(d['yaw'])
+            except (TypeError, ValueError):
+                syaw_map = vyaw_map
+        else:
+            syaw_map = vyaw_map
+
+        proj = self.graf.proj_params
+        s_lat, s_lon = self._map_donusum.map_to_ll(sx_map, sy_map)
+        sx_graf, sy_graf = ll_to_xy(s_lat, s_lon, proj)
+        v_lat, v_lon = self._map_donusum.map_to_ll(vx_map, vy_map)
+        vx_graf, vy_graf = ll_to_xy(v_lat, v_lon, proj)
+        vyaw_graf_deg = math.degrees(self._map_donusum.yaw_map_to_enu(syaw_map))
+
+        uyarilar = []
+        yeni_kenarlar = self.graf.yasak_ekle(
+            tur,
+            sx_graf,
+            sy_graf,
+            arac_yaw_deg=vyaw_graf_deg,
+            arac_xy=(vx_graf, vy_graf),
+            uyari=uyarilar.append,
+        )
+        for u in uyarilar:
+            self.get_logger().warn('yasak uyari: ' + u)
+        self.get_logger().info(
+            'Yasak eklendi: tur=%s, map=(%.1f, %.1f), yeni_kenar=%d, toplam_yasak_kenar=%d'
+            % (tur, sx_map, sy_map, len(yeni_kenarlar), len(self.graf.yasak_kenarlar))
+        )
+        self._planla(tetik='yasak:' + tur)
+
     def _planla(self, tetik: str):
         kalan = kalan_hedefleri_sec(self.hedefler, self.gorev_indeksi)
         if not kalan:
@@ -448,6 +523,7 @@ class PlanlayiciDugumu(Node):
                 'gorev_indeksi': self.gorev_indeksi,
                 'kalan_hedefler': [h['ad'] for h in kalan],
                 'tetik': tetik,
+                'yasak_sayisi': len(self.graf.yasak_kenarlar) if self.graf is not None else 0,
             },
         )
         for u in uyarilar:

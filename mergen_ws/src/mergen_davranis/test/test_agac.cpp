@@ -11,6 +11,7 @@
 #include "mergen_davranis/hedef_takibi.hpp"
 #include "mergen_davranis/kara_tahta_anahtarlari.hpp"
 #include "mergen_davranis/lokalizasyon_asama.hpp"
+#include "mergen_davranis/plan_takibi.hpp"
 
 namespace {
 
@@ -77,6 +78,19 @@ BT::Blackboard::Ptr sahteKaraTahtaOlustur() {
   bb->set(anahtar::ETKIN_EYLEM, std::string(""));
   bb->set(anahtar::ETKIN_DUGUM, std::string(""));
   bb->set(anahtar::PARK_TAMAMLANDI, false);
+  bb->set(anahtar::PLAN_HAZIR, false);
+  bb->set(anahtar::PLAN_SURUM, 0);
+  bb->set(anahtar::PLAN_YANAL_MESAFE_M, -1.0);
+  bb->set(anahtar::PLAN_YON_FARK_DEG, 0.0);
+  bb->set(anahtar::YENIDEN_PLAN_BEKLEME_DEVAM, false);
+  bb->set(anahtar::YENIDEN_PLAN_SAYISI, 0);
+  bb->set(anahtar::SON_YENIDEN_PLAN_ZAMAN_S, -1.0);
+  bb->set(anahtar::SON_YENIDEN_PLAN_BASARILI, false);
+  bb->set(anahtar::SON_YENIDEN_PLAN_MESAJ, std::string(""));
+  bb->set(anahtar::SON_YENIDEN_PLAN_TETIK_S, -1.0);
+  bb->set(anahtar::YAYINLANAN_YASAK_SAYISI, 0);
+  bb->set(anahtar::SON_GIRILMEZ_YASAK_ZAMAN_S, -1.0);
+  bb->set(anahtar::SON_GIRILMEZ_YASAK_PLAN_SURUM, -1);
   return bb;
 }
 
@@ -950,4 +964,230 @@ TEST(DavranisAgaciTest, DurLevhasiBeklemedeLevhaKaybolsaDaSurer) {
   bb->get(anahtar::DUR_LEVHASI_KILIT, kilit);
   EXPECT_FALSE(kilit);
   EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+}
+
+// A2: RotadanSaptiMi (yanal 4 m 2 s -> SUCCESS; 2 m -> FAILURE; ters yon -> SUCCESS; hazir/guvenilir sartlari)
+TEST(DavranisAgaciTest, RotadanSaptiMiYanalTersYonVeKosullar) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+
+  std::vector<PlanNoktasi> plan = {
+      {0.0, 0.0, 0.0, true},
+      {30.0, 0.0, 0.0, true},
+  };
+  bb->set(anahtar::PLAN_HAZIR, true);
+  bb->set(anahtar::PLAN_SURUM, 1);
+  bb->set(anahtar::PLAN_NOKTALARI, plan);
+
+  const std::string xml = R"(
+    <root BTCPP_format="4" main_tree_to_execute="Main">
+      <BehaviorTree ID="Main">
+        <RotadanSaptiMi esik_m="3.0" sure_s="1.5" ters_yon_deg="90.0"/>
+      </BehaviorTree>
+    </root>
+  )";
+  auto agac = fabrika.createTreeFromText(xml, bb);
+
+  // 1) Yanal 2 m -> esik (3 m) altinda -> FAILURE
+  bb->set(anahtar::ARAC_X, 5.0);
+  bb->set(anahtar::ARAC_Y, 2.0);
+  bb->set(anahtar::ARAC_YAW, 0.0);
+  for (int i = 0; i < 25; ++i) {
+    EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::FAILURE);
+  }
+
+  // 2) Yanal 4 m -> 1.5 s dolmadan FAILURE, 2.0 s sonunda SUCCESS
+  bb->set(anahtar::ARAC_Y, 4.0);
+  for (int i = 0; i < 14; ++i) {
+    EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::FAILURE);
+  }
+  // 2.0 s toplamda SUCCESS
+  BT::NodeStatus son = BT::NodeStatus::FAILURE;
+  for (int i = 0; i < 7; ++i) {
+    son = agaciTickle(agac, bb, 0.1);
+  }
+  EXPECT_EQ(son, BT::NodeStatus::SUCCESS);
+
+  // 3) lok_asama != hazir veya konum guvenilmezken FAILURE
+  bb->set(anahtar::LOK_ASAMA, std::string("yon_arama"));
+  EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::FAILURE);
+  bb->set(anahtar::LOK_ASAMA, std::string("hazir"));
+  bb->set(anahtar::KONUM_TAZE, false);
+  EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::FAILURE);
+  bb->set(anahtar::KONUM_TAZE, true);
+
+  // 4) Plana yakin ama ters yon (yaw=pi, fark=180 > 90) -> SUCCESS
+  bb->set(anahtar::ARAC_Y, 0.5);
+  bb->set(anahtar::ARAC_YAW, 3.141592653589793);
+  EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::SUCCESS);
+}
+
+// A2: YenidenPlanla cooldown (5 s), yeniden planlama surerken 1.0 m/s yavaslama, yeni /plan ile devam
+TEST(DavranisAgaciTest, YenidenPlanlaCooldownVeYavaslama) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+
+  int istek_sayisi = 0;
+  YenidenPlanIstekCb cb = [&](double) {
+    istek_sayisi += 1;
+    bb->set(anahtar::YENIDEN_PLAN_BEKLEME_DEVAM, true);
+    return true;
+  };
+  bb->set(anahtar::YENIDEN_PLAN_ISTEK_CB, cb);
+
+  std::vector<PlanNoktasi> plan1 = {
+      {0.0, 0.0, 0.0, true},
+      {40.0, 0.0, 0.0, true},
+  };
+  bb->set(anahtar::PLAN_HAZIR, true);
+  bb->set(anahtar::PLAN_SURUM, 1);
+  bb->set(anahtar::PLAN_NOKTALARI, plan1);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  // Arac rotadan 4 m sapsin ve 1.4 s boyunca tetiklenmesin
+  bb->set(anahtar::ARAC_X, 5.0);
+  bb->set(anahtar::ARAC_Y, 4.0);
+  bb->set(anahtar::ARAC_YAW, 0.0);
+  for (int i = 0; i < 15; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  EXPECT_EQ(istek_sayisi, 0);
+
+  // 1.5 s dolunca tetiklenir: asenkron cagri baslar ve arac 1.0 m/s'ye yavaslar
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(istek_sayisi, 1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 1.0, 1e-6);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "yeniden_planlama");
+
+  int yp_sayisi = 0;
+  bb->get(anahtar::YENIDEN_PLAN_SAYISI, yp_sayisi);
+  EXPECT_EQ(yp_sayisi, 1);
+
+  // Asenkron cagri devam ederken yeni istek gonderilmez ve arac 1.0 m/s kalir
+  agaciTickle(agac, bb, 0.2);
+  EXPECT_EQ(istek_sayisi, 1);
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 1.0, 1e-6);
+
+  // Servis yaniti gelir ama yeni plan henuz araca uymuyorsa 5 s cooldown icinde tekrar cagirmaz
+  bb->set(anahtar::YENIDEN_PLAN_BEKLEME_DEVAM, false);
+  for (int i = 0; i < 20; ++i) {  // +2.0 s (< 5.0 s)
+    agaciTickle(agac, bb, 0.1);
+  }
+  EXPECT_EQ(istek_sayisi, 1);
+
+  // 5.0 s cooldown dolunca (+3.2 s) tekrar tetiklenir
+  for (int i = 0; i < 32; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  EXPECT_EQ(istek_sayisi, 2);
+
+  // Yeni /plan arac konumuna gore gelince normal seyir (3.0 m/s) devam eder
+  bb->set(anahtar::YENIDEN_PLAN_BEKLEME_DEVAM, false);
+  std::vector<PlanNoktasi> plan2 = {
+      {5.0, 4.0, 0.0, true},
+      {40.0, 4.0, 0.0, true},
+  };
+  bb->set(anahtar::PLAN_SURUM, 2);
+  bb->set(anahtar::PLAN_NOKTALARI, plan2);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 3.0, 1e-6);
+}
+
+// A3: Yasak levhasi (< 15 m) ayni levha icin bir kez /planlama/yasak yayinlar; girilmez kurali plan kontrolu yapar
+TEST(DavranisAgaciTest, YasakLevhasiBirKezVeGirilmezPlanKontrolu) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+
+  struct YasakKaydi {
+    std::string tur;
+    double x;
+    double y;
+  };
+  std::vector<YasakKaydi> yayinlananlar;
+  YasakYayinlaCb yasak_cb = [&](const std::string& tur, double x, double y) {
+    yayinlananlar.push_back({tur, x, y});
+  };
+  bb->set(anahtar::YASAK_YAYINLA_CB, yasak_cb);
+
+  // Plan sola donmeden duz gidiyor (x=0..40, y=0)
+  std::vector<PlanNoktasi> plan = {
+      {0.0, 0.0, 0.0, true},
+      {40.0, 0.0, 0.0, true},
+  };
+  bb->set(anahtar::PLAN_HAZIR, true);
+  bb->set(anahtar::PLAN_SURUM, 1);
+  bb->set(anahtar::PLAN_NOKTALARI, plan);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  // 1) >= 15 m uzakta yasak yayinlanmaz
+  bb->set(anahtar::LEVHA, std::string("sola_donulmez"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 18.0);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(yayinlananlar.size(), 0u);
+
+  // 2) < 15 m'de bir kez yayinlanir; arac yaklasirken tekrar yayinlanmaz
+  bb->set(anahtar::LEVHA_MESAFE_M, 12.0);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(yayinlananlar.size(), 1u);
+  EXPECT_EQ(yayinlananlar[0].tur, "sola_donulmez");
+
+  bb->set(anahtar::ARAC_X, 3.0);
+  bb->set(anahtar::ARAC_ON_X, 5.1);
+  bb->set(anahtar::LEVHA_MESAFE_M, 9.0);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(yayinlananlar.size(), 1u);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+
+  // 3) Farkli konumda yeni bir saga_donulmez levhasi (35 m ileride) yeniden yayinlanir
+  bb->set(anahtar::ARAC_X, 35.0);
+  bb->set(anahtar::ARAC_ON_X, 37.1);
+  bb->set(anahtar::LEVHA, std::string("saga_donulmez"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 10.0);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(yayinlananlar.size(), 2u);
+  EXPECT_EQ(yayinlananlar[1].tur, "saga_donulmez");
+
+  // 4) Girilmez: rota o yola girmiyorsa (sagda donup kaciyorsa) durmaz
+  std::vector<PlanNoktasi> kacan_plan = {
+      {50.0, 0.0, 0.0, true},
+      {53.0, 0.0, 0.0, true},
+      {53.0, -10.0, -1.57, true},
+  };
+  bb->set(anahtar::ARAC_X, 50.0);
+  bb->set(anahtar::ARAC_ON_X, 52.1);
+  bb->set(anahtar::PLAN_SURUM, 2);
+  bb->set(anahtar::PLAN_NOKTALARI, kacan_plan);
+  bb->set(anahtar::LEVHA, std::string("girilmez"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 4.0);  // levha x=56.1 (kacan plan 53'ten saga donuyor)
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(yayinlananlar.size(), 3u);
+  EXPECT_EQ(yayinlananlar[2].tur, "girilmez");
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+
+  // 5) Girilmez: rota o yola giriyorsa once yasaklar + bekler, yeni plan da giriyorsa durur
+  std::vector<PlanNoktasi> giren_plan = {
+      {80.0, 0.0, 0.0, true},
+      {100.0, 0.0, 0.0, true},
+  };
+  bb->set(anahtar::ARAC_X, 80.0);
+  bb->set(anahtar::ARAC_ON_X, 82.1);
+  bb->set(anahtar::PLAN_SURUM, 3);
+  bb->set(anahtar::PLAN_NOKTALARI, giren_plan);
+  bb->set(anahtar::LEVHA, std::string("girilmez"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 4.0);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(yayinlananlar.size(), 4u);
+  // Bekleme suresi (0.5 s) doldugunda ve plan hala girdiginde durmali
+  for (int i = 0; i < 6; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "girilmez_levhasi");
 }

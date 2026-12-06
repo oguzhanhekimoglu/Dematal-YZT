@@ -15,6 +15,7 @@ find_package(ament_index_cpp REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(behaviortree_cpp REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(tf2 REQUIRED)
@@ -33,6 +34,7 @@ add_library(mergen_davranis_dugumler STATIC
   src/lokalizasyon_asama.cpp
   src/basit_json.cpp
   src/arac_olculeri.cpp
+  src/plan_takibi.cpp
 )
 ament_target_dependencies(mergen_davranis_dugumler
   behaviortree_cpp
@@ -50,6 +52,7 @@ ament_target_dependencies(davranis_agaci_node
   rclcpp
   behaviortree_cpp
   std_msgs
+  std_srvs
   nav_msgs
   geometry_msgs
   tf2

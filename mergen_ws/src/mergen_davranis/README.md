@@ -27,14 +27,18 @@
 │
 ├── [SubTree] 4. Levhalar
 │     └── ? [Fallback] LevhaSecimi
+│           ├── ◇ ForceFailure → YasakBildir (<15 m, bir kez /planlama/yasak)
 │           ├── ◇ ForceFailure → DurLevhasi: LevhaVarMi("dur",6m) ─► Dur ─► TamDurBekle ─► Bekle(3s)
-│           ├── → Girilmez:    LevhaVarMi("girilmez", 6m)     ──► Dur ("girilmez_levhasi")
+│           ├── → Girilmez:    LevhaVarMi("girilmez", 6m) ─► GirilmezPlanaGiriyorMu ─► Dur ("girilmez_levhasi")
 │           ├── ◇ ForceFailure → YayaGecidi: LevhaVarMi("yaya_gecidi",15m) ─► HizSinirla(1.8)
 │           ├── ◇ ForceFailure → Hiz20:      LevhaVarMi("hiz_sinir_20",25m)─► HizSinirla(5.55)
 │           ├── ◇ ForceFailure → Hiz30:      LevhaVarMi("hiz_sinir_30",25m)─► HizSinirla(8.33)
 │           └── ◇ ForceFailure → DurakLevha: LevhaVarMi("durak",15m)      ─► HizSinirla(2.0)
 │
-└── [SubTree] 5. Gorev
+├── [SubTree] 5. YenidenPlanlama
+│     └── → RotadanSapmaYonetimi: RotadanSaptiMi(3.0 m, 1.5 s | >90°) ─► YenidenPlanla(5.0 s) ─► RotaSur(1.0 m/s)
+│
+└── [SubTree] 6. Gorev
       └── ? [Fallback] GorevSecimi
             ├── → ParkAsamasi: TumGorevlerBittiMi
             │     └── ? ParkAkisi
@@ -146,6 +150,8 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 | `TumGorevlerBittiMi` | — | Hedefler hazır ve `gorev_indeksi >= toplam_gorev` mi | Yarışma Turları akışı (s.33–34) |
 | `LokalizasyonBekliyorMu` | — | `lok_asama == "bekleme"` ise `SUCCESS` | Başlangıç IMU bias / GPS ortalama beklemesi |
 | `YonAraniyorMu` | — | `lok_asama == "yon_arama"` ise `SUCCESS` | GPS datum / yön arama sürüşü |
+| `RotadanSaptiMi` | `esik_m` (3.0), `sure_s` (1.5), `ters_yon_deg` (90.0) | Yalnız `hazir` ve konum güvenilirken `/plan`'dan `>3.0 m` (`1.5 s`) sapma veya `>90°` ters yönde `SUCCESS` | Yanlış sokağa girme / dönüş kaçırmada otomatik yeniden planlama |
+| `GirilmezPlanaGiriyorMu` | `bekleme_s` (0.5) | Mevcut `/plan` levha arkasındaki yola giriyorsa (yasak sonrası `0.5 s` yeni `/plan` beklenerek) `SUCCESS` | Rota zaten o yoldan geçmiyorsa gereksiz durmayı önleme |
 
 ### Eylemler (`src/dugumler/eylemler.cpp`)
 | Düğüm | Portlar | Ne yapar | Şartname dayanağı |
@@ -159,6 +165,8 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 | `SiradakiGorev` | — | `gorev_indeksi`'ni 1 ilerletir ve yaklaşma/geçme izini sıfırlar | Sıralı görev noktaları (s.33–34) |
 | `ParkEt` | `tolerans_m` (1.0), `yaklasim_hizi` (1.5) | **Yer tutucu:** `park_giris`'e yavaş yaklaşır ve varınca durur | Park Bölgesi (s.28) |
 | `AcilDur` | `neden` | `mod="dur"`, `hedef_hiz=0.0` ve `"acil: <neden>"` yazar | Genel Güvenlik / Engel (s.9, s.29) |
+| `YenidenPlanla` | `bekleme_s` (5.0) | `/planlama/yeniden_planla` servisini asenkron çağırır (`5 s` cooldown); yeniden planlama sürerken `RotaSur(1.0)` ile yavaş sürüşe izin verir | Rotadan sapma / yeni rota |
+| `YasakBildir` | `mesafe_m` (15.0), `tekrar_yaricap_m` (8.0) | `sola_donulmez`/`saga_donulmez`/`girilmez` `<15 m` iken aynı levha için bir kez `/planlama/yasak` yayınlar | Trafik İşaretleri (s.20–22) |
 
 ---
 
@@ -171,6 +179,7 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 | `/odometry/local` | `nav_msgs/Odometry` | Başlangıçta (`bekleme` / `yon_arama`) birincil, `hazir`da yedek odometri |
 | `/odometry/gps` | `nav_msgs/Odometry` | `navsat_transform` datum kurunca yayınlanır; ilk mesaj `lok_asama`'yı `hazir` yapar |
 | `/goals` | `geometry_msgs/PoseArray` | `map` çerçevesinde hedefler (`transient_local`, `geojson` ile ad eşlenir) |
+| `/plan` | `nav_msgs/Path` | `map` çerçevesinde aktif küresel rota (`transient_local`, sapma ve `girilmez` denetimi için) |
 | `/algi/levha` | `std_msgs/String` | `dur \| yaya_gecidi \| hiz_sinir_20 \| hiz_sinir_30 \| park_yasak \| park \| durak \| girilmez \| sola_donulmez \| saga_donulmez \| yok` |
 | `/algi/levha_mesafe` | `std_msgs/Float32` | Levhaya uzaklık (m) |
 | `/algi/isik` | `std_msgs/String` | `kirmizi \| sari \| yesil \| yok` |
@@ -187,7 +196,9 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 | `/demetal/surus_modu_istek` | `std_msgs/String` | Değişince + 1 Hz | `'waypoint'` \| `'hibrit'` (veya `rota_adi` varsa `'<mod>:<rota>'`) \| `'dur'` |
 | `/demetal/surus_ayar` | `std_msgs/String` | Değişince + 1 Hz | `{"hedef_hiz": v}` |
 | `/karar/komut` | `std_msgs/String` | Değişince + 1 Hz | `{"mod": ..., "hedef_hiz": v, "neden": ...}` |
-| `/karar/durum` | `std_msgs/String` | 10 Hz (her tick) | Etkin düğüm yolu (`etkin_dugum`), `neden`, eylem ve kara tahta JSON özeti (`lok_asama`, `konum_kaynak` vb.) |
+| `/karar/durum` | `std_msgs/String` | 10 Hz (her tick) | Etkin düğüm yolu (`etkin_dugum`), `neden`, eylem, `yeniden_plan_sayisi`, `son_yeniden_plan` ve kara tahta JSON özeti |
+| `/planlama/yasak` | `std_msgs/String` | Olay anında (1 kez) | Dönüş/giriş yasağı JSON: `{"tur", "x", "y"}` |
+| `/planlama/yeniden_planla` | `std_srvs/Trigger` (İstemci) | Sapmada (5 s cooldown) | Asenkron küresel yeniden planlama isteği |
 
 ---
 

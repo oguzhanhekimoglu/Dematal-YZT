@@ -20,8 +20,9 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
 |---|---|---|---|---|---|
 | A1 | Küresel planlayıcıyı anla | Graf, Dijkstra, `/plan`; `mergen_planlama` kod turu; CARLA'da `/plan`'ı ekranda görmek | Dijkstra el hesabı; kokpitte rotayı izle | Planlayıcının girdisini/çıktısını kendi cümlenle anlatırsın | ◐ |
-| A2 | Yeniden planlama | Ağaç rotadan uzaklaşmayı (ör. yanal hata > 3 m, dönüş kaçtı) fark edince `/planlama/yeniden_planla`'yı çağırır; planlayıcı **şimdiki konumdan** kalan hedeflere yeni rota çizer | Eşiği sen seç (neden 3 m?) | CARLA'da araç elle yanlış sokağa sokulunca yeni rota çizip görevleri tamamlıyor | ○ |
-| A3 | Dönüş yasağı | `sola_donulmez` / `saga_donulmez` / `girilmez` levhası → planlayıcı o kenarı yasaklar, yeniden planlar | Grafta hangi kenarın silineceğini kâğıtta bul | Sahte levhayla CARLA'da araç yasak dönüşü yapmıyor | ○ |
+| A2 | Yeniden planlama | Ağaç rotadan uzaklaşmayı (ör. yanal hata > 3 m, dönüş kaçtı) fark edince `/planlama/yeniden_planla`'yı çağırır; planlayıcı **şimdiki konumdan** kalan hedeflere yeni rota çizer | Eşiği sen seç (neden 3 m?) | CARLA'da araç elle yanlış sokağa sokulunca yeni rota çizip görevleri tamamlıyor | ● |
+| A3 | Dönüş yasağı | `sola_donulmez` / `saga_donulmez` / `girilmez` levhası → planlayıcı o kenarı yasaklar, yeniden planlar | Grafta hangi kenarın silineceğini kâğıtta bul | Sahte levhayla CARLA'da araç yasak dönüşü yapmıyor | ◐ |
+| A4 | Takılma algılama | Komut hız > 0 ama araç birkaç saniye hareketsiz (kaldırım, engel) → fark et, dur, kayda geç; gerekirse geri vites ile kurtarma | Kaç saniye beklemeli? | Simde takılan araç durumu raporluyor | ○ |
 
 ## B. Karar doğrulama
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
@@ -78,4 +79,5 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 - Dereceye girmek için en az 2 turda **ihlalsiz** park bölgesine giriş şart.
 
 ## Günlük
+- 07.12 gece: A2 + A3 kodlandı (D14; 29 ağaç + 50 pytest). CARLA: tam turda yanlış alarm yok (yeniden plan 0); sahte "sola dönülmez" levhası → ağaç yasak yayınladı → planlayıcı yeni rota (116 m) → yol_takip izledi → görevler tamam. Kaçırılan dönüş canlı denenemedi (klavyeyle düz sürüş araç kaldırıma dayandı → A4 takılma eksiği bulundu; ayrıca 16 m yandaki hedef "geçildi" sayıldı → D15'e eklendi).
 - 07.12: Plan yazıldı; şartname puan tablosuyla B3–B5, C2b, D2–D3, H1–H4 eklendi. A1 başladı: graf + Dijkstra el hesabı (A→B→D 7 m, A→C→D 8 m) doğru.
