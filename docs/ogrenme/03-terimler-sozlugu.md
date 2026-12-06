@@ -1,5 +1,9 @@
 # Terimler Sözlüğü
 
+> ⚠️ **Bu not başka bir proje için yazıldı** (Hazır Araç kategorisi, eski bir Gazebo deposu). İçindeki "bu depo / bu
+> depodaki" ifadeleri (`w8_pedestrian`, `pedestrian_node.py`, VFH vb.) **bu repodaki kodu göstermez.** Genel kavramlar ve
+> şartname bilgisi geçerli; bizim kod için `mergen_ws/README.md` ve `carla/README.md`'ye bak. Biz **Özgün Araç**'tayız.
+
 Bir hafta içinde öğrenilmesi gereken dil. Sıralama alfabetik değil,
 **öğrenme sırasına göre**: önce ROS, sonra otonomi, sonra yarışma.
 

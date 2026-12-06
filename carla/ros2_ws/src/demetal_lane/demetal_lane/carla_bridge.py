@@ -79,14 +79,19 @@ class CarlaBridge(Node):
             'max_steer_rate': 1.5,                # steer birimi / sim-sn (1.0 = tam kilit)
             'curve_slowdown': 0.5,                # tam direksiyonda hız bu oranda düşer
             # araca özgü ayarlar arac_profilleri/<araç>.yaml'dan gelir (ARAC_ANAHTARLARI); 'auto' = profilden
-            'sensors': 'auto',                    # bee1 | none
+            # bee1 = Bee1 sensör takımı (ZED2 stereo, Xsens IMU/GNSS; VSLAM ve bizim EKF bunu kullanır)
+            # none = sensör yok. Dikkat: demetal_robotaksi.yaml profili 'none' der; kokpit Demetal aracında da
+            # sensors:=bee1 verir (gerçek aracımızın sensörleri henüz modellenmedi, Bee1'inkiler ödünç).
+            'sensors': 'auto',
             'lane_camera': 'auto',                # zed | front
             'zed_hz': 15.0, 'zed_depth': True, 'zed_max_depth': 40.0,
             'lidar_range': 100.0, 'lidar_min_range': 0.4,
             'xsens_yaw_ofset_deg': 1.0,           # UKF'in eklediği montaj ofseti (ukf_gebze.yaml)
             'positionlla_sigma': 0.02, 'gnss_sigma': 1.5, 'gnss_hz': 4.0, 'rakim': 45.0,
             # Beemobs kumandası
-            'control': 'otonom',                  # otonom | waypoint | kumanda | harici (köprü apply_control basmaz)
+            # Başlangıç sürüş modu: MODLAR'dan biri (dur|klavye|kumanda|waypoint|serit|hibrit|harici).
+            # 'otonom' = arkadaşın paketindeki ESKİ ad, 'serit' ile aynı; geriye uyum için kabul edilir.
+            'control': 'otonom',
             # Waypoint takibi (control:=waypoint)
             'rota': 'birincitur',                 # rotalar/<rota>.geojson ya da tam yol
             'wp_lookahead_min': 3.0, 'wp_lookahead_k': 0.8,   # Ld = min + k * hız (m)

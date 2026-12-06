@@ -1,5 +1,10 @@
 # mergen_ws — TALOS sim (ROS 2 Humble + Gazebo 11)
 
+> **İki simülatör (06.12.2026):** bu Gazebo simi ve `carla/` (CARLA, Bilişim Vadisi) ikisi de kullanılır. Gazebo: hızlı,
+> kontrollü lokalizasyon testleri (sonuçların çoğu burada). CARLA: gerçekçi görüntü (VSLAM, şerit), yarışma parkuru.
+> ⚠️ Aşağıdaki 26–27.11 sonuçlarının çoğu **RTK varsayımıyla** (GPS ~2 cm); araçta RTK yok (~0,8 m). Hangi sonuç güncel:
+> [`results/README.md`](results/README.md).
+
 `talos sim v 0.2` (ROS 1 Noetic) klasörünün ROS 2 portu. Orijinal klasör `~/Desktop/Dematal-YZT-arsiv/talos sim v 0.2`'de (taşınmayan LiDAR scriptleri, `harita`/`cart` modelleri orada; repoya girmez).
 
 ## Kurulum (bir kez)

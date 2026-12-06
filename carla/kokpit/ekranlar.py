@@ -19,8 +19,7 @@ ACIK = {
     'rota': QtGui.QColor(130, 80, 223, 90), 'gercek': QtGui.QColor('#1a7f37'), 'vslam': QtGui.QColor('#2563eb'),
     'ekf': QtGui.QColor('#d4620a'), 'kutu': QtGui.QColor(255, 255, 255, 235), 'cerceve': QtGui.QColor('#d0d7de'),
 }
-YOL_ONBELLEGI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                             'panel', 'onbellek', 'harita_gebze.json')
+YOL_ONBELLEGI = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'onbellek', 'harita_gebze.json')
 
 
 def yol_parcalari():

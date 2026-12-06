@@ -1,5 +1,9 @@
 # Test sonuçları dizini
 
+> ⚠️ **Araçta RTK yok (28.11.2026): GPS hatası ~0,8 m.** "GPS varsayımı" sütunu **ideal** ya da **RTK FIX** olan
+> sonuçlar (26–27.11) gerçek araç için **iyimserdir**, yalnız yöntem karşılaştırması için kullan. Gerçeğe en yakın sonuçlar:
+> `nortk_20261130/` (Gazebo) ve `carla_gps_kal_20261203/` (CARLA).
+
 Her klasör bir test. Ayrıntılı yorum ve tablolar: [`../README.md`](../README.md) (bölüm adı "Bölüm" sütununda).
 Yeni klasör adı önerisi: `<konu>_<YYYYAAGG>/kosuN/` (ör. `nortk_20261130/kosu1`).
 
@@ -25,4 +29,4 @@ Bu düzeltmelerden önceki koşular yalnız **tarihçe** içindir; yeni sonuçla
 **Dikkat (nortk):** `analiz.txt` map→dünya hizalaması yapıyor; GPS'in sabit kaymasını da hizalayıp **gizler**.
 Gerçek hedef hatası için `goal_eval.csv`'ye bak.
 
-`eval_<zaman>/` klasörleri `odom_eval.py`'nin otomatik çıktısıdır. Test betikleri kendi açtıklarını siler. Elle açılan sim'den kalırsa silinebilir (uzun koşuda 50 MB'a çıkabiliyor).
+`eval_<zaman>/` klasörleri `odom_eval.py`'nin otomatik çıktısıdır (git'e eklenmez; 06.12'de bir tane silindi). Test betikleri kendi açtıklarını siler. Elle açılan sim'den kalırsa silinebilir (uzun koşuda 50 MB'a çıkabiliyor).

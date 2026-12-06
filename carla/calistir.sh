@@ -1,5 +1,5 @@
 #!/bin/bash
-# Arkadasin calistir.sh'sinin ROS 2 Humble surumu (Ubuntu 22.04). Panel (panel.sh) bunu cagirir; elle de calisir.
+# Arkadasin calistir.sh'sinin ROS 2 Humble surumu (Ubuntu 22.04). Kokpit (kokpit.sh) bunu cagirir; elle de calisir.
 # CARLA sunucusu acikken:
 #   carla/calistir.sh                                          serit takibi (control:=otonom, lane_follow penceresi)
 #   carla/calistir.sh control:=waypoint rota:=ucuncutur        yalniz rota takibi (Pure Pursuit)
@@ -13,7 +13,7 @@ BURASI="$(cd "$(dirname "$0")" && pwd)"
 source /opt/ros/humble/setup.bash
 source "$BURASI/ros2_ws/install/local_setup.bash" || { echo "once derle: cd $BURASI/ros2_ws && colcon build --symlink-install"; exit 1; }
 export PYTHONPATH="$HOME/.venvs/carla/lib/python3.10/site-packages:$PYTHONPATH" PYTHONUNBUFFERED=1
-export LC_NUMERIC=C    # Turkce yerel ayarda ondalik virgul OpenDRIVE ayristirmasini bozar (KURULUM_NOTLARI)
+export LC_NUMERIC=C    # Turkce yerel ayarda ondalik virgul OpenDRIVE ayristirmasini bozar (arkadasin KURULUM_NOTLARI'ndan)
 if [ "$1" = "rviz" ]; then
   shift; exec rviz2 -d "$(ros2 pkg prefix demetal_lane)/share/demetal_lane/rviz/demetal.rviz" "$@"
 fi

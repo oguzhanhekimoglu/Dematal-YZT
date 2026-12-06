@@ -1,5 +1,9 @@
 # TEKNOFEST Robotaksi — Şartname Özeti (2022 → 2026)
 
+> ⚠️ **Bu not başka bir proje için yazıldı** (Hazır Araç kategorisi, eski bir Gazebo deposu). İçindeki "bu depo / bu
+> depodaki" ifadeleri (`w8_pedestrian`, `pedestrian_node.py`, VFH vb.) **bu repodaki kodu göstermez.** Genel kavramlar ve
+> şartname bilgisi geçerli; bizim kod için `mergen_ws/README.md` ve `carla/README.md`'ye bak. Biz **Özgün Araç**'tayız.
+
 Kaynak PDF'ler ve metne çevrilmiş halleri `docs/takim/sartnameler/` içinde.
 Bu özet dört yılın şartnamesini karşılaştırarak **neyin değiştiğini** ve
 **2026'da neyin puanlandığını** çıkarıyor.

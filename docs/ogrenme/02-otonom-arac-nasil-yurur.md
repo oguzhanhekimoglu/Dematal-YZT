@@ -1,5 +1,9 @@
 # Otonom Araç Nasıl Yürür?
 
+> ⚠️ **Bu not başka bir proje için yazıldı** (Hazır Araç kategorisi, eski bir Gazebo deposu). İçindeki "bu depo / bu
+> depodaki" ifadeleri (`w8_pedestrian`, `pedestrian_node.py`, VFH vb.) **bu repodaki kodu göstermez.** Genel kavramlar ve
+> şartname bilgisi geçerli; bizim kod için `mergen_ws/README.md` ve `carla/README.md`'ye bak. Biz **Özgün Araç**'tayız.
+
 > Takımda en çok sorulan soru bu. Aşağıdaki cevap, TEKNOFEST Robotaksi 2026
 > **Simülasyon Raporu Şablonu**'nun 7. bölümüyle birebir aynı sırayı izliyor —
 > yani hakemler de tam olarak bu yapıyı arıyor. Her katmanın yanında bu depodaki

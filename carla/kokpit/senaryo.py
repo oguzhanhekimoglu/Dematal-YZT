@@ -1,9 +1,8 @@
 """Senaryo sayfasi: harita uzerinde baslangic noktasi + engeller, hava, kaydet/ac, CARLA'ya uygula.
 
-Arkadasin panelinin (carla/panel) senaryo duzenleyicisi. Harita gorunumu, engel ogeleri ve CARLA
-cagrilari onun dosyalarindan (harita.py, carla_baglanti.py, ortak.py) aynen kullanilir; senaryo
-dosyalari da ayni bicimde ve ayni klasorde (carla/senaryolar/*.json): iki panel birbirinin
-senaryosunu acar.
+Arkadasin panelinin senaryo duzenleyicisi. Harita gorunumu, engel ogeleri ve CARLA cagrilari onun
+dosyalari (harita.py, carla_baglanti.py, ortak.py; 06.12.2026'da carla/panel'den buraya tasindi, panel
+kaldirildi). Senaryo dosya bicimi ayni: carla/senaryolar/*.json.
 
 Koordinatlar CARLA cercevesindedir (sol el, y asagi = Qt sahnesiyle ayni). Kusbakisi ise ROS
 cercevesinde (y yukari): donusum x_ros = x, y_ros = -y, yaw_ros = -yaw.
@@ -16,7 +15,7 @@ import time
 from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import Qt
 
-from harita import AracOgesi, EngelOgesi, HaritaGorunumu  # carla/panel
+from harita import AracOgesi, EngelOgesi, HaritaGorunumu  # arkadasin panelinden
 from ortak import AYARLAR, ONBELLEK, ROTALAR, SENARYOLAR, SIK_ENGELLER, VARSAYILAN_BOYUT, yeni_senaryo
 import tema as T
 

@@ -28,7 +28,6 @@ import time
 
 BURASI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BURASI)
-sys.path.insert(1, os.path.join(os.path.dirname(BURASI), 'panel'))          # arkadasin paneli
 # carla Python paketi venv'de. SONA eklenir: sistemin numpy/cv2'si (ROS 2 Humble'inki) once bulunur.
 sys.path.append(os.path.expanduser('~/.venvs/carla/lib/python3.10/site-packages'))
 

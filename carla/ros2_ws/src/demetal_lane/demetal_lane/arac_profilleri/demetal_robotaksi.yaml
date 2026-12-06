@@ -2,7 +2,7 @@
 # carla_bridge bu dosyayı araç adına göre yükler; ros2 param / launch argümanı verilirse o geçerli olur.
 vehicle: vehicle.demetal.robotaksi
 
-sensors: none
+sensors: none   # kokpit bunu sensors:=bee1 ile ezer (bizim araç için sensör modeli yok; Bee1'inkiler kullanılır)
 lane_camera: front
 
 # Kumanda direksiyon motoru teker açısı hızı, °/s (önceki davranış: 0.6 steer/sn x 25° kilit)

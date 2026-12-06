@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Panelin ortak sabitleri ve yardımcıları (yollar, ayarlar, araçlar, senaryo şablonu)."""
+"""(Arkadasin panelinden, carla/panel -> carla/kokpit 06.12.2026) Ortak sabitler ve yardımcıları (yollar, ayarlar, araçlar, senaryo şablonu)."""
 import json
 import os
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PANEL = os.path.join(KOK, 'panel')
+PANEL = os.path.join(KOK, 'kokpit')        # 06.12.2026: arkadasin panelinden kokpite tasindi
 SENARYOLAR = os.path.join(KOK, 'senaryolar')
 KAYITLAR = os.path.join(KOK, 'veri', 'kayitlar')
 ONBELLEK = os.path.join(PANEL, 'onbellek')

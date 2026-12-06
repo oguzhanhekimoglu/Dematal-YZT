@@ -61,7 +61,7 @@ Bilinen sim sınırları: kamera 15 Hz, sim adımı 20 Hz. CARLA kamerasında an
 
 - Hazır araçlar önce denenir (kod yazmadan): RTAB-Map'in kendi `rtabmap_viz` penceresi noktaları ve döngü kapatmayı zaten gösteriyor. RViz'de `Path`/`Odometry` gösterimleri var.
 - Eksik kalanı (tek pencerede sade "VSLAM" görünümü, renkli yollar) ilgili aşamada, **anlatılarak** küçük bir düğümle eklenir.
-- Panel (`carla/panel.sh`) ileride "VSLAM" moduyla genişletilebilir (park).
+- ~~Panel ileride "VSLAM" moduyla genişletilebilir~~ → kokpitin "Konum ve VSLAM" sayfası (06.12).
 
 ## Araç ekranı (direksiyon yanı), gereksinim notu
 
