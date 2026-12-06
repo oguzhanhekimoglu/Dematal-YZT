@@ -27,6 +27,9 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
 |---|---|---|---|---|---|
 | B1 | Levha kurallarını simde dene | DUR, hız sınırı 20/30, yaya geçidi, girilmez — sahte algıyla CARLA turu | **Kokpitten sen sürersin**, ekran kaydı (sprint videosu) | Her kural beklenen davranışı gösteriyor; hatalar listelendi ve düzeltildi | ○ |
+| B3 | Işıkta doğru yerde durma | Şartname: kırmızıda ışığa **0–5 m** kala dur (+60; erken durursa +20; geçerse −30). Şimdi ışığı görünce **olduğu yerde** duruyor (mesafe yok). Işık mesafesi (`vision_msgs` konumu) + yumuşak frenle 0–5 m penceresinde dur; yeşilde **5 s içinde** kalk (+40) | Fren mesafesi v²/2a hesabı | Simde 0–5 m içinde duruyor, yeşilde < 5 s kalkıyor | ○ |
+| B4 | Görev toleransı şartnameye göre | Şartname: ön uç noktanın **1 m gerisinde veya ilerisinde** (yalnız ileri-geri; açık soru çözüldü). Şimdi her yönde 1 m (fazla katı). Yeni: ileri-geri ≤ 1 m **ve** yanal ≤ şerit yarısı (başka şeridi saymamak için) | Yanal sınırı sen seç | gorev_2 (yanal 1,45 m, ileri 0,78 m) geçti sayılıyor; 16 m yandaki nokta sayılmıyor | ○ |
+| B5 | Minimum hız | Şartname: kalkış/yavaşlama dışında **yürüme hızından hızlı** (~1,4 m/s). Yavaş yaklaşma hızlarını (1,0 m/s) gözden geçir | Hangi durumlar "yavaşlama" sayılır? | Seyir hızları ≥ 1,5 m/s | ○ |
 | B2 | `vision_msgs` girdileri | Algı girdileri `vision_msgs/Detection3DArray`; sahte algı da bu mesajla yayınlar; eski basit topic'ler çeviriciyle bir süre kalır | Mesajın alanlarını sen doldur (bir örnek) | Ağaç yeni mesajla aynı testleri geçiyor | ○ |
 
 ## C. Engelden kaçma (yerel planlama)
@@ -34,13 +37,23 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 |---|---|---|---|---|---|
 | C1 | Ders: yöntem seçimi | DWA ile "şeridi kaydırma" (offset/lattice) karşılaştırması; yarışma engelleri sabit → önce basit kaydırma | Yöntemi sen seç, sprintte "neden" | Seçim ve gerekçe yazılı | ○ |
 | C2 | Simde engel + engel algısı | CARLA'ya sabit engel (senaryo düzenleyici); engel bilgisi önce CARLA'nın gerçek konumundan (sahte), `/algi/engeller` | Engeli senaryoda sen yerleştir | Engel `base_link`'te doğru konumda görünüyor | ○ |
-| C3 | Kaçış yolu + karar | Yerel planlayıcı `/plan`'ı engelin yanından geçecek şekilde kaydırır; ağaçta "kaç" niyeti; yol kapalıysa dur | Kaçış mesafesini hesapla (araç genişliği + pay) | CARLA'da engelin yanından geçip rotaya dönüyor | ○ |
+| C2b | Dinamik engel (yaya, araç) | Şartname: bekle **veya** hızını ayarla **veya** sakın (+50); çarpma = diskalifiye. Dinamik engel için kural: bekle, engel geçince devam | Statik ile dinamiği nasıl ayırırız? | Simde yaya geçerken bekleyip kalkıyor | ○ |
+| C3 | Kaçış yolu + karar | Yerel planlayıcı `/plan`'ı engelin yanından geçecek şekilde kaydırır; ağaçta "kaç" niyeti; yol kapalıysa dur | Kaçış mesafesini hesapla (araç genişliği + pay) | CARLA'da statik engelin yanından **sürtmeden** geçip şeride dönüyor (şartname: güvenli sakınma +50, sürterek −10, çarpma diskalifiye; çok erken başlanırsa sakınma sayılmayabilir) | ○ |
 
 ## D. Park
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
 |---|---|---|---|---|---|
 | D1 | Şartname park kuralı | Park alanı nasıl verilir, hangi duruş sayılır (şartname) | Şartnameyi sen oku, özetle | Kural tek paragraf | ○ |
-| D2 | Park manevrası | Park girişinden park yerine yavaş yol + hizalanma + dur | Son hizalama toleransını hesapla | CARLA'da park yerinde tolerans içinde duruyor | ○ |
+| D2 | Boş park yeri seçimi | Şartname: park alanı ≥ 3 araçlık; bazı yerlerde araç/engel ya da park yasak levhası olabilir; uygun olmayan yere park −20. Kamerayla boş + levhalı yeri seç | Hangi bilgiler gerekir? | Simde dolu yeri atlayıp boş yeri seçiyor | ○ |
+| D3 | Park manevrası | Park girişinden **3 dakika içinde** park yerine yavaş yol + hizalanma; tekerlekler çizgiye değmeyecek (+80; eksik +20) | Hizalama toleransını hesapla (park yeri genişliği − araç genişliği) | CARLA'da 3 dk içinde çizgilere değmeden park | ○ |
+
+## H. Yarışma bütünlüğü (karar/planlama/kontrol çevresi)
+| # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
+|---|---|---|---|---|---|
+| H1 | Şerit ihlali ölçümü | Şartname: iki teker şerit dışına çıkarsa her 10 s'de −50; ihlalsiz +50. Simde ölçen araç (tekerlerin şerit çizgisine göre konumu, CARLA GT) | İhlal sayma kuralını kendi cümlenle yaz | Tam turda ihlal sayısı raporlanıyor, 0 | ○ |
+| H2 | Yarışma kaydı | Şartname: itirazda hız, konum, sensör kaydı istenebilir. Otonom sürüşte otomatik rosbag (konum, hız, komut, karar, algı) | Hangi topic'ler kaydedilmeli? | Her koşuda kayıt dosyası oluşuyor | ○ |
+| H3 | Tünel (+200, isteğe bağlı) | Tünelde GPS yok → lokalizasyon teker+IMU(+VO) ile; planlayıcı tüneli içeren rotayı seçebilsin | Tünelde ne kadar kayarız? (F1 ile) | Simde tünelden geçip GPS dönünce düzeliyor | ○ |
+| H4 | Tek komutla yarışma yığını | Lokalizasyon + planlama + karar + kontrol + kayıt tek launch (sim ve gerçek araç için) | | `ros2 launch ... yarisma.launch.py sim:=carla` tam tur | ○ |
 
 ## E. Gerçek algı (CARLA'da)
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
@@ -59,5 +72,10 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 | G1 | Araç adaptörü | `/arac/komut` → VESC (hız) + STM32 (direksiyon, fren), 0,5 s bekçi | CAN mesaj biçimi (Faruk), direksiyon geri bildirimi (Levent), tam direksiyon açısı | ○ |
 | G2 | Gerçek ölçümler | IMU sapması, teker yarıçapı, GPS gecikmesi ve τ | Araç | ○ |
 
+## Şartnameden çıkan cevaplar (07.12)
+- **±1 m yalnız ileri-geri**: "aracın ön uç noktasının, JSON'daki noktanın en fazla 1 metre gerisinde veya 1 metre ilerisinde" (görev ve yolcu noktaları). Ölçüm ön uç + yön.
+- Kırmızı ışık: 0–5 m içinde dur. Yeşil: 5 s içinde kalk. Park: giriş noktasından sonra 3 dk. Minimum hız: yürüme hızından hızlı.
+- Dereceye girmek için en az 2 turda **ihlalsiz** park bölgesine giriş şart.
+
 ## Günlük
-- 07.12: Plan yazıldı. A1 başladı: graf + Dijkstra el hesabı (A→B→D 7 m, A→C→D 8 m) doğru.
+- 07.12: Plan yazıldı; şartname puan tablosuyla B3–B5, C2b, D2–D3, H1–H4 eklendi. A1 başladı: graf + Dijkstra el hesabı (A→B→D 7 m, A→C→D 8 m) doğru.
