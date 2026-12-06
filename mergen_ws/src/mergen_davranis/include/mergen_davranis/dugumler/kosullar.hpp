@@ -184,4 +184,39 @@ class GirilmezPlanaGiriyorMu : public BT::ConditionNode {
   BT::NodeStatus tick() override;
 };
 
+// Yerel planlayici durumunun (/planlama/yerel_durum) beklenen degerle eslesip eslesmedigini denetler.
+class YerelDurumMi : public BT::ConditionNode {
+ public:
+  YerelDurumMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Yol kapali iken statik engele fren mesafesi icinde durulup durulmayacagini denetler.
+class StatikEngelKapaliDurmaliMi : public BT::ConditionNode {
+ public:
+  StatikEngelKapaliDurmaliMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Hedef hiz > hedef_hiz_esigi_ms iken hiz < hiz_esigi_ms ve bilinclidurma yokken > sure_s takilmayi algilar.
+class TakildiMi : public BT::ConditionNode {
+ public:
+  TakildiMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+
+ private:
+  double baslangic_s_ = -1.0;
+};
+
+// Takilma kurtarma (1 kez geri vites + yeniden planlama) hakkinin kalip kalmadigini denetler.
+class KurtarmaHakkiVarMi : public BT::ConditionNode {
+ public:
+  KurtarmaHakkiVarMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
 }  // namespace mergen_davranis

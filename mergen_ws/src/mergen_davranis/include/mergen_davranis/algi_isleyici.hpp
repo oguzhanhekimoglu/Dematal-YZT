@@ -4,6 +4,7 @@
 #include <vision_msgs/msg/detection3_d_array.hpp>
 
 #include <string>
+#include <vector>
 
 #include "mergen_davranis/kara_tahta_anahtarlari.hpp"
 
@@ -65,12 +66,33 @@ LevhaAlgiSonucu levhaTespitiSec(const vision_msgs::msg::Detection3DArray& msg,
                                  const AlgiEsikAyarlari& ayar,
                                  double sim_zaman_s);
 
+// Detection3D.id icinden istege bagli hiz (m/s) degerini ('v=...' veya 'vx=...,vy=...') cozer.
+bool engelHizCoz(const std::string& det_id, double& hiz_out);
+
 // /algi/engeller (vision_msgs/Detection3DArray, base_link) icinden yolumuzdaki en yakin
 // dinamik (yaya/arac) ve statik/bilinmeyen engelleri secer.
 EngelAlgiSonucu engelTespitiSec(const vision_msgs::msg::Detection3DArray& msg,
                                  double on_uc_m,
                                  const AlgiEsikAyarlari& ayar,
                                  double sim_zaman_s);
+
+// Uzerinde gidilen yerel yol (yoksa kuresel yol, yoksa base_link duz koridoru) uzerinde
+// |yanal| < koridor_yari_genislik_m icindeki en yakin statik engel mesafesini (m) dondurur.
+double yerelKoridordaStatikEngelSec(const vision_msgs::msg::Detection3DArray& msg,
+                                    double on_uc_m,
+                                    const std::vector<PlanNoktasi>& aktif_yol,
+                                    double arac_x,
+                                    double arac_y,
+                                    double arac_yaw,
+                                    double koridor_yari_genislik_m,
+                                    const AlgiEsikAyarlari& ayar,
+                                    double sim_zaman_s);
+
+// C3: Yol kapali iken statik engele fren mesafesi (v^2/(2a) + pay_m) icinde durulup durulmayacagi.
+bool statikEngelKapaliDurmaliMi(double mesafe_m,
+                                 double hiz_ms,
+                                 double fren_ivme_ms2 = 2.0,
+                                 double pay_m = 1.5);
 
 // B3: Sari isikta mevcut hiz ve max fren ivmesiyle durma cizgisinden once durulamiyorsa true (gec).
 bool sariIkilemGecilmeliMi(double mesafe_m, double hiz_ms, double max_fren_ivme_ms2 = 3.0);

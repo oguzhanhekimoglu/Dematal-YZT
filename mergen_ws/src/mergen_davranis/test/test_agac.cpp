@@ -79,6 +79,17 @@ BT::Blackboard::Ptr sahteKaraTahtaOlustur() {
   bb->set(anahtar::DINAMIK_ENGEL_TUR, std::string("yok"));
   bb->set(anahtar::DINAMIK_ENGEL_MESAFE_M, sonsuzMesafe());
   bb->set(anahtar::STATIK_ENGEL_MESAFE_M, sonsuzMesafe());
+  bb->set(anahtar::STATIK_KORIDOR_ETKIN, false);
+  bb->set(anahtar::STATIK_KORIDOR_ENGEL_MESAFE_M, sonsuzMesafe());
+  bb->set(anahtar::YEREL_DURUM, std::string("serbest"));
+  bb->set(anahtar::YEREL_TARAF, std::string("yok"));
+  bb->set(anahtar::YEREL_KAYDIRMA_M, 0.0);
+  bb->set(anahtar::YEREL_ENGEL_S_M, sonsuzMesafe());
+  bb->set(anahtar::YEREL_PLAN_HAZIR, false);
+  bb->set(anahtar::TAKILMA_SAYISI, 0);
+  bb->set(anahtar::KURTARMA_YAPILDI, false);
+  bb->set(anahtar::TAKILMA_AKTIF, false);
+  bb->set(anahtar::TAKILMA_KILIT, false);
   bb->set(anahtar::YAYA_VAR, false);
 
   bb->set(anahtar::SURUS_MODU_ISTENEN, std::string("waypoint"));
@@ -1603,4 +1614,204 @@ TEST(DavranisAgaciTest, C2bDinamikEngelYavaslaDurVeDevam) {
   agaciTickle(agac, bb, 0.1);
   EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
   EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "engel_yakin");
+}
+
+// C3: Statik engelde yerel_durum == sakiniyor -> durmaz (RotaSur 2.0 m/s, statik_engel_sakin)
+TEST(DavranisAgaciTest, C3StatikEngelSakinmaDurmaz) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  // Yerel planlayici sakinma yapiyor; engel kaydirilmis yol koridoru disinda (koridor = inf)
+  bb->set(anahtar::YEREL_DURUM, std::string("sakiniyor"));
+  bb->set(anahtar::YEREL_TARAF, std::string("sol"));
+  bb->set(anahtar::YEREL_KAYDIRMA_M, 1.96);
+  bb->set(anahtar::STATIK_KORIDOR_ETKIN, true);
+  bb->set(anahtar::STATIK_KORIDOR_ENGEL_MESAFE_M, sonsuzMesafe());
+  bb->set(anahtar::STATIK_ENGEL_MESAFE_M, 5.0);
+
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 2.0, 1e-6);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "statik_engel_sakin");
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "RotaSur");
+}
+
+// C3: Yerel yol kapali ise fren mesafesinde Dur ("statik_engel_kapali")
+TEST(DavranisAgaciTest, C3StatikEngelKapaliFrenMesafesindeDurur) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  bb->set(anahtar::YEREL_DURUM, std::string("kapali"));
+  bb->set(anahtar::HIZ_MS, 3.0);
+  // v=3.0, a=2.0, pay=1.5 -> d_fren = 2.25 + 1.5 = 3.75 m. d=15 m'de henuz durmaz
+  bb->set(anahtar::STATIK_ENGEL_MESAFE_M, 15.0);
+  bb->set(anahtar::STATIK_KORIDOR_ETKIN, true);
+  bb->set(anahtar::STATIK_KORIDOR_ENGEL_MESAFE_M, 15.0);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+
+  // d=3.5 m <= 3.75 m -> Dur ("statik_engel_kapali")
+  bb->set(anahtar::STATIK_ENGEL_MESAFE_M, 3.5);
+  bb->set(anahtar::STATIK_KORIDOR_ENGEL_MESAFE_M, 3.5);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "statik_engel_kapali");
+}
+
+// C3 + C2: Guvenlik koridoru (kaydirilmis yolda yandaki engel durdurmaz; icinde acil 3 m; |v|<0.3 statik)
+TEST(DavranisAgaciTest, C3GuvenlikKoridoruVeParkEtmeHizAyrimi) {
+  AlgiEsikAyarlari ayar;
+  const double on_uc = 1.80;
+  const double sim_t = 30.0;
+  const double koridor_yari = 1.22 * 0.5 + 0.3;  // 0.91 m
+
+  // Kaydirilmis yerel yol: x=0..10 arasinda y=0'dan y=2.0'a cikar
+  std::vector<PlanNoktasi> yerel_yol;
+  for (int i = 0; i <= 30; ++i) {
+    PlanNoktasi pn;
+    pn.x = static_cast<double>(i);
+    pn.y = (i >= 8 && i <= 16) ? 2.0 : 0.0;
+    yerel_yol.push_back(pn);
+  }
+
+  // Park etmis arac (|v|=0.05 < 0.3) x=12, y=0 (kaydirilmis yolun 2 m saginda = yanda)
+  vision_msgs::msg::Detection3DArray arr;
+  arr.header.frame_id = "base_link";
+  arr.header.stamp = saniyeDamga(29.9);
+  auto park_arac = tespitOlustur("arac", 0.95, 12.0, 0.0, 4.0, 1.5, 1.4);
+  park_arac.id = "99|v=0.05";
+  arr.detections.push_back(park_arac);
+
+  // 1) Karar tarafi |v|<0.3 oldugu icin statik olarak ayirir
+  auto en = engelTespitiSec(arr, on_uc, ayar, sim_t);
+  EXPECT_FALSE(en.dinamik_var);
+  EXPECT_TRUE(en.statik_var);
+
+  // 2) Kaydirilmis yolda engel yanda kalir (|yanal|=2.0 - 0.75 = 1.25 > 0.91) -> koridorda yok (inf)
+  const double d_kay = yerelKoridordaStatikEngelSec(
+      arr, on_uc, yerel_yol, 0.0, 0.0, 0.0, koridor_yari, ayar, sim_t);
+  EXPECT_FALSE(std::isfinite(d_kay));
+
+  // 3) Kuresel duz yolda (y=0) ise engel tam koridor icinde -> on kenar 10.0 - 1.8 = 8.2 m
+  std::vector<PlanNoktasi> duz_yol;
+  for (int i = 0; i <= 30; ++i) {
+    duz_yol.push_back({static_cast<double>(i), 0.0, 0.0, false});
+  }
+  const double d_duz = yerelKoridordaStatikEngelSec(
+      arr, on_uc, duz_yol, 0.0, 0.0, 0.0, koridor_yari, ayar, sim_t);
+  EXPECT_NEAR(d_duz, 8.2, 1e-6);
+
+  // 4) Sakinma sirasinda acil dur esigi 3 m: 4.5 m'de durmaz, 2.5 m'de durur
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+  bb->set(anahtar::YEREL_DURUM, std::string("sakiniyor"));
+  bb->set(anahtar::STATIK_KORIDOR_ETKIN, true);
+  bb->set(anahtar::STATIK_KORIDOR_ENGEL_MESAFE_M, 4.5);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+
+  bb->set(anahtar::STATIK_KORIDOR_ENGEL_MESAFE_M, 2.5);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "engel_yakin");
+}
+
+// A4: Takilma >4s -> 1 kez geri vites (-0.8 m/s, 1.5 m) + yeniden plan; 2. takilmada dur ve bekle
+TEST(DavranisAgaciTest, A4TakilmaDortSaniyeKurtarmaBirKezVeIkinciTakilmadaDur) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+
+  int yeniden_plan_sayac = 0;
+  YenidenPlanIstekCb yp_cb = [&](double) {
+    yeniden_plan_sayac += 1;
+    return true;
+  };
+  bb->set(anahtar::YENIDEN_PLAN_ISTEK_CB, yp_cb);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  // Normal surus komutu (3.0 m/s > 0.5) baslat, ama arac hareketsiz (0.01 m/s < 0.05)
+  bb->set(anahtar::HIZ_MS, 0.01);
+  agaciTickle(agac, bb, 0.1);  // ilk komut waypoint 3.0 m/s yazilir
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+
+  // 4.0 saniye boyunca henuz takilma tetiklenmemeli (baslangic tick'i dahil 41 tick -> 4.0 s)
+  for (int i = 0; i < 41; ++i) {
+    agaciTickle(agac, bb, 0.1);
+    int ts = -1;
+    bb->get(anahtar::TAKILMA_SAYISI, ts);
+    EXPECT_EQ(ts, 0);
+  }
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+
+  // 4.1 s (> 4 s) -> 1. takilma: takilma_sayisi=1, geri vites (-0.8 m/s) kurtarma baslar
+  BT::NodeStatus s = agaciTickle(agac, bb, 0.1);
+  int ts1 = -1;
+  bb->get(anahtar::TAKILMA_SAYISI, ts1);
+  EXPECT_EQ(ts1, 1);
+  EXPECT_EQ(s, BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "geri");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), -0.8, 1e-6);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "takilma_kurtarma");
+
+  // 0.8 m geri gitti -> hala RUNNING
+  bb->set(anahtar::ARAC_X, -0.8);
+  s = agaciTickle(agac, bb, 0.5);
+  EXPECT_EQ(s, BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "geri");
+
+  // 1.5 m geri tamamlandi -> yeniden planlama cagrilir, kurtarma biter
+  bb->set(anahtar::ARAC_X, -1.6);
+  s = agaciTickle(agac, bb, 0.5);
+  EXPECT_EQ(s, BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(yeniden_plan_sayac, 1);
+
+  // Sonraki tick'te tekrar ileri surer
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_GT(sayiAl(bb, anahtar::KOMUT_HIZ), 0.5);
+
+  // 2. kez > 4 s takilma (baslangic + 4.1 s = 42 tick) -> kurtarma hakki kalmadigi icin dur ve bekle ("takildi")
+  for (int i = 0; i < 42; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  int ts2 = -1;
+  bb->get(anahtar::TAKILMA_SAYISI, ts2);
+  EXPECT_EQ(ts2, 2);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "takildi");
+  EXPECT_EQ(yeniden_plan_sayac, 1);  // 2. takilmada geri vites / yeniden planlama yok
+
+  // Sonraki tick'lerde de durmaya devam etmeli (kilitlenmis bekleme)
+  agaciTickle(agac, bb, 0.5);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "takildi");
+}
+
+// A4: Kirmizi isik gibi bilinclidurma sirasinda > 4 s hareketsizlik takilma sayilmaz
+TEST(DavranisAgaciTest, A4BilincliDurustaTakilmaTetiklenmez) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  bb->set(anahtar::ISIK, std::string("kirmizi"));
+  bb->set(anahtar::ISIK_MESAFE_M, 2.5);
+  bb->set(anahtar::HIZ_MS, 0.0);
+  for (int i = 0; i < 60; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  int ts = -1;
+  bb->get(anahtar::TAKILMA_SAYISI, ts);
+  EXPECT_EQ(ts, 0);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "kirmizi_isik");
 }

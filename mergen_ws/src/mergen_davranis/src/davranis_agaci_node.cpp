@@ -79,6 +79,8 @@ int main(int argc, char** argv) {
   dugum->declare_parameter<double>("algi_min_score", 0.5);
   dugum->declare_parameter<double>("algi_yanal_sinir_m", 1.75);
   dugum->declare_parameter<double>("levha_yanal_sinir_m", 3.5);
+  dugum->declare_parameter<double>("arac_genislik_m", 1.22);
+  dugum->declare_parameter<double>("yerel_koridor_pay_m", 0.3);
   dugum->declare_parameter<std::string>("surus_modu", "waypoint");
   dugum->declare_parameter<std::string>("uygulayici", "ortak");
   dugum->declare_parameter<std::string>("rota_adi", "");
@@ -132,6 +134,8 @@ int main(int argc, char** argv) {
   dunya_ayarlari.algi_min_score = dugum->get_parameter("algi_min_score").as_double();
   dunya_ayarlari.algi_yanal_sinir_m = dugum->get_parameter("algi_yanal_sinir_m").as_double();
   dunya_ayarlari.levha_yanal_sinir_m = dugum->get_parameter("levha_yanal_sinir_m").as_double();
+  dunya_ayarlari.arac_genislik_m = dugum->get_parameter("arac_genislik_m").as_double();
+  dunya_ayarlari.yerel_koridor_pay_m = dugum->get_parameter("yerel_koridor_pay_m").as_double();
   if (dunya_ayarlari.algi_kaynagi != "gercek" && dunya_ayarlari.algi_kaynagi != "gt") {
     RCLCPP_ERROR(dugum->get_logger(),
                  "Gecersiz algi_kaynagi parametresi: '%s' (beklenen: gercek | gt)",
@@ -192,6 +196,17 @@ int main(int argc, char** argv) {
   kara_tahta->set(mergen_davranis::anahtar::DINAMIK_ENGEL_TUR, std::string("yok"));
   kara_tahta->set(mergen_davranis::anahtar::DINAMIK_ENGEL_MESAFE_M, mergen_davranis::sonsuzMesafe());
   kara_tahta->set(mergen_davranis::anahtar::STATIK_ENGEL_MESAFE_M, mergen_davranis::sonsuzMesafe());
+  kara_tahta->set(mergen_davranis::anahtar::STATIK_KORIDOR_ETKIN, false);
+  kara_tahta->set(mergen_davranis::anahtar::STATIK_KORIDOR_ENGEL_MESAFE_M, mergen_davranis::sonsuzMesafe());
+  kara_tahta->set(mergen_davranis::anahtar::YEREL_DURUM, std::string("serbest"));
+  kara_tahta->set(mergen_davranis::anahtar::YEREL_TARAF, std::string("yok"));
+  kara_tahta->set(mergen_davranis::anahtar::YEREL_KAYDIRMA_M, 0.0);
+  kara_tahta->set(mergen_davranis::anahtar::YEREL_ENGEL_S_M, mergen_davranis::sonsuzMesafe());
+  kara_tahta->set(mergen_davranis::anahtar::YEREL_PLAN_HAZIR, false);
+  kara_tahta->set(mergen_davranis::anahtar::TAKILMA_SAYISI, 0);
+  kara_tahta->set(mergen_davranis::anahtar::KURTARMA_YAPILDI, false);
+  kara_tahta->set(mergen_davranis::anahtar::TAKILMA_AKTIF, false);
+  kara_tahta->set(mergen_davranis::anahtar::TAKILMA_KILIT, false);
   kara_tahta->set(mergen_davranis::anahtar::PLAN_HAZIR, false);
   kara_tahta->set(mergen_davranis::anahtar::PLAN_SURUM, 0);
   kara_tahta->set(mergen_davranis::anahtar::PLAN_YANAL_MESAFE_M, -1.0);
@@ -268,6 +283,7 @@ int main(int argc, char** argv) {
     BT::NodeStatus agac_durum = agac.tickOnce();
     dunya.yesilKalkisGuncelle(kara_tahta, zaman_s);
     dunya.sonGorevGunlugeYaz(kara_tahta);
+    dunya.takilmaGunlugeYaz(kara_tahta);
     std::string etkin_yol = etkinYolBul(agac, kara_tahta);
 
     // Eylem ciktisini oku; yalniz degisince veya 1 Hz tazeleme suresi dolunca gonder.

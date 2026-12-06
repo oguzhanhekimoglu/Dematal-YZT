@@ -609,4 +609,73 @@ BT::NodeStatus YasakBildir::tick() {
   return BT::NodeStatus::SUCCESS;
 }
 
+// --------------------------------------------------------------------------- TakilmaKurtar
+TakilmaKurtar::TakilmaKurtar(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::StatefulActionNode(ad, ayar) {}
+
+BT::PortsList TakilmaKurtar::providedPorts() {
+  return {
+      BT::InputPort<double>("geri_hiz_ms", -0.8, "Geri vites hedef hizi (m/s, negatif)"),
+      BT::InputPort<double>("geri_mesafe_m", 1.5, "Geri gidilecek mesafe (m)"),
+      BT::InputPort<double>("max_sure_s", 6.0, "Geri vites azami suresi (s)"),
+  };
+}
+
+BT::NodeStatus TakilmaKurtar::onStart() {
+  const auto& bb = config().blackboard;
+  bas_x_ = karaTahtadanAl(bb, anahtar::ARAC_X, 0.0);
+  bas_y_ = karaTahtadanAl(bb, anahtar::ARAC_Y, 0.0);
+  bas_t_ = karaTahtadanAl(bb, anahtar::ZAMAN_S, 0.0);
+  return kontrolEt();
+}
+
+BT::NodeStatus TakilmaKurtar::onRunning() {
+  return kontrolEt();
+}
+
+BT::NodeStatus TakilmaKurtar::kontrolEt() {
+  double geri_hiz = -0.8;
+  double geri_mesafe = 1.5;
+  double max_sure = 6.0;
+  if (auto h = getInput<double>("geri_hiz_ms")) geri_hiz = h.value();
+  if (auto d = getInput<double>("geri_mesafe_m")) geri_mesafe = d.value();
+  if (auto s = getInput<double>("max_sure_s")) max_sure = s.value();
+
+  const auto& bb = config().blackboard;
+  const double x = karaTahtadanAl(bb, anahtar::ARAC_X, bas_x_);
+  const double y = karaTahtadanAl(bb, anahtar::ARAC_Y, bas_y_);
+  const double sim_t = karaTahtadanAl(bb, anahtar::ZAMAN_S, bas_t_);
+  if (sim_t < bas_t_) {
+    bas_t_ = sim_t;
+  }
+
+  const double katedilen = std::hypot(x - bas_x_, y - bas_y_);
+  const double gecen = sim_t - bas_t_;
+
+  if (katedilen >= geri_mesafe || gecen >= max_sure) {
+    if (bb) {
+      bb->set(anahtar::KURTARMA_YAPILDI, true);
+      bb->set(anahtar::TAKILMA_AKTIF, false);
+      YenidenPlanIstekCb cb;
+      if (bb->get(anahtar::YENIDEN_PLAN_ISTEK_CB, cb) && cb) {
+        cb(sim_t);
+      }
+    }
+    komutYaz(*this, bb, "dur", 0.0, "takilma_kurtarildi", "TakilmaKurtar");
+    return BT::NodeStatus::SUCCESS;
+  }
+
+  komutYaz(*this, bb, "geri", (geri_hiz < 0.0) ? geri_hiz : -std::abs(geri_hiz),
+           "takilma_kurtarma", "TakilmaKurtar");
+  return BT::NodeStatus::RUNNING;
+}
+
+void TakilmaKurtar::onHalted() {
+  const auto& bb = config().blackboard;
+  if (bb) {
+    bb->set(anahtar::KURTARMA_YAPILDI, true);
+    bb->set(anahtar::TAKILMA_AKTIF, false);
+  }
+}
+
 }  // namespace mergen_davranis

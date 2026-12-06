@@ -9,7 +9,7 @@ _PKG_KOK = os.path.dirname(_BURASI)
 if _PKG_KOK not in sys.path:
     sys.path.insert(0, _PKG_KOK)
 
-from mergen_kontrol.hiz_pid import aci_to_steer  # noqa: E402
+from mergen_kontrol.hiz_pid import HizPID, aci_to_steer, yonlu_hiz_hesapla  # noqa: E402
 from mergen_kontrol.pure_pursuit import pose_donustur, quat_to_yaw  # noqa: E402
 
 
@@ -51,3 +51,16 @@ def test_tf_pose_donustur_2d():
     assert abs(ny - 7.0) < 1e-6
     assert abs(nyaw - t_yaw) < 1e-6
     assert abs(quat_to_yaw(0.0, 0.0, tqz, tqw) - t_yaw) < 1e-6
+
+
+def test_yonlu_hiz_hesapla_geri_vites():
+    pid = HizPID(kp=0.25, ki=0.05, max_throttle=0.6, max_brake=1.0)
+    # Normal ileri
+    thr, brk, geri, og = yonlu_hiz_hesapla(pid, 2.0, 0.5, 0.05, False)
+    assert thr > 0.0 and brk == 0.0 and geri is False and og is False
+    # Negatif hiz -> geri=True, PID sifirlanir, gaz uretir
+    thr_r, brk_r, geri_r, og_r = yonlu_hiz_hesapla(pid, -0.8, 0.0, 0.05, og)
+    assert thr_r > 0.0 and brk_r == 0.0 and geri_r is True and og_r is True
+    # Dur komutu -> fren, geri=False
+    thr_d, brk_d, geri_d, og_d = yonlu_hiz_hesapla(pid, 0.0, 0.0, 0.05, og_r)
+    assert thr_d == 0.0 and brk_d == 1.0 and geri_d is False and og_d is False

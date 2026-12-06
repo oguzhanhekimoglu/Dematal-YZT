@@ -11,11 +11,14 @@
   [/plan (nav_msgs/Path)] <── mergen_planlama/planlayici.py (graf | duz, map)
          │
          ▼
+  [/plan_yerel (Path)]    <── mergen_planlama/yerel_planlayici.py (statik engel rota kaydirma)
+         │ (1 s gelmezse /plan'a dus)
+         ▼
   [konum (/odometry/global)] ─┐
-  [/serit/durum (JSON)] ──────┼─► yol_takip.py (/kontrol/kaynak: rota|serit|hibrit) ──► /arac/komut (AckermannDriveStamped)
+  [/serit/durum (JSON)] ──────┼─► yol_takip.py (/kontrol/kaynak: rota|serit|hibrit) ──► /arac/komut (AckermannDriveStamped, speed<0 geri)
   [/karar/komut (JSON)] ──────┤   └── /kontrol/ayar (hedef_hiz, serit_agirlik)            │
-  [/kontrol/durum (JSON)] ◄───┘                                                            ├──► CARLA: carla_bridge.py (mod='ortak') -> VehicleControl
-                                                                                           ├──► Gazebo: gazebo_adaptor.py -> /cart (CartControl)
+  [/kontrol/durum (JSON)] ◄───┘                                                            ├──► CARLA: carla_bridge.py (mod='ortak', reverse) -> VehicleControl
+                                                                                           ├──► Gazebo: gazebo_adaptor.py (REVERSE) -> /cart (CartControl)
                                                                                            └──► Gerçek araç: adaptör yazılacak:
                                                                                                 /arac/komut -> VESC (hız) + STM32 (direksiyon açısı, fren)
 ```
@@ -26,16 +29,17 @@
 
 | Topic | Tip | Yayıncı | Abone | Açıklama |
 |---|---|---|---|---|
-| `/plan` | `nav_msgs/Path` (`transient_local`) | `mergen_planlama/planlayici.py` | `yol_takip.py` | Aracın izleyeceği rota (`map` çerçevesinde) |
+| `/plan_yerel` | `nav_msgs/Path` (`transient_local`) | `mergen_planlama/yerel_planlayici.py` | `yol_takip.py` | Statik engelden kaydırılmış yerel rota (`plan_topic` varsayılanı; `1 s` gelmezse `/plan`'a düşer) |
+| `/plan` | `nav_msgs/Path` (`transient_local`) | `mergen_planlama/planlayici.py` | `yerel_planlayici.py`, `yol_takip.py` | Aracın izleyeceği küresel rota (`map` çerçevesinde) |
 | `/odometry/global` | `nav_msgs/Odometry` | Global EKF (`robot_localization`) | `yol_takip.py`, `planlayici.py` | Varsayılan `konum_topic`: arka aks (`base_link`) konumu ve hızı (iki simde ve gerçek araçta aynı) |
 | `/karar/komut` | `std_msgs/String` (JSON) | `mergen_davranis` | `yol_takip.py` | `{"mod": ..., "hedef_hiz": v, "neden": ...}` (`mod=="dur"` anında `speed=0`) |
 | `/serit/durum` | `std_msgs/String` (JSON) | `lane_follow_node.py` | `yol_takip.py` | `{"aci_rad": +sol, "guven": 0..1, "kaynak": "osm"|"yolo"|"cv"}` |
 | `/kontrol/kaynak` | `std_msgs/String` | Kokpit / CLI | `yol_takip.py` | Çalışırken sürüş kaynağı seçimi: `rota` \| `serit` \| `hibrit` |
 | `/kontrol/ayar` | `std_msgs/String` (JSON) | Kokpit | `yol_takip.py` | Canlı ayar: `{"hedef_hiz": v, "serit_agirlik": w}` |
 | `/demetal/arac_olculeri` | `std_msgs/String` (`transient_local`) | `carla_bridge` | `yol_takip.py` | `dingil_m:="auto"` iken dingil mesafesi okunur |
-| `/arac/komut` | `ackermann_msgs/AckermannDriveStamped` | `yol_takip.py` (20 Hz) | `carla_bridge` / `gazebo_adaptor` | `steering_angle` (rad, + sol), `speed` (m/s ≥ 0) |
+| `/arac/komut` | `ackermann_msgs/AckermannDriveStamped` | `yol_takip.py` (20 Hz) | `carla_bridge` / `gazebo_adaptor` | `steering_angle` (rad, + sol), `speed` (m/s; `< 0` iken geri vites kurtarma) |
 | `/kontrol/durum` | `std_msgs/String` (JSON) | `yol_takip.py` (20 Hz) | İzleme / Kokpit | `surus_kaynagi`, `kaynak`, `kalan_m`, `hedef_hiz`, `aci_rad`, `aci_deg`, `serit_guven`, `bitti` |
-| `/cart` | `cart_sim_msgs/CartControl` | `gazebo_adaptor.py` (20 Hz) | Gazebo `CartPlugin` | `throttle`, `brake`, `steer` (+ sol), `shift_gears=FORWARD` |
+| `/cart` | `cart_sim_msgs/CartControl` | `gazebo_adaptor.py` (20 Hz) | Gazebo `CartPlugin` | `throttle`, `brake`, `steer` (+ sol), `shift_gears=FORWARD\|REVERSE` |
 
 ---
 

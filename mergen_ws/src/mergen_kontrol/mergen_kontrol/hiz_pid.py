@@ -78,3 +78,21 @@ class HizPID:
         if -u <= self.fren_esigi:
             return 0.0, 0.0
         return 0.0, min(-u, self.max_brake)
+
+
+def yonlu_hiz_hesapla(hiz_pid: HizPID, hedef_hiz: float, mevcut_hiz: float, dt: float, onceki_geri: bool):
+    """Ileri (>=0) ve geri (<0) hedef hiz icin (throttle, brake, reverse, yeni_geri) dondurur.
+
+    Yon degisiminde veya dur komutu geldiginde HizPID integralini sifirlar.
+    """
+    v_hedef = float(hedef_hiz)
+    v_olculen = abs(float(mevcut_hiz))
+    if abs(v_hedef) <= 1e-6:
+        hiz_pid.sifirla()
+        return 0.0, hiz_pid.max_brake, False, False
+
+    geri = v_hedef < 0.0
+    if geri != bool(onceki_geri):
+        hiz_pid.sifirla()
+    thr, brk = hiz_pid.hesapla(abs(v_hedef), v_olculen, dt)
+    return float(thr), float(brk), geri, geri

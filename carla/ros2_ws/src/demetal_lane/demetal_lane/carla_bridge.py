@@ -40,18 +40,19 @@ from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 from vision_msgs.msg import Detection3DArray
 from visualization_msgs.msg import Marker, MarkerArray
 
-from .ideal_algi import gt_mesajlari_olustur
+from .ideal_algi import engelleri_ayristir, gt_mesajlari_olustur
 from .mod_esleme import KOPRU_MODLARI, mod_coz
 
 _RCL_HATALARI = tuple(e for e in (getattr(_rclpy, 'RCLError', None), InvalidHandle) if e is not None)
 
 try:
-    from mergen_kontrol.hiz_pid import HizPID, aci_to_steer as _aci_to_steer
+    from mergen_kontrol.hiz_pid import HizPID, aci_to_steer as _aci_to_steer, yonlu_hiz_hesapla as _yonlu_hiz_hesapla
     _ORTAK_PID_MEVCUT = True
     _ORTAK_PID_HATA = ''
 except ImportError as _exc:
     HizPID = None
     _aci_to_steer = None
+    _yonlu_hiz_hesapla = None
     _ORTAK_PID_MEVCUT = False
     _ORTAK_PID_HATA = str(_exc)
 
@@ -112,6 +113,7 @@ class CarlaBridge(Node):
             # kusursuz map->base_link TF'i yayinlanmaz (bizim EKF yayinlarken: her donusumun tek yayincisi).
             'sim_saati': True, 'publish_tf': True,
             'ideal_algi': False,
+            'test_engeller': '',                  # "x,y,yaw_deg,tur;..." ENU (tur: arac|bariyer|koni)
         }
         for k, v in p.items():
             if k == 'on_uc_ofset_m':
@@ -132,6 +134,7 @@ class CarlaBridge(Node):
         self.ortak_hiz = 0.0
         self.ortak_ivme = 0.0
         self.ortak_cmd_t = -1e9
+        self._ortak_geri = False
         self._eski_mod_uyarildi = set()
 
         baslangic_mod, mod_uyari = mod_coz(self.P['control'], self._eski_mod_uyarildi)
@@ -260,7 +263,8 @@ class CarlaBridge(Node):
         # 06.12.2026: kalan arac yeni aracin ~4 m onunde takili kaldiysa yeni arac ona carpip kalkamiyordu.
         # Silmeyi dogrula, gerekirse tekrarla.
         for deneme in range(3):
-            artik = [a for a in self.world.get_actors() if a.attributes.get('role_name') == 'hero']
+            artik = [a for a in self.world.get_actors()
+                     if a.attributes.get('role_name') in ('hero', 'test_engel')]
             if not artik:
                 break
             ids = {a.id for a in artik}
@@ -269,7 +273,7 @@ class CarlaBridge(Node):
                     a.destroy()
             for a in artik:
                 a.destroy()
-            self.get_logger().warn('Onceki kopruden kalan %d arac silindi (%d. deneme)' % (len(artik), deneme + 1))
+            self.get_logger().warn('Onceki kopruden kalan %d aktor silindi (%d. deneme)' % (len(artik), deneme + 1))
             if P['sync']:
                 self.world.tick()
             else:
@@ -281,6 +285,7 @@ class CarlaBridge(Node):
         self.actors.append(self.vehicle)
         self.get_logger().info('Araç: %s (id %d)' % (bp.id, self.vehicle.id))
         self._fizik_ayarla(bp.id)
+        self._test_engeller_olustur(bpl)
         self._tick()
         self.base = self._arka_aks()
         bb = self.vehicle.bounding_box
@@ -320,12 +325,13 @@ class CarlaBridge(Node):
             from .bee1_sensorler import ZED_CENTER_PITCH_DEG, ZED_H, ZED_W
             sol, _, _ = self.sensorler._zed_noktalari()     # base_link (zemin) çerçevesi, ROS ekseni
             fx, ccx, ccy = self.sensorler.K
-            self._arac_olculeri_yayinla(on_uc_hesap, dingil_m, uzunluk_m, float(P['max_steer_deg']), float(sol[0]))
+            self._arac_olculeri_yayinla(on_uc_hesap, dingil_m, uzunluk_m, float(P['max_steer_deg']),
+                                        float(sol[0]), 2.0 * float(bb.extent.y))
             self._kalib_yayinla(ZED_W, ZED_H, fx, ccx, ccy, sol[2], ZED_CENTER_PITCH_DEG, sol[1])
             return
 
         self._arac_olculeri_yayinla(on_uc_hesap, dingil_m, uzunluk_m, float(P['max_steer_deg']),
-                                    float(cx - self.base[0]))
+                                    float(cx - self.base[0]), 2.0 * float(bb.extent.y))
         cbp = bpl.find('sensor.camera.rgb')
         cbp.set_attribute('image_size_x', str(P['image_w']))
         cbp.set_attribute('image_size_y', str(P['image_h']))
@@ -348,14 +354,75 @@ class CarlaBridge(Node):
         self._kalib_yayinla(W, H, f, W / 2.0, H / 2.0, cz - self.base[2], -float(P['cam_pitch']),
                             -(float(P['cam_y']) - self.base[1]))
 
-    def _arac_olculeri_yayinla(self, on_uc_m, dingil_m, uzunluk_m, max_steer_deg, kamera_arka_aks_m):
+    def _arac_olculeri_yayinla(self, on_uc_m, dingil_m, uzunluk_m, max_steer_deg, kamera_arka_aks_m, genislik_m=1.22):
         self.arac_olculeri_pub.publish(String(data=json.dumps({
             'on_uc_m': round(float(on_uc_m), 4),
             'dingil_m': round(float(dingil_m), 4),
             'uzunluk_m': round(float(uzunluk_m), 4),
+            'genislik_m': round(float(genislik_m), 4),
             'max_steer_deg': round(float(max_steer_deg), 2),
             'kamera_arka_aks_m': round(float(kamera_arka_aks_m), 4),
         })))
+
+    def _test_engel_blueprint(self, bpl, tur):
+        adaylar = {
+            'arac': ('vehicle.tesla.model3', 'vehicle.audi.a2', 'vehicle.*'),
+            'bariyer': ('static.prop.streetbarrier', 'static.prop.sm_engel_subariyeri_kirmizi',
+                        'static.prop.sm_engel_subariyeri_beyaz', 'static.prop.*'),
+            'koni': ('static.prop.trafficcone01', 'static.prop.constructioncone',
+                     'static.prop.sm_engel_duba', 'static.prop.*'),
+        }.get(tur, ('static.prop.*',))
+        for kalip in adaylar:
+            if '*' in kalip:
+                eslesen = list(bpl.filter(kalip))
+                if eslesen:
+                    return eslesen[0]
+            else:
+                try:
+                    return bpl.find(kalip)
+                except (IndexError, RuntimeError):
+                    continue
+        return None
+
+    def _test_engeller_olustur(self, bpl):
+        tanimi = str(self.P.get('test_engeller', '') or '').strip()
+        if not tanimi:
+            return
+        try:
+            liste = engelleri_ayristir(tanimi)
+        except ValueError as exc:
+            self.get_logger().error('test_engeller gecersiz: %s' % exc)
+            return
+        for idx, e in enumerate(liste):
+            bp = self._test_engel_blueprint(bpl, e['tur'])
+            if bp is None:
+                self.get_logger().warn('test_engel #%d (%s): blueprint bulunamadi' % (idx + 1, e['tur']))
+                continue
+            if bp.has_attribute('role_name'):
+                bp.set_attribute('role_name', 'test_engel')
+            if bp.has_attribute('is_invincible'):
+                bp.set_attribute('is_invincible', 'false')
+            cx, cy, cyaw = e['carla_x'], e['carla_y'], e['carla_yaw_deg']
+            z = 0.5
+            try:
+                wp = self.map.get_waypoint(carla.Location(x=cx, y=cy, z=0.0),
+                                           project_to_road=True, lane_type=carla.LaneType.Any)
+                if wp is not None:
+                    z = float(wp.transform.location.z) + (0.3 if e['tur'] == 'arac' else 0.02)
+            except Exception:
+                pass
+            tf = carla.Transform(carla.Location(x=cx, y=cy, z=z), carla.Rotation(yaw=cyaw))
+            akt = self.world.try_spawn_actor(bp, tf)
+            if akt is None:
+                self.get_logger().warn('test_engel #%d (%s) (%.2f, %.2f) spawn edilemedi' % (
+                    idx + 1, e['tur'], e['x_enu'], e['y_enu']))
+                continue
+            if e['tur'] == 'arac':
+                akt.apply_control(carla.VehicleControl(throttle=0.0, brake=1.0, hand_brake=True))
+            self.actors.append(akt)
+            self.get_logger().info(
+                'test_engel #%d: %s (%s) ENU=(%.2f, %.2f, %.1f deg) id=%d' % (
+                    idx + 1, e['tur'], bp.id, e['x_enu'], e['y_enu'], e['yaw_enu_deg'], akt.id))
 
     def _kalib_yayinla(self, w, h, fx, cx, cy, yukseklik, pitch_asagi_deg, y_ofset):
         d = {'width': int(w), 'height': int(h), 'fx': float(fx), 'fy': float(fx), 'cx': float(cx), 'cy': float(cy),
@@ -489,7 +556,7 @@ class CarlaBridge(Node):
     def on_arac_komut(self, msg):
         with self.lock:
             self.ortak_aci = float(msg.drive.steering_angle)
-            self.ortak_hiz = max(0.0, float(msg.drive.speed))
+            self.ortak_hiz = float(msg.drive.speed)
             self.ortak_ivme = float(msg.drive.acceleration)
             self.ortak_cmd_t = self.sim_t
 
@@ -596,19 +663,24 @@ class CarlaBridge(Node):
                 self.steer += max(-adim, min(adim, hedef - self.steer))
                 ctrl.steer = self.steer
                 aci = -math.degrees(ortak_aci)
-                v_hedef = max(0.0, float(ortak_hiz))
-                if v_hedef <= 0.0:
+                v_hedef = float(ortak_hiz)
+                if abs(v_hedef) <= 1e-3:
                     self.hiz_pid.sifirla()
+                    self._ortak_geri = False
                     ctrl.throttle = 0.0
                     ctrl.brake = 1.0
+                    ctrl.reverse = False
                     ctrl.hand_brake = hiz < 0.1
                     kaynak = 'ortak (dur)'
                 else:
-                    thr, brk = self.hiz_pid.hesapla(v_hedef, hiz, dt)
+                    thr, brk, geri, self._ortak_geri = _yonlu_hiz_hesapla(
+                        self.hiz_pid, v_hedef, hiz, dt, self._ortak_geri
+                    )
                     ctrl.throttle = thr
                     ctrl.brake = brk
+                    ctrl.reverse = geri
                     ctrl.hand_brake = False
-                    kaynak = 'ortak (/arac/komut)'
+                    kaynak = 'ortak (geri)' if geri else 'ortak (/arac/komut)'
         else:
             fren(1.0)
             kaynak = 'duruyor'
@@ -815,7 +887,8 @@ class CarlaBridge(Node):
         m.color = ColorRGBA(r=0.9, g=0.15, b=0.15, a=0.6)
         ma.markers.append(m)
         try:
-            aktorler = [a for a in self.world.get_actors() if a.attributes.get('role_name') == 'panel_engel']
+            aktorler = [a for a in self.world.get_actors()
+                        if a.attributes.get('role_name') in ('panel_engel', 'test_engel')]
         except Exception:
             aktorler = []
         for i, a in enumerate(aktorler):
@@ -889,6 +962,7 @@ class CarlaBridge(Node):
         self.vehicle.set_target_angular_velocity(carla.Vector3D())
         self.vehicle.set_transform(self.spawn_tf)
         self.steer = 0.0
+        self._ortak_geri = False
         if self.hiz_pid is not None:
             self.hiz_pid.sifirla()
         self.ortak_cmd_t = -1e9

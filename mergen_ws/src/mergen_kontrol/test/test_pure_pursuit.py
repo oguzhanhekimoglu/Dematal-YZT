@@ -255,3 +255,23 @@ def test_yeni_plan_ilerlemeyi_sifirlar_ve_en_yakin_noktadan_baslar():
     assert d2['bitti'] is False
     assert v > 0.0
     assert delta < 0.0  # y=5.2 -> rota y=5.0'a donmek icin saga (-) kirar
+
+
+def test_kaydirilmis_plan_konuma_gore_en_yakin_ileri_nokta():
+    pp = PurePursuitKontrolcu(dingil_m=1.50, varsayilan_hiz=3.0, wp_bitis_m=0.0)
+    xy, yaw = _duz_yol(50, adim_m=1.0)
+    pp.rota_guncelle(xy, yaw)
+    # Arac yolun ortasinda x=22.2 m'de ilerliyor
+    pp.adim(22.2, 0.0, 0.0, 2.0)
+    assert pp.i >= 22
+
+    # Yerel planlayici x=23..35 arasini sola y=2.0 m kaydirdi; arac (22.2, 0.0) konumundayken plan yenilenir
+    xy_kay = xy.copy()
+    xy_kay[23:36, 1] = 2.0
+    pp.rota_guncelle(xy_kay, yaw, x=22.2, y=0.0, yaw_rad=0.0)
+    # Ilerleme 0'a donmemeli, en yakin ileri nokta (x=22 veya 23) secilmeli
+    assert pp.i in (22, 23)
+    delta_rad, v_hedef, durum = pp.adim(22.2, 0.0, 0.0, 2.0)
+    assert delta_rad > 0.05  # sola kaydirilmis yola yonelir
+    assert v_hedef > 0.0
+    assert durum['kalan_m'] < 32.0

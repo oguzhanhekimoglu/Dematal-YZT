@@ -8,6 +8,7 @@ ament_python_install_package(${PROJECT_NAME})
 
 install(PROGRAMS
   scripts/planlayici.py
+  scripts/yerel_planlayici.py
   araclar/carla_graf_aktar.py
   DESTINATION lib/${PROJECT_NAME}
 )
@@ -21,6 +22,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_geo_donusum test/test_geo_donusum.py)
   ament_add_pytest_test(test_graf_planlayici test/test_graf_planlayici.py)
   ament_add_pytest_test(test_duz_planlayici test/test_duz_planlayici.py)
+  ament_add_pytest_test(test_yerel_planlayici test/test_yerel_planlayici.py)
 endif()
 
 ament_package()

@@ -147,4 +147,20 @@ class YasakBildir : public BT::SyncActionNode {
   std::vector<YayinlananYasak> yayinlananlar_;
 };
 
+// Takilma kurtarma: 1 kez geri vites (-0.8 m/s, direksiyon 0, 1.5 m geri) ardindan yeniden planlama.
+class TakilmaKurtar : public BT::StatefulActionNode {
+ public:
+  TakilmaKurtar(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus onStart() override;
+  BT::NodeStatus onRunning() override;
+  void onHalted() override;
+
+ private:
+  BT::NodeStatus kontrolEt();
+  double bas_x_ = 0.0;
+  double bas_y_ = 0.0;
+  double bas_t_ = 0.0;
+};
+
 }  // namespace mergen_davranis

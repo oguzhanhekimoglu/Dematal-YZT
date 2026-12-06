@@ -14,7 +14,8 @@
 │           ├── → KonumGuvenligi:      !KonumGuvenilirMi          ──► AcilDur ("konum_guvenilmez")
 │           ├── → YayaGuvenligi:       YayaVarMi                  ──► AcilDur ("yaya_algilandi", eski /algi/yaya)
 │           ├── → DinamikEngelDur:     DinamikEngelDurmaliMi(f+3) ──► Dur     ("dinamik_engel")
-│           ├── → EngelGuvenligi:      EngelYakinMi(6.0m)         ──► Dur     ("engel_yakin", statik)
+│           ├── → StatikEngelKapali:   StatikEngelKapaliDurmaliMi ──► Dur     ("statik_engel_kapali")
+│           ├── → EngelGuvenligi:      EngelYakinMi(6m / sakin3m) ──► Dur     ("engel_yakin", yerel koridor)
 │           └── ◇ ForceFailure → DinamikEngelYavaslama: DinamikEngelVarMi ─► DinamikEngelHizSinirla
 │
 ├── [SubTree] 2. TrafikIsigi
@@ -29,7 +30,10 @@
 │           ├── → BaslangicBekleme: LokalizasyonBekliyorMu ──► Dur ("baslangic_bekleme")
 │           └── → YonAramaSurusu:   YonAraniyorMu          ──► RotaSur (2.0 m/s, "yon_arama")
 │
-├── [SubTree] 4. Levhalar
+├── [SubTree] 4. Takilma
+│     └── → TakilmaYonetimi: TakildiMi(>4s, v_cmd>0.5, |v|<0.05) ─► ?[KurtarmaHakkiVarMi ─► TakilmaKurtar(-0.8m/s, 1.5m) | Dur("takildi")]
+│
+├── [SubTree] 5. Levhalar
 │     └── ? [Fallback] LevhaSecimi
 │           ├── ◇ ForceFailure → YasakBildir (<15 m, bir kez /planlama/yasak)
 │           ├── ◇ ForceFailure → DurLevhasi: LevhaVarMi("dur",6m) ─► Dur ─► TamDurBekle ─► Bekle(3s)
@@ -39,10 +43,10 @@
 │           ├── ◇ ForceFailure → Hiz30:      LevhaVarMi("hiz_sinir_30",25m)─► HizSinirla(8.33)
 │           └── ◇ ForceFailure → DurakLevha: LevhaVarMi("durak",15m)      ─► HizSinirla(2.0)
 │
-├── [SubTree] 5. YenidenPlanlama
+├── [SubTree] 6. YenidenPlanlama
 │     └── → RotadanSapmaYonetimi: RotadanSaptiMi(3.0 m, 1.5 s | >90°) ─► YenidenPlanla(5.0 s) ─► RotaSur(1.5 m/s)
 │
-└── [SubTree] 6. Gorev
+└── [SubTree] 7. Gorev
       └── ? [Fallback] GorevSecimi
             ├── → ParkAsamasi: TumGorevlerBittiMi
             │     └── ? ParkAkisi
@@ -56,6 +60,7 @@
             ├── → GecisGorevi: HedefeVardiVeyaGectiMi("gecis",1m) ─► SiradakiGorev
             ├── → HedefSonYaklasim: HedefTuru("yolcu") ─► HedefeYakinMi("mevcut",3m) ──► RotaSur(1.0)
             ├── → HedefYaklasimi:   HedefeYakinMi("mevcut",8m) ──► RotaSur(1.8)
+            ├── → StatikEngelSakinma: YerelDurumMi("sakiniyor") ──► RotaSur(2.0, "statik_engel_sakin")
             └──   RotaSur(3.0)
 ```
 
@@ -153,7 +158,11 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 | `IsikDurmaliMi` | `beklenen`, `hedef_mesafe_m` (2.5), `dur_pencere_m` (5.0), `max_fren_ivme_ms2` (3.0) | Durma çizgisine `0–5 m` kala (hedef `2.5 m`) veya fren mesafesi sınırında `SUCCESS` (mesafe yoksa hemen) | Kırmızıda `0–5 m` duruş `+60 p` (s.27) |
 | `DinamikEngelVarMi` | — | Yolumuzda `yaya` veya `arac` sınıfı engel algılandıysa `SUCCESS` | Dinamik Engel (s.29) |
 | `DinamikEngelDurmaliMi` | `fren_ivme_ms2` (2.0), `pay_m` (3.0) | Dinamik engel mesafesi `< v²/(2a) + 3.0 m` ise `SUCCESS` | Dinamik Engele Çarpmamak (s.29) |
-| `EngelYakinMi` | `mesafe_m` (6.0) | Statik/genel engel mesafesi `<= mesafe_m` ise `SUCCESS` | Statik Engel (s.23–24, s.29) |
+| `EngelYakinMi` | `mesafe_m` (6.0), `sakinma_acil_mesafe_m` (3.0) | Aktif yerel yol koridorundaki (`\|yanal\| < araç yarı genişliği + 0.3`) statik engel mesafesi eşik altındaysa `SUCCESS` (`sakiniyor` iken `3.0 m`) | Statik Engel (s.23–24, s.29) |
+| `YerelDurumMi` | `durum` (`"sakiniyor"`) | `/planlama/yerel_durum` `durum` alanı eşleşiyorsa `SUCCESS` | Statik engelden sakınma |
+| `StatikEngelKapaliDurmaliMi` | `fren_ivme_ms2` (2.0), `pay_m` (1.5) | `yerel_durum == "kapali"` ve statik engel fren mesafesindeyse `SUCCESS` | İki tarafı kapalı yolda güvenli duruş |
+| `TakildiMi` | `sure_s` (4.0), `hedef_hiz_esigi_ms` (0.5), `hiz_esigi_ms` (0.05) | Hedef hız `> 0.5 m/s` iken hız `< 0.05 m/s` `> 4 s` sürerse `takilma_sayisi` artırır ve `SUCCESS` döner | Takılma algılama (A4) |
+| `KurtarmaHakkiVarMi` | — | İlk takılmada henüz geri vites kurtarması yapılmadıysa `SUCCESS` | 1 kez kurtarma, 2.'de bekle |
 | `YayaVarMi` | — | Eski `/algi/yaya == true` geriye dönük uyum kontrolü | Dinamik Engel / Yaya (s.24, s.29) |
 | `KonumGuvenilirMi` | `max_varyans_m2` (4.0), `max_yaw_varyans_rad2` (0.5) | Aktif konum kaynağının (`global`/`local`) taze ve kovaryansının makul olduğunu denetler (`yok`/bayat → `FAILURE`) | Genel Güvenlik + `±1 m` (s.9, s.30) |
 | `TumGorevlerBittiMi` | — | Hedefler hazır ve `gorev_indeksi >= toplam_gorev` mi | Yarışma Turları akışı (s.33–34) |
@@ -179,6 +188,7 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 | `AcilDur` | `neden` | `mod="dur"`, `hedef_hiz=0.0` ve `"acil: <neden>"` yazar | Genel Güvenlik / Engel (s.9, s.29) |
 | `YenidenPlanla` | `bekleme_s` (5.0) | `/planlama/yeniden_planla` servisini asenkron çağırır (`5 s` cooldown); yeniden planlama sürerken `RotaSur(1.0)` ile yavaş sürüşe izin verir | Rotadan sapma / yeni rota |
 | `YasakBildir` | `mesafe_m` (15.0), `tekrar_yaricap_m` (8.0) | `sola_donulmez`/`saga_donulmez`/`girilmez` `<15 m` iken aynı levha için bir kez `/planlama/yasak` yayınlar | Trafik İşaretleri (s.20–22) |
+| `TakilmaKurtar` | `geri_hiz_ms` (-0.8), `geri_mesafe_m` (1.5), `max_sure_s` (6.0) | `StatefulActionNode`; `-0.8 m/s` geri vitesle `1.5 m` geri gider, ardından `/planlama/yeniden_planla` çağırır | Takılma kurtarma (A4) |
 
 ---
 
@@ -192,6 +202,8 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 | `/odometry/gps` | `nav_msgs/Odometry` | `navsat_transform` datum kurunca yayınlanır; ilk mesaj `lok_asama`'yı `hazir` yapar |
 | `/goals` | `geometry_msgs/PoseArray` | `map` çerçevesinde hedefler (`transient_local`, `geojson` ile ad eşlenir) |
 | `/plan` | `nav_msgs/Path` | `map` çerçevesinde aktif küresel rota (`transient_local`, sapma ve `girilmez` denetimi için) |
+| `/plan_yerel` | `nav_msgs/Path` | `map` çerçevesinde yerel planlayıcı yolu (`transient_local`, güvenlik koridoru için; yoksa `/plan`) |
+| `/planlama/yerel_durum` | `std_msgs/String` | Yerel planlayıcı JSON (`durum`, `taraf`, `kaydirma_m`, `engel_s_m`) |
 | `/algi/isiklar` | `vision_msgs/Detection3DArray` | `base_link`, `header.stamp` zorunlu. `class_id`: `kirmizi \| sari \| yesil`, `score >= 0.5`, `pose`: durma çizgisi konumu (`algi_kaynagi:=gt` iken `/algi/gt/isiklar`) |
 | `/algi/levhalar` | `vision_msgs/Detection3DArray` | `base_link`, `header.stamp` zorunlu. `class_id`: `dur \| yaya_gecidi \| hiz_sinir_20 \| hiz_sinir_30 \| park_yasak \| park \| durak \| girilmez \| sola_donulmez \| saga_donulmez` (`gt`: `/algi/gt/levhalar`) |
 | `/algi/engeller` | `vision_msgs/Detection3DArray` | `base_link`, `header.stamp` zorunlu. `class_id`: `statik \| arac \| yaya \| bilinmeyen`, `bbox.size`, `pose` (`gt`: `/algi/gt/engeller`) |

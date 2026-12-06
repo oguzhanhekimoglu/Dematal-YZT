@@ -90,6 +90,21 @@ CARLA sunucusu **açıkken** ve köprü (`carla_bridge`) **kapalıyken** bir kez
 
 ---
 
+## Yerel Planlayıcı (`yerel_planlayici.py` — Rota Kaydırma)
+
+### Neden DWA yerine "Rota Kaydırma" (C1)?
+- Yarışma parkurundaki statik engeller (dubalar, bariyerler, park etmiş araçlar) sabit konumludur; hareketli engeller için davranış ağacı zaten dur/yavaşla kuralını uygular.
+- DWA (Dynamic Window Approach) yerel hız-açı uzayında örnekleme yaparak dar şeritlerde öngörülmesi güç salınımlara yol açabilir ve çok erken manevra başlatabilir (şartname: *"sakınma manevrasına çok erken başlanması durumunda sakınma yapılmadı olarak kabul edilebilir"*).
+- **Rota kaydırma** küresel `/plan` omurgasını koruyarak yalnızca engelin `[s0, s1]` aralığında deterministik, yumuşak kosinüs profilli yanal ofset üretir: Pure Pursuit ile doğrudan uyumludur, ayar parametresi azdır ve giriş mesafesini `L_g = clamp(1.5 · v · 3 s, 6, 10) m` aralığında kontrol altında tutar.
+
+### Çalışma ve Arayüz
+- **Girdiler:** `/plan` (`nav_msgs/Path`), `/odometry/global`, `/algi/engeller` (`vision_msgs/Detection3DArray`, `base_link` → `map`; `|v| < 0.3 m/s` olan araçlar ve `statik`/`bilinmeyen` sınıfları statik sayılır), `/demetal/arac_olculeri`.
+- **Çıktılar (10 Hz):** `/plan_yerel` (`nav_msgs/Path`, `transient_local`: engel yoksa `/plan` kopyası), `/planlama/yerel_durum` (JSON: `durum`: `serbest|sakiniyor|kapali`, `taraf`: `yok|sol|sag`, `kaydirma_m`, `engel_s_m`).
+- **Geometri:** Yanal kaydırma `d = engel_yarı_genişliği + araç_yarı_genişliği (1.22/2) + 0.6 m`; tam kaydırma `[s0 - 1, s1 + araç_uzunluğu + 1]`, çıkış `L_c = 8 m`. Önce **SOL**, başka engelle çakışırsa **SAĞ** (araç ayak izi dikdörtgeni ile tüm engellere karşı SAT çarpışma kontrolü); ikisi de doluysa `durum="kapali"`.
+- **Hafıza ve Histerezis:** Engeller `map` çerçevesinde `2.0 s` hafızada tutulur (1–2 kare algı düşüşünde yol titremez); konum `> 0.5 m` değişmedikçe yol yeniden hesaplanmaz.
+
+---
+
 ## Derleme ve Test
 
 ```bash

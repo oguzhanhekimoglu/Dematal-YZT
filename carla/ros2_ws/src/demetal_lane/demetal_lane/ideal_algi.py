@@ -85,16 +85,74 @@ def carla_levha_sinifi(type_id: str):
     return None
 
 
-def carla_engel_sinifi(type_id: str):
-    """CARLA aktor type_id -> 'arac' | 'yaya' | 'statik' | None."""
+def carla_engel_sinifi(type_id: str, hiz_ms=None):
+    """CARLA aktor type_id ve hiz (m/s) -> 'arac' | 'yaya' | 'statik' | None.
+
+    Park etmis arac (|v| < 0.3 m/s) statik engel olarak raporlanir.
+    """
     tid = str(type_id or '').strip().lower()
     if tid.startswith('vehicle.'):
+        if hiz_ms is not None and math.isfinite(float(hiz_ms)) and abs(float(hiz_ms)) < 0.3:
+            return 'statik'
         return 'arac'
     if tid.startswith('walker.'):
         return 'yaya'
     if tid.startswith('static.prop.'):
         return 'statik'
     return None
+
+
+def aktor_hiz_ms(aktor):
+    """CARLA aktorunun hiz buyuklugunu (m/s) dondurur; yoksa None."""
+    fn = getattr(aktor, 'get_velocity', None)
+    if not callable(fn):
+        return None
+    try:
+        v = fn()
+        return math.sqrt(float(v.x) ** 2 + float(v.y) ** 2 + float(v.z) ** 2)
+    except Exception:
+        return None
+
+
+def enu_to_carla_pose(x_enu: float, y_enu: float, yaw_enu_deg: float):
+    """ENU (Dogu, Kuzey, CCW deg) -> CARLA dunya (x=Dogu, y=-Kuzey, CW deg)."""
+    return float(x_enu), -float(y_enu), -float(yaw_enu_deg)
+
+
+def engelleri_ayristir(metin: str):
+    """'x,y,yaw_deg,tur;...' ENU test engeli tanimini ayristirir.
+
+    tur: 'arac' | 'bariyer' | 'koni'. Gecersiz/bos parcalar ValueError uretir.
+    """
+    ham = str(metin or '').strip()
+    if not ham:
+        return []
+    gecerli = {'arac', 'bariyer', 'koni'}
+    sonuc = []
+    for idx, parca in enumerate(ham.split(';')):
+        parca = parca.strip()
+        if not parca:
+            continue
+        alanlar = [a.strip() for a in parca.split(',')]
+        if len(alanlar) != 4:
+            raise ValueError('test_engeller %d. oge 4 alan olmali (x,y,yaw_deg,tur): %r' % (idx + 1, parca))
+        x_enu = float(alanlar[0])
+        y_enu = float(alanlar[1])
+        yaw_enu = float(alanlar[2])
+        tur = alanlar[3].lower()
+        if tur not in gecerli:
+            raise ValueError('test_engeller bilinmeyen tur %r (beklenen: arac|bariyer|koni)' % tur)
+        cx, cy, cyaw = enu_to_carla_pose(x_enu, y_enu, yaw_enu)
+        sonuc.append({
+            'x_enu': x_enu,
+            'y_enu': y_enu,
+            'yaw_enu_deg': yaw_enu,
+            'carla_x': cx,
+            'carla_y': cy,
+            'carla_yaw_deg': cyaw,
+            'tur': tur,
+        })
+    return sonuc
 
 
 def det3d_olustur(class_id: str,
@@ -211,7 +269,8 @@ def gt_mesajlari_olustur(world, ego_vehicle, base, stamp, max_mesafe_m: float = 
                 )
             continue
 
-        engel_sinif = carla_engel_sinifi(tid)
+        hiz_ms = aktor_hiz_ms(a)
+        engel_sinif = carla_engel_sinifi(tid, hiz_ms=hiz_ms)
         if engel_sinif is not None:
             bb = getattr(a, 'bounding_box', None)
             if bb is None:
@@ -226,8 +285,9 @@ def gt_mesajlari_olustur(world, ego_vehicle, base, stamp, max_mesafe_m: float = 
                 sy = max(0.2, 2.0 * float(bb.extent.y))
                 sz = max(0.2, 2.0 * float(bb.extent.z))
                 rel_yaw = carla_goreceli_yaw(tf.rotation.yaw, ego_yaw)
+                det_id = str(a.id) if hiz_ms is None else f'{a.id}|v={hiz_ms:.2f}'
                 engeller.detections.append(
-                    det3d_olustur(engel_sinif, xb, yb, zb, (sx, sy, sz), rel_yaw, stamp, str(a.id))
+                    det3d_olustur(engel_sinif, xb, yb, zb, (sx, sy, sz), rel_yaw, stamp, det_id)
                 )
 
     return isiklar, levhalar, engeller

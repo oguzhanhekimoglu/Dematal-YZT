@@ -541,27 +541,36 @@ EngelYakinMi::EngelYakinMi(const std::string& ad, const BT::NodeConfig& ayar)
 
 BT::PortsList EngelYakinMi::providedPorts() {
   return {
-      BT::InputPort<double>("mesafe_m", 6.0, "Statik engel durma mesafe esigi (m)"),
+      BT::InputPort<double>("mesafe_m", 6.0, "Normal statik engel durma mesafe esigi (m)"),
+      BT::InputPort<double>("sakinma_acil_mesafe_m", 3.0, "Sakinma sirasinda yerel koridorda acil dur esigi (m)"),
   };
 }
 
 BT::NodeStatus EngelYakinMi::tick() {
   double esik_m = 6.0;
+  double acil_esik_m = 3.0;
   if (auto m = getInput<double>("mesafe_m")) esik_m = m.value();
+  if (auto a = getInput<double>("sakinma_acil_mesafe_m")) acil_esik_m = a.value();
 
   const auto& bb = config().blackboard;
-  const double statik_m = karaTahtadanAl(bb, anahtar::STATIK_ENGEL_MESAFE_M, sonsuzMesafe());
-  const bool dinamik_var = karaTahtadanAl(bb, anahtar::DINAMIK_ENGEL_VAR, false);
-  const double genel_m = karaTahtadanAl(bb, anahtar::ENGEL_MESAFE_M, sonsuzMesafe());
+  const std::string yerel_durum = karaTahtadanAl(bb, anahtar::YEREL_DURUM, std::string("serbest"));
+  const double etkin_esik_m = (yerel_durum == "sakiniyor") ? acil_esik_m : esik_m;
 
   double engel_m = sonsuzMesafe();
-  if (std::isfinite(statik_m)) {
-    engel_m = statik_m;
-  } else if (!dinamik_var) {
-    engel_m = genel_m;
+  if (karaTahtadanAl(bb, anahtar::STATIK_KORIDOR_ETKIN, false)) {
+    engel_m = karaTahtadanAl(bb, anahtar::STATIK_KORIDOR_ENGEL_MESAFE_M, sonsuzMesafe());
+  } else {
+    const double statik_m = karaTahtadanAl(bb, anahtar::STATIK_ENGEL_MESAFE_M, sonsuzMesafe());
+    const bool dinamik_var = karaTahtadanAl(bb, anahtar::DINAMIK_ENGEL_VAR, false);
+    const double genel_m = karaTahtadanAl(bb, anahtar::ENGEL_MESAFE_M, sonsuzMesafe());
+    if (std::isfinite(statik_m)) {
+      engel_m = statik_m;
+    } else if (!dinamik_var) {
+      engel_m = genel_m;
+    }
   }
 
-  if (std::isfinite(engel_m) && engel_m >= 0.0 && engel_m <= esik_m) {
+  if (std::isfinite(engel_m) && engel_m >= 0.0 && engel_m <= etkin_esik_m) {
     return BT::NodeStatus::SUCCESS;
   }
   return BT::NodeStatus::FAILURE;
@@ -738,6 +747,12 @@ BT::NodeStatus RotadanSaptiMi::tick() {
     return BT::NodeStatus::SUCCESS;
   }
 
+  // Yerel planlayici statik engelden sakinirken yanal kaydirma kuresel plandan sapma sayilmaz.
+  if (karaTahtadanAl(bb, anahtar::YEREL_DURUM, std::string("serbest")) == "sakiniyor") {
+    sapma_baslangic_s_ = -1.0;
+    return BT::NodeStatus::FAILURE;
+  }
+
   if (sapma.yanal_mesafe_m > esik_m) {
     const double sim_t = karaTahtadanAl(bb, anahtar::ZAMAN_S, 0.0);
     if (sapma_baslangic_s_ < 0.0 || sim_t < sapma_baslangic_s_) {
@@ -801,6 +816,132 @@ BT::NodeStatus GirilmezPlanaGiriyorMu::tick() {
   }
 
   return BT::NodeStatus::SUCCESS;
+}
+
+// --------------------------------------------------------------------------- YerelDurumMi
+YerelDurumMi::YerelDurumMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList YerelDurumMi::providedPorts() {
+  return {
+      BT::InputPort<std::string>("durum", "sakiniyor", "Beklenen yerel plan durumu: serbest|sakiniyor|kapali"),
+  };
+}
+
+BT::NodeStatus YerelDurumMi::tick() {
+  std::string beklenen = "sakiniyor";
+  if (auto d = getInput<std::string>("durum")) beklenen = d.value();
+  const std::string mevcut = karaTahtadanAl(config().blackboard, anahtar::YEREL_DURUM, std::string("serbest"));
+  return (mevcut == beklenen) ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+}
+
+// --------------------------------------------------------------------------- StatikEngelKapaliDurmaliMi
+StatikEngelKapaliDurmaliMi::StatikEngelKapaliDurmaliMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList StatikEngelKapaliDurmaliMi::providedPorts() {
+  return {
+      BT::InputPort<double>("fren_ivme_ms2", 2.0, "Fren ivmesi (m/s^2)"),
+      BT::InputPort<double>("pay_m", 1.5, "Kapali yol durus mesafe payi (m)"),
+  };
+}
+
+BT::NodeStatus StatikEngelKapaliDurmaliMi::tick() {
+  double fren_ivme = 2.0;
+  double pay_m = 1.5;
+  if (auto a = getInput<double>("fren_ivme_ms2")) fren_ivme = a.value();
+  if (auto p = getInput<double>("pay_m")) pay_m = p.value();
+
+  const auto& bb = config().blackboard;
+  const std::string yerel_durum = karaTahtadanAl(bb, anahtar::YEREL_DURUM, std::string("serbest"));
+  if (yerel_durum != "kapali") {
+    return BT::NodeStatus::FAILURE;
+  }
+
+  double mesafe = karaTahtadanAl(bb, anahtar::STATIK_ENGEL_MESAFE_M, sonsuzMesafe());
+  if (!std::isfinite(mesafe) || mesafe < 0.0) {
+    mesafe = karaTahtadanAl(bb, anahtar::YEREL_ENGEL_S_M, sonsuzMesafe());
+  }
+  const double hiz = karaTahtadanAl(bb, anahtar::HIZ_MS, 0.0);
+  return statikEngelKapaliDurmaliMi(mesafe, hiz, fren_ivme, pay_m)
+             ? BT::NodeStatus::SUCCESS
+             : BT::NodeStatus::FAILURE;
+}
+
+// --------------------------------------------------------------------------- TakildiMi
+TakildiMi::TakildiMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList TakildiMi::providedPorts() {
+  return {
+      BT::InputPort<double>("sure_s", 4.0, "Takilma sayilacak hareketsizlik suresi (s)"),
+      BT::InputPort<double>("hedef_hiz_esigi_ms", 0.5, "Aktif surus komut hiz esigi (m/s)"),
+      BT::InputPort<double>("hiz_esigi_ms", 0.05, "Hareketsizlik olculen hiz esigi (m/s)"),
+  };
+}
+
+BT::NodeStatus TakildiMi::tick() {
+  double sure_s = 4.0;
+  double hedef_esik = 0.5;
+  double hiz_esik = 0.05;
+  if (auto s = getInput<double>("sure_s")) sure_s = s.value();
+  if (auto hh = getInput<double>("hedef_hiz_esigi_ms")) hedef_esik = hh.value();
+  if (auto h = getInput<double>("hiz_esigi_ms")) hiz_esik = h.value();
+
+  const auto& bb = config().blackboard;
+  if (!bb) return BT::NodeStatus::FAILURE;
+
+  if (karaTahtadanAl(bb, anahtar::TAKILMA_KILIT, false) ||
+      karaTahtadanAl(bb, anahtar::TAKILMA_AKTIF, false)) {
+    return BT::NodeStatus::SUCCESS;
+  }
+
+  const std::string asama = karaTahtadanAl(bb, anahtar::LOK_ASAMA, std::string("bekleme"));
+  const std::string komut_mod = karaTahtadanAl(bb, anahtar::KOMUT_MOD, std::string("dur"));
+  const double komut_hiz = karaTahtadanAl(bb, anahtar::KOMUT_HIZ, 0.0);
+  const double hiz = karaTahtadanAl(bb, anahtar::HIZ_MS, 0.0);
+
+  const bool surus_komutu_var =
+      (asama != "bekleme") && (komut_mod != "dur") && (komut_mod != "geri") && (komut_hiz > hedef_esik);
+  const bool hareketsiz = std::isfinite(hiz) && std::abs(hiz) < hiz_esik;
+
+  if (!surus_komutu_var || !hareketsiz) {
+    baslangic_s_ = -1.0;
+    return BT::NodeStatus::FAILURE;
+  }
+
+  const double sim_t = karaTahtadanAl(bb, anahtar::ZAMAN_S, 0.0);
+  if (baslangic_s_ < 0.0 || sim_t < baslangic_s_) {
+    baslangic_s_ = sim_t;
+    return BT::NodeStatus::FAILURE;
+  }
+
+  if ((sim_t - baslangic_s_) > sure_s + 1e-6) {
+    const int sayac = karaTahtadanAl(bb, anahtar::TAKILMA_SAYISI, 0);
+    bb->set(anahtar::TAKILMA_SAYISI, sayac + 1);
+    bb->set(anahtar::TAKILMA_AKTIF, true);
+    if (karaTahtadanAl(bb, anahtar::KURTARMA_YAPILDI, false)) {
+      bb->set(anahtar::TAKILMA_KILIT, true);
+    }
+    baslangic_s_ = -1.0;
+    return BT::NodeStatus::SUCCESS;
+  }
+  return BT::NodeStatus::FAILURE;
+}
+
+// --------------------------------------------------------------------------- KurtarmaHakkiVarMi
+KurtarmaHakkiVarMi::KurtarmaHakkiVarMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList KurtarmaHakkiVarMi::providedPorts() {
+  return {};
+}
+
+BT::NodeStatus KurtarmaHakkiVarMi::tick() {
+  const auto& bb = config().blackboard;
+  const bool yapildi = karaTahtadanAl(bb, anahtar::KURTARMA_YAPILDI, false);
+  const bool kilit = karaTahtadanAl(bb, anahtar::TAKILMA_KILIT, false);
+  return (!yapildi && !kilit) ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
 }  // namespace mergen_davranis

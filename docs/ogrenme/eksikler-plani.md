@@ -22,7 +22,7 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 | A1 | Küresel planlayıcıyı anla | Graf, Dijkstra, `/plan`; `mergen_planlama` kod turu; CARLA'da `/plan`'ı ekranda görmek | Dijkstra el hesabı; kokpitte rotayı izle | Planlayıcının girdisini/çıktısını kendi cümlenle anlatırsın | ◐ |
 | A2 | Yeniden planlama | Ağaç rotadan uzaklaşmayı (ör. yanal hata > 3 m, dönüş kaçtı) fark edince `/planlama/yeniden_planla`'yı çağırır; planlayıcı **şimdiki konumdan** kalan hedeflere yeni rota çizer | Eşiği sen seç (neden 3 m?) | CARLA'da araç elle yanlış sokağa sokulunca yeni rota çizip görevleri tamamlıyor | ● |
 | A3 | Dönüş yasağı | `sola_donulmez` / `saga_donulmez` / `girilmez` levhası → planlayıcı o kenarı yasaklar, yeniden planlar | Grafta hangi kenarın silineceğini kâğıtta bul | Sahte levhayla CARLA'da araç yasak dönüşü yapmıyor | ◐ |
-| A4 | Takılma algılama | Komut hız > 0 ama araç birkaç saniye hareketsiz (kaldırım, engel) → fark et, dur, kayda geç; gerekirse geri vites ile kurtarma | Kaç saniye beklemeli? | Simde takılan araç durumu raporluyor | ○ |
+| A4 | Takılma algılama | Komut hız > 0 ama araç birkaç saniye hareketsiz (kaldırım, engel) → fark et, dur, kayda geç; gerekirse geri vites ile kurtarma | Kaç saniye beklemeli? | Simde takılan araç durumu raporluyor | ◐ |
 
 ## B. Karar doğrulama
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
@@ -36,10 +36,10 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 ## C. Engelden kaçma (yerel planlama)
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
 |---|---|---|---|---|---|
-| C1 | Ders: yöntem seçimi | DWA ile "şeridi kaydırma" (offset/lattice) karşılaştırması; yarışma engelleri sabit → önce basit kaydırma | Yöntemi sen seç, sprintte "neden" | Seçim ve gerekçe yazılı | ○ |
-| C2 | Simde engel + engel algısı | CARLA'ya sabit engel (senaryo düzenleyici); engel bilgisi önce CARLA'nın gerçek konumundan (sahte), `/algi/engeller` | Engeli senaryoda sen yerleştir | Engel `base_link`'te doğru konumda görünüyor | ○ |
+| C1 | Ders: yöntem seçimi | DWA ile "şeridi kaydırma" (offset/lattice) karşılaştırması; yarışma engelleri sabit → önce basit kaydırma | Yöntemi sen seç, sprintte "neden" | Seçim ve gerekçe yazılı | ● |
+| C2 | Simde engel + engel algısı | CARLA'ya sabit engel (senaryo düzenleyici); engel bilgisi önce CARLA'nın gerçek konumundan (sahte), `/algi/engeller` | Engeli senaryoda sen yerleştir | Engel `base_link`'te doğru konumda görünüyor | ● |
 | C2b | Dinamik engel (yaya, araç) | Şartname: bekle **veya** hızını ayarla **veya** sakın (+50); çarpma = diskalifiye. Dinamik engel için kural: bekle, engel geçince devam | Statik ile dinamiği nasıl ayırırız? | Simde yaya geçerken bekleyip kalkıyor | ● |
-| C3 | Kaçış yolu + karar | Yerel planlayıcı `/plan`'ı engelin yanından geçecek şekilde kaydırır; ağaçta "kaç" niyeti; yol kapalıysa dur | Kaçış mesafesini hesapla (araç genişliği + pay) | CARLA'da statik engelin yanından **sürtmeden** geçip şeride dönüyor (şartname: güvenli sakınma +50, sürterek −10, çarpma diskalifiye; çok erken başlanırsa sakınma sayılmayabilir) | ○ |
+| C3 | Kaçış yolu + karar | Yerel planlayıcı `/plan`'ı engelin yanından geçecek şekilde kaydırır; ağaçta "kaç" niyeti; yol kapalıysa dur | Kaçış mesafesini hesapla (araç genişliği + pay) | CARLA'da statik engelin yanından **sürtmeden** geçip şeride dönüyor (şartname: güvenli sakınma +50, sürterek −10, çarpma diskalifiye; çok erken başlanırsa sakınma sayılmayabilir) | ● |
 
 ## D. Park
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
@@ -79,6 +79,7 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 - Dereceye girmek için en az 2 turda **ihlalsiz** park bölgesine giriş şart.
 
 ## Günlük
+- 07.12 gece: D16 (C1–C3 rota kaydırma yerel planlayıcı, A4 takılma). CARLA: rotaya park etmiş araç → 18 m önce soldan sakındı, en küçük boşluk **0,78 m** (sürtme yok), şeride döndü, tam tur (iki durak +70, gerçek CARLA ışığında dur-kalk, park). Bulunan: yerel_planlayici.py çalıştırma izni yoktu (launch çöktü); yerel planlayıcı ideal algıyı dinlemiyordu → `algi_kaynagi` kontrole de eklendi. A4 birim testli, simde denenmedi. 42 ağaç + 64 pytest.
 - 07.12 gece: D15 (B2–B5, C2b, CARLA ideal algı). CARLA: ideal algıyla gerçek ışıklar ağaca geliyor; gorev_2 yeni tolerans kuralıyla geçti (ileri 0,02 / yanal 1,64 → +70); sahte sabit kırmızı ışıkta ön uç ışığa **1,50 m**'de durdu (0–5 m ✅), yeşilde **0,77 s**'de kalktı (≤ 5 s ✅). 37 ağaç + 55 pytest.
 - 07.12 gece: A2 + A3 kodlandı (D14; 29 ağaç + 50 pytest). CARLA: tam turda yanlış alarm yok (yeniden plan 0); sahte "sola dönülmez" levhası → ağaç yasak yayınladı → planlayıcı yeni rota (116 m) → yol_takip izledi → görevler tamam. Kaçırılan dönüş canlı denenemedi (klavyeyle düz sürüş araç kaldırıma dayandı → A4 takılma eksiği bulundu; ayrıca 16 m yandaki hedef "geçildi" sayıldı → D15'e eklendi).
 - 07.12: Plan yazıldı; şartname puan tablosuyla B3–B5, C2b, D2–D3, H1–H4 eklendi. A1 başladı: graf + Dijkstra el hesabı (A→B→D 7 m, A→C→D 8 m) doğru.

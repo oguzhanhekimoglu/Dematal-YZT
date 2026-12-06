@@ -51,6 +51,8 @@ class DunyaDurumu {
     double algi_min_score = 0.5;
     double algi_yanal_sinir_m = 1.75;
     double levha_yanal_sinir_m = 3.5;
+    double arac_genislik_m = 1.22;
+    double yerel_koridor_pay_m = 0.3;
   };
 
   DunyaDurumu(rclcpp::Node* dugum, const Ayarlar& ayarlar);
@@ -74,6 +76,9 @@ class DunyaDurumu {
   // SonucuKaydet dugumu yeni bir gorev sonucu yazdiginda RCLCPP_INFO ile gunluge yazar.
   void sonGorevGunlugeYaz(const BT::Blackboard::Ptr& kara_tahta);
 
+  // Takilma sayaci arttiginda RCLCPP_WARN ile gunluge yazar.
+  void takilmaGunlugeYaz(const BT::Blackboard::Ptr& kara_tahta);
+
  private:
   using OdometriKaydi = OdometriDurumu;
 
@@ -85,6 +90,8 @@ class DunyaDurumu {
   void onOdomGps(const nav_msgs::msg::Odometry::SharedPtr msg);
   void onGoals(const geometry_msgs::msg::PoseArray::SharedPtr msg);
   void onPlan(const nav_msgs::msg::Path::SharedPtr msg);
+  void onYerelPlan(const nav_msgs::msg::Path::SharedPtr msg);
+  void onYerelDurum(const std_msgs::msg::String::SharedPtr msg);
   void onIsiklar(const vision_msgs::msg::Detection3DArray::SharedPtr msg);
   void onLevhalar(const vision_msgs::msg::Detection3DArray::SharedPtr msg);
   void onEngeller(const vision_msgs::msg::Detection3DArray::SharedPtr msg);
@@ -155,15 +162,26 @@ class DunyaDurumu {
 
   bool on_uc_otomatik_ = true;
   double aktif_on_uc_m_ = 2.10;
+  double aktif_arac_genislik_m_ = 1.22;
   bool arac_olculeri_alindi_ = false;
   double arac_olculeri_on_uc_m_ = 0.0;
   bool on_uc_uyarisi_yazildi_ = false;
   double ilk_kara_tahta_s_ = -1.0;
 
-  // Plan ve yeniden planlama / yasak durumlari
+  // Plan, yerel plan ve yeniden planlama / yasak durumlari
   bool plan_hazir_ = false;
   int plan_surum_ = 0;
   std::vector<PlanNoktasi> plan_noktalari_;
+  bool yerel_plan_hazir_ = false;
+  double yerel_plan_zamani_s_ = -1.0;
+  std::vector<PlanNoktasi> yerel_plan_noktalari_;
+  bool yerel_durum_alindi_ = false;
+  double yerel_durum_zamani_s_ = -1.0;
+  std::string yerel_durum_ = "serbest";
+  std::string yerel_taraf_ = "yok";
+  double yerel_kaydirma_m_ = 0.0;
+  double yerel_engel_s_m_ = sonsuzMesafe();
+  int son_takilma_sayisi_ = 0;
   bool yeniden_plan_istek_devam_ediyor_ = false;
   double son_yeniden_plan_zaman_s_ = -1.0;
   bool son_yeniden_plan_basarili_ = false;
@@ -175,6 +193,8 @@ class DunyaDurumu {
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_gps_;
   rclcpp::Subscription<geometry_msgs::msg::PoseArray>::SharedPtr sub_goals_;
   rclcpp::Subscription<nav_msgs::msg::Path>::SharedPtr sub_plan_;
+  rclcpp::Subscription<nav_msgs::msg::Path>::SharedPtr sub_yerel_plan_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_yerel_durum_;
   rclcpp::Subscription<vision_msgs::msg::Detection3DArray>::SharedPtr sub_isiklar_;
   rclcpp::Subscription<vision_msgs::msg::Detection3DArray>::SharedPtr sub_levhalar_;
   rclcpp::Subscription<vision_msgs::msg::Detection3DArray>::SharedPtr sub_engeller_;

@@ -70,7 +70,23 @@ inline constexpr const char* DINAMIK_ENGEL_VAR = "dinamik_engel_var";
 inline constexpr const char* DINAMIK_ENGEL_TUR = "dinamik_engel_tur";  // "yaya" | "arac" | "yok"
 inline constexpr const char* DINAMIK_ENGEL_MESAFE_M = "dinamik_engel_mesafe_m";
 inline constexpr const char* STATIK_ENGEL_MESAFE_M = "statik_engel_mesafe_m";
+inline constexpr const char* STATIK_KORIDOR_ETKIN = "statik_koridor_etkin";
+inline constexpr const char* STATIK_KORIDOR_ENGEL_MESAFE_M = "statik_koridor_engel_mesafe_m";
 inline constexpr const char* YAYA_VAR = "yaya_var";
+
+// Yerel planlama (/plan_yerel ve /planlama/yerel_durum)
+inline constexpr const char* YEREL_DURUM = "yerel_durum";  // "serbest" | "sakiniyor" | "kapali"
+inline constexpr const char* YEREL_TARAF = "yerel_taraf";  // "yok" | "sol" | "sag"
+inline constexpr const char* YEREL_KAYDIRMA_M = "yerel_kaydirma_m";
+inline constexpr const char* YEREL_ENGEL_S_M = "yerel_engel_s_m";
+inline constexpr const char* YEREL_PLAN_HAZIR = "yerel_plan_hazir";
+inline constexpr const char* YEREL_PLAN_NOKTALARI = "yerel_plan_noktalari";
+
+// Takilma algilama ve kurtarma
+inline constexpr const char* TAKILMA_SAYISI = "takilma_sayisi";
+inline constexpr const char* KURTARMA_YAPILDI = "kurtarma_yapildi";
+inline constexpr const char* TAKILMA_AKTIF = "takilma_aktif";
+inline constexpr const char* TAKILMA_KILIT = "takilma_kilit";
 
 // Planlama, rotadan sapma ve yasak bildirimi
 inline constexpr const char* PLAN_HAZIR = "plan_hazir";

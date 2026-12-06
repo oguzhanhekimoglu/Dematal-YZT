@@ -30,11 +30,13 @@
       <SubTree ID="TrafikIsigi" _autoremap="true"/>
       <!-- Oncelik 3: Lokalizasyon Baslangic Asamasi (bekleme -> yon_arama) -->
       <SubTree ID="Baslangic" _autoremap="true"/>
-      <!-- Oncelik 4: Trafik Isaret ve Isaretcilerine Uymak (Sartname s.20-22, s.30) -->
+      <!-- Oncelik 4: Takilma Algilama ve 1 Kez Geri Vites Kurtarma (A4) -->
+      <SubTree ID="Takilma" _autoremap="true"/>
+      <!-- Oncelik 5: Trafik Isaret ve Isaretcilerine Uymak (Sartname s.20-22, s.30) -->
       <SubTree ID="Levhalar" _autoremap="true"/>
-      <!-- Oncelik 5: Rotadan Sapma / Donus Kacirma Durumunda Yeniden Planlama -->
+      <!-- Oncelik 6: Rotadan Sapma / Donus Kacirma Durumunda Yeniden Planlama -->
       <SubTree ID="YenidenPlanlama" _autoremap="true"/>
-      <!-- Oncelik 6: Gorev Noktalari, Yolcu Indirme/Bindirme ve Park (Sartname s.28, s.30, s.33-34) -->
+      <!-- Oncelik 7: Gorev Noktalari, Yolcu Indirme/Bindirme ve Park (Sartname s.28, s.30, s.33-34) -->
       <SubTree ID="Gorev" _autoremap="true"/>
     </ReactiveFallback>
   </BehaviorTree>
@@ -63,9 +65,15 @@
         <Dur name="DinamikEngelDur" neden="dinamik_engel"/>
       </Sequence>
 
-      <!-- Sartname s.23-24, s.29 Statik Engelden Sakinmak: D16'da sakinma; bu adimda 6 m'de dur -->
+      <!-- C3 Yol iki yandan da kapaliysa fren mesafesinde dur -->
+      <Sequence name="StatikEngelKapaliDurKurali">
+        <StatikEngelKapaliDurmaliMi fren_ivme_ms2="2.0" pay_m="1.5"/>
+        <Dur name="StatikEngelKapaliDur" neden="statik_engel_kapali"/>
+      </Sequence>
+
+      <!-- Sartname s.23-24, s.29 Statik Engelden Sakinmak: yerel yol koridorunda olc; sakinmada acil esik 3 m -->
       <Sequence name="EngelGuvenligi">
-        <EngelYakinMi mesafe_m="6.0"/>
+        <EngelYakinMi mesafe_m="6.0" sakinma_acil_mesafe_m="3.0"/>
         <Dur name="EngelDur" neden="engel_yakin"/>
       </Sequence>
 
@@ -125,7 +133,21 @@
     </Fallback>
   </BehaviorTree>
 
-  <!-- 4. TRAFIK LEVHALARI ALT AGACI -->
+  <!-- 4. TAKILMA ALT AGACI (A4: >4s hareketsizlik -> 1 kez geri vites + yeniden plan, 2. takilmada dur) -->
+  <BehaviorTree ID="Takilma">
+    <Sequence name="TakilmaYonetimi">
+      <TakildiMi sure_s="4.0" hedef_hiz_esigi_ms="0.5" hiz_esigi_ms="0.05"/>
+      <Fallback name="TakilmaTepki">
+        <Sequence name="TakilmaKurtarmaAkisi">
+          <KurtarmaHakkiVarMi/>
+          <TakilmaKurtar name="TakilmaGeriKurtar" geri_hiz_ms="-0.8" geri_mesafe_m="1.5" max_sure_s="6.0"/>
+        </Sequence>
+        <Dur name="TakilmaDur" neden="takildi"/>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- 5. TRAFIK LEVHALARI ALT AGACI -->
   <BehaviorTree ID="Levhalar">
     <Fallback name="LevhaSecimi">
       <!-- Sartname s.7, s.30 Trafik Isareti Ihlali (-50 p): DUR levhasinda tam dur ve bekle, sonra ForceFailure ile suruse don -->
@@ -267,6 +289,12 @@
         <RotaSur name="HedefeYavasYaklas" hedef_hiz="1.8"/>
       </Sequence>
 
+      <!-- C3 Statik engel sakinma: yerel_durum == sakiniyor ise durmadan 2.0 m/s ile sakin -->
+      <Sequence name="StatikEngelSakinma">
+        <YerelDurumMi durum="sakiniyor"/>
+        <RotaSur name="StatikEngelSakinSur" hedef_hiz="2.0" neden="statik_engel_sakin"/>
+      </Sequence>
+
       <!-- Normal seyir: 3.0 m/s (~11 km/h), s.31 yuruyus hizindan hizli (mergen_kontrol ortak seyir hizi) -->
       <RotaSur name="NormalRotaSur" hedef_hiz="3.0"/>
     </Fallback>
@@ -323,6 +351,7 @@
     </Condition>
     <Condition ID="EngelYakinMi">
       <input_port name="mesafe_m" default="6.0"/>
+      <input_port name="sakinma_acil_mesafe_m" default="3.0"/>
     </Condition>
     <Condition ID="YayaVarMi"/>
     <Condition ID="KonumGuvenilirMi">
@@ -340,6 +369,19 @@
     <Condition ID="GirilmezPlanaGiriyorMu">
       <input_port name="bekleme_s" default="0.5"/>
     </Condition>
+    <Condition ID="YerelDurumMi">
+      <input_port name="durum" default="sakiniyor"/>
+    </Condition>
+    <Condition ID="StatikEngelKapaliDurmaliMi">
+      <input_port name="fren_ivme_ms2" default="2.0"/>
+      <input_port name="pay_m" default="1.5"/>
+    </Condition>
+    <Condition ID="TakildiMi">
+      <input_port name="sure_s" default="4.0"/>
+      <input_port name="hedef_hiz_esigi_ms" default="0.5"/>
+      <input_port name="hiz_esigi_ms" default="0.05"/>
+    </Condition>
+    <Condition ID="KurtarmaHakkiVarMi"/>
 
     <Action ID="RotaSur">
       <input_port name="hedef_hiz" default="3.0"/>
@@ -388,6 +430,11 @@
     <Action ID="YasakBildir">
       <input_port name="mesafe_m" default="15.0"/>
       <input_port name="tekrar_yaricap_m" default="8.0"/>
+    </Action>
+    <Action ID="TakilmaKurtar">
+      <input_port name="geri_hiz_ms" default="-0.8"/>
+      <input_port name="geri_mesafe_m" default="1.5"/>
+      <input_port name="max_sure_s" default="6.0"/>
     </Action>
   </TreeNodesModel>
 

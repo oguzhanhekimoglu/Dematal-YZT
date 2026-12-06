@@ -11,7 +11,7 @@ from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.node import Node
 
-from mergen_kontrol.hiz_pid import HizPID, aci_to_steer
+from mergen_kontrol.hiz_pid import HizPID, aci_to_steer, yonlu_hiz_hesapla
 
 
 class GazeboAdaptor(Node):
@@ -50,6 +50,7 @@ class GazeboAdaptor(Node):
         self.mevcut_hiz = 0.0
         self.hedef_aci = 0.0
         self.hedef_hiz = 0.0
+        self.onceki_geri = False
         self.son_cmd_t = None
         self.son_tick_t = None
 
@@ -68,7 +69,7 @@ class GazeboAdaptor(Node):
 
     def on_komut(self, msg: AckermannDriveStamped):
         self.hedef_aci = float(msg.drive.steering_angle)
-        self.hedef_hiz = max(0.0, float(msg.drive.speed))
+        self.hedef_hiz = float(msg.drive.speed)
         now_s = self._sim_now_s()
         if now_s > 0.0:
             self.son_cmd_t = now_s
@@ -96,16 +97,21 @@ class GazeboAdaptor(Node):
 
         if komut_yok:
             self.hiz_pid.sifirla()
+            self.onceki_geri = False
             m.throttle = 0.0
             m.brake = 1.0
             m.steer = 0.0
-        elif self.hedef_hiz <= 0.0:
+        elif abs(self.hedef_hiz) <= 1e-3:
             self.hiz_pid.sifirla()
+            self.onceki_geri = False
             m.throttle = 0.0
             m.brake = 1.0
             m.steer = aci_to_steer(self.hedef_aci, self.max_steer_rad, ters_isaret=False)
         else:
-            thr, brk = self.hiz_pid.hesapla(self.hedef_hiz, self.mevcut_hiz, dt)
+            thr, brk, geri, self.onceki_geri = yonlu_hiz_hesapla(
+                self.hiz_pid, self.hedef_hiz, self.mevcut_hiz, dt, self.onceki_geri
+            )
+            m.shift_gears = CartControl.REVERSE if geri else CartControl.FORWARD
             m.throttle = float(thr)
             m.brake = float(brk)
             m.steer = aci_to_steer(self.hedef_aci, self.max_steer_rad, ters_isaret=False)

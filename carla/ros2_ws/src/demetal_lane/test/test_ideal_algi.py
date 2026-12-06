@@ -18,6 +18,8 @@ from demetal_lane.ideal_algi import (  # noqa: E402
     carla_isik_durumu,
     carla_levha_sinifi,
     dunya_to_base_link,
+    engelleri_ayristir,
+    enu_to_carla_pose,
     gt_mesajlari_olustur,
 )
 
@@ -70,7 +72,7 @@ class _Wp:
 
 
 class _Actor:
-    def __init__(self, aid, tid, tf, bb=None, state=None, stop_wps=None, parent=None):
+    def __init__(self, aid, tid, tf, bb=None, state=None, stop_wps=None, parent=None, vel=None):
         self.id = aid
         self.type_id = tid
         self._tf = tf
@@ -78,12 +80,16 @@ class _Actor:
         self.state = state
         self._stop_wps = stop_wps or []
         self.parent = parent
+        self._vel = vel
 
     def get_transform(self):
         return self._tf
 
     def get_stop_waypoints(self):
         return self._stop_wps
+
+    def get_velocity(self):
+        return self._vel if self._vel is not None else _Loc(0.0, 0.0, 0.0)
 
 
 class _World:
@@ -148,3 +154,38 @@ def test_gt_mesajlari_50m_ve_yon_filtresi():
     assert len(engeller.detections) == 1
     assert engeller.detections[0].results[0].hypothesis.class_id == 'yaya'
     assert math.isclose(engeller.detections[0].bbox.size.z, 1.7, abs_tol=1e-6)
+
+
+def test_park_etmis_arac_statik_ve_test_engeller_enu():
+    assert carla_engel_sinifi('vehicle.tesla.model3', hiz_ms=0.0) == 'statik'
+    assert carla_engel_sinifi('vehicle.tesla.model3', hiz_ms=0.25) == 'statik'
+    assert carla_engel_sinifi('vehicle.tesla.model3', hiz_ms=0.5) == 'arac'
+
+    ego = _Actor(1, 'vehicle.demetal.robotaksi', _Tf(_Loc(0.0, 0.0, 0.0), _Rot(0.0)))
+    park_arac = _Actor(10, 'vehicle.tesla.model3', _Tf(_Loc(12.0, 0.0, 0.0)), _BB(2.0, 0.9, 0.75), vel=_Loc(0.05, 0.0, 0.0))
+    giden_arac = _Actor(11, 'vehicle.audi.a2', _Tf(_Loc(20.0, 0.0, 0.0)), _BB(2.0, 0.9, 0.75), vel=_Loc(3.0, 0.0, 0.0))
+    bariyer = _Actor(12, 'static.prop.streetbarrier', _Tf(_Loc(8.0, 0.0, 0.0)), _BB(0.4, 0.8, 0.5))
+
+    world = _World([ego, park_arac, giden_arac, bariyer])
+    stamp = TimeMsg(sec=10, nanosec=0)
+    _, _, engeller = gt_mesajlari_olustur(world, ego, (0.0, 0.0, 0.0), stamp, max_mesafe_m=50.0)
+    assert len(engeller.detections) == 3
+    by_id = {d.id.split('|')[0]: d for d in engeller.detections}
+    assert by_id['10'].results[0].hypothesis.class_id == 'statik'
+    assert '|v=0.05' in by_id['10'].id
+    assert by_id['11'].results[0].hypothesis.class_id == 'arac'
+    assert '|v=3.00' in by_id['11'].id
+    assert by_id['12'].results[0].hypothesis.class_id == 'statik'
+
+    # ENU -> CARLA donusum testi
+    cx, cy, cyaw = enu_to_carla_pose(10.0, 25.0, 90.0)
+    assert math.isclose(cx, 10.0)
+    assert math.isclose(cy, -25.0)
+    assert math.isclose(cyaw, -90.0)
+
+    parsed = engelleri_ayristir('10.0, 25.0, 90, arac; -5.5, 3.0, 0, bariyer; 1, 2, -45, koni')
+    assert len(parsed) == 3
+    assert parsed[0]['tur'] == 'arac' and math.isclose(parsed[0]['carla_y'], -25.0)
+    assert parsed[1]['tur'] == 'bariyer'
+    assert parsed[2]['tur'] == 'koni' and math.isclose(parsed[2]['carla_yaw_deg'], 45.0)
+    assert engelleri_ayristir('') == []

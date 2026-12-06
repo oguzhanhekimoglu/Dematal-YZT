@@ -81,6 +81,17 @@ def _dugum_olustur(context):
     serit_guven_esik = float(LaunchConfiguration('serit_guven_esik').perform(context))
     serit_zaman_asimi_s = float(LaunchConfiguration('serit_zaman_asimi_s').perform(context))
     hibrit_max_fark_deg = float(LaunchConfiguration('hibrit_max_fark_deg').perform(context))
+    yerel_planlama = LaunchConfiguration('yerel_planlama').perform(context).lower() in ('true', '1')
+    algi_kaynagi = LaunchConfiguration('algi_kaynagi').perform(context).strip().lower()
+    if algi_kaynagi not in ('gercek', 'gt'):
+        raise RuntimeError(f"Gecersiz algi_kaynagi: {algi_kaynagi!r} (beklenen: gercek | gt)")
+    engel_topic = LaunchConfiguration('engel_topic').perform(context).strip()
+    if engel_topic in ('', 'auto'):
+        # davranis_agaci ile ayni secim: gt -> CARLA ideal algi (/algi/gt/*), gercek -> /algi/*
+        engel_topic = '/algi/gt/engeller' if algi_kaynagi == 'gt' else '/algi/engeller'
+    plan_topic = LaunchConfiguration('plan_topic').perform(context).strip()
+    if plan_topic in ('', 'auto'):
+        plan_topic = '/plan_yerel' if yerel_planlama else '/plan'
 
     dugumler = [
         Node(
@@ -98,6 +109,21 @@ def _dugum_olustur(context):
             }],
         ),
     ]
+
+    if yerel_planlama:
+        dugumler.append(
+            Node(
+                package='mergen_planlama',
+                executable='yerel_planlayici.py',
+                name='yerel_planlayici',
+                output='screen',
+                parameters=[{
+                    'use_sim_time': use_sim_time,
+                    'konum_topic': konum_topic,
+                    'engel_topic': engel_topic,
+                }],
+            )
+        )
 
     if sim == 'gazebo':
         dugumler.append(
@@ -123,6 +149,7 @@ def _dugum_olustur(context):
             parameters=[{
                 'use_sim_time': use_sim_time,
                 'konum_topic': konum_topic,
+                'plan_topic': plan_topic,
                 'dingil_m': dingil_param,
                 'varsayilan_hiz': varsayilan_hiz,
                 'surus_kaynagi': surus_kaynagi,
@@ -217,6 +244,26 @@ def generate_launch_description():
             'hibrit_max_fark_deg',
             default_value='12.0',
             description='hibrit modda serit ile rota arasindaki azami aci farki (deg)',
+        ),
+        DeclareLaunchArgument(
+            'yerel_planlama',
+            default_value='true',
+            description='true -> yerel_planlayici.py (/plan_yerel) dugumunu baslat',
+        ),
+        DeclareLaunchArgument(
+            'engel_topic',
+            default_value='auto',
+            description='yerel_planlayici engel algi topic (auto: algi_kaynagi\'na gore; elle /algi/engeller | /algi/gt/engeller)',
+        ),
+        DeclareLaunchArgument(
+            'algi_kaynagi',
+            default_value='gercek',
+            description='gercek -> /algi/engeller, gt -> CARLA ideal algi /algi/gt/engeller (davranis_agaci ile ayni verin)',
+        ),
+        DeclareLaunchArgument(
+            'plan_topic',
+            default_value='auto',
+            description='yol_takip izlenecek Path topic (auto: yerel_planlama ise /plan_yerel, degilse /plan)',
         ),
         OpaqueFunction(function=_dugum_olustur),
     ])

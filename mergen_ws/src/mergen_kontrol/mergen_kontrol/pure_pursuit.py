@@ -50,8 +50,12 @@ class PurePursuitKontrolcu:
         if dingil_m > 0.0:
             self.L = float(dingil_m)
 
-    def rota_guncelle(self, xy, yaw=None):
-        """Yeni yol noktalarini yukler (xy: Nx2 metre, yaw: N radyan veya None)."""
+    def rota_guncelle(self, xy, yaw=None, x=None, y=None, yaw_rad=None):
+        """Yeni yol noktalarini yukler (xy: Nx2 metre, yaw: N radyan veya None).
+
+        x, y (ve istege bagli yaw_rad) verilirse ilerleme indeksi self.i sifir yerine
+        aracin konumundaki en yakin ileri noktaya oturtulur (kaydirilmis yolda titremeyi onler).
+        """
         pts = np.asarray(xy, dtype=float)
         if pts.ndim != 2 or pts.shape[0] == 0 or pts.shape[1] < 2:
             self.xy = np.zeros((0, 2), dtype=float)
@@ -91,11 +95,34 @@ class PurePursuitKontrolcu:
             self.yaw = np.asarray(yaw, dtype=float).copy()
 
         self.kappa = self._egrilik()
-        self.i = 0
+        if x is not None and y is not None:
+            self.i = self._en_yakin_ileri_indeks(float(x), float(y), yaw_rad)
+        else:
+            self.i = 0
         self.bitti = False
-        self.hedef_xy = (float(self.xy[0, 0]), float(self.xy[0, 1]))
-        self.kalan = self.uzunluk
+        self.hedef_xy = (float(self.xy[self.i, 0]), float(self.xy[self.i, 1]))
+        self.kalan = self.uzunluk - float(self.s[self.i])
         self.yanal_hata = 0.0
+
+    def _en_yakin_ileri_indeks(self, x: float, y: float, yaw_rad=None) -> int:
+        """Aracin konumuna en yakin, yon uyumlu ileri nokta indeksini bulur."""
+        dx = self.xy[:, 0] - x
+        dy = self.xy[:, 1] - y
+        d = np.hypot(dx, dy)
+        if yaw_rad is None:
+            return int(np.argmin(d))
+        yr = float(yaw_rad)
+        dyaw = np.abs(np.arctan2(np.sin(self.yaw - yr), np.cos(self.yaw - yr)))
+        yon_uyumlu = dyaw <= math.radians(75.0)
+        ileri_proj = dx * math.cos(yr) + dy * math.sin(yr)
+        ileri_uyumlu = yon_uyumlu & (ileri_proj >= -0.5)
+        if np.any(ileri_uyumlu):
+            aday = np.where(ileri_uyumlu)[0]
+            return int(aday[int(np.argmin(d[aday]))])
+        if np.any(yon_uyumlu):
+            aday = np.where(yon_uyumlu)[0]
+            return int(aday[int(np.argmin(d[aday]))])
+        return int(np.argmin(d))
 
     def _egrilik(self):
         """Her nokta icin |egrilik| (1/m), +-3 m'lik yonelim farkindan."""

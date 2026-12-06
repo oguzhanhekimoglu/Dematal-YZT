@@ -44,6 +44,9 @@ class YolTakipDugumu(Node):
     def __init__(self):
         super().__init__('yol_takip')
         self.declare_parameter('konum_topic', '/odometry/global')
+        self.declare_parameter('plan_topic', '/plan_yerel')
+        self.declare_parameter('yedek_plan_topic', '/plan')
+        self.declare_parameter('yerel_plan_zaman_asimi_s', 1.0)
         self.declare_parameter(
             'dingil_m', 'auto', ParameterDescriptor(dynamic_typing=True)
         )
@@ -65,6 +68,9 @@ class YolTakipDugumu(Node):
 
         p = lambda ad: self.get_parameter(ad).value
         self.konum_topic = str(p('konum_topic'))
+        self.plan_topic = str(p('plan_topic')).strip() or '/plan_yerel'
+        self.yedek_plan_topic = str(p('yedek_plan_topic')).strip()
+        self.yerel_plan_timeout = max(0.1, float(p('yerel_plan_zaman_asimi_s')))
         self.kontrol_hz = max(1.0, float(p('kontrol_hz')))
         self.odom_timeout = float(p('odom_zaman_asimi_s'))
         self.karar_timeout = float(p('karar_zaman_asimi_s'))
@@ -94,6 +100,11 @@ class YolTakipDugumu(Node):
         )
 
         self.plan_frame = None
+        self._yerel_plan_msg = None
+        self._yerel_plan_t = -1.0
+        self._yedek_plan_msg = None
+        self._yedek_plan_t = -1.0
+        self._aktif_yedek = False
         self.odom_msg = None
         self.odom_t = -1.0
         self.child_frame_uyari = False
@@ -116,7 +127,9 @@ class YolTakipDugumu(Node):
         self.komut_pub = self.create_publisher(AckermannDriveStamped, '/arac/komut', 10)
         self.durum_pub = self.create_publisher(String, '/kontrol/durum', 10)
 
-        self.create_subscription(Path, '/plan', self.on_plan, LATCHED)
+        self.create_subscription(Path, self.plan_topic, self.on_yerel_plan, LATCHED)
+        if self.yedek_plan_topic and self.yedek_plan_topic != self.plan_topic:
+            self.create_subscription(Path, self.yedek_plan_topic, self.on_yedek_plan, LATCHED)
         self.create_subscription(Odometry, self.konum_topic, self.on_odom, 20)
         self.create_subscription(String, '/karar/komut', self.on_karar, 10)
         self.create_subscription(String, '/serit/durum', self.on_serit_durum, 10)
@@ -128,9 +141,9 @@ class YolTakipDugumu(Node):
         self.add_on_set_parameters_callback(self.on_params)
         self.create_timer(1.0 / self.kontrol_hz, self.tick)
         self.get_logger().info(
-            'yol_takip hazir: kaynak=%s, konum=%s, dingil=%s (%.2f m), varsayilan_hiz=%.2f m/s, %.1f Hz'
-            % (self.surus_kaynagi, self.konum_topic, 'auto' if self.dingil_oto else 'sabit',
-               self.pp.L, self.pp.varsayilan_hiz, self.kontrol_hz)
+            'yol_takip hazir: plan=%s (yedek=%s), kaynak=%s, konum=%s, dingil=%s (%.2f m), varsayilan_hiz=%.2f m/s, %.1f Hz'
+            % (self.plan_topic, self.yedek_plan_topic or '-', self.surus_kaynagi, self.konum_topic,
+               'auto' if self.dingil_oto else 'sabit', self.pp.L, self.pp.varsayilan_hiz, self.kontrol_hz)
         )
 
     def _sim_now_s(self) -> float:
@@ -146,6 +159,46 @@ class YolTakipDugumu(Node):
             if yeni_l > 0.0:
                 self.pp.dingil_ayarla(yeni_l)
                 self.get_logger().info('Arac olculerinden dingil_m=%.3f m alindi' % yeni_l)
+
+    def on_yerel_plan(self, msg: Path):
+        self._yerel_plan_msg = msg
+        now_s = self._sim_now_s()
+        if now_s > 0.0:
+            self._yerel_plan_t = now_s
+        if self._aktif_yedek:
+            self._aktif_yedek = False
+            self.get_logger().info('%s geri geldi — yerel plana geciliyor' % self.plan_topic)
+        self.on_plan(msg)
+
+    def on_yedek_plan(self, msg: Path):
+        self._yedek_plan_msg = msg
+        now_s = self._sim_now_s()
+        if now_s > 0.0 and self._yedek_plan_t < 0.0:
+            self._yedek_plan_t = now_s
+        if self._aktif_yedek:
+            self.on_plan(msg)
+
+    def _mevcut_poz_frame(self, hedef_frame: str):
+        if self.odom_msg is None:
+            return None, None, None
+        odom = self.odom_msg
+        odom_frame = odom.header.frame_id or hedef_frame
+        p = odom.pose.pose.position
+        q = odom.pose.pose.orientation
+        if odom_frame == hedef_frame:
+            return float(p.x), float(p.y), quat_to_yaw(float(q.x), float(q.y), float(q.z), float(q.w))
+        try:
+            tf = self.tf_buffer.lookup_transform(hedef_frame, odom_frame, rclpy.time.Time())
+        except TransformException:
+            return None, None, None
+        tr = tf.transform.translation
+        rot = tf.transform.rotation
+        return pose_donustur(
+            float(p.x), float(p.y), float(p.z),
+            float(q.x), float(q.y), float(q.z), float(q.w),
+            float(tr.x), float(tr.y), float(tr.z),
+            float(rot.x), float(rot.y), float(rot.z), float(rot.w),
+        )
 
     def on_plan(self, msg: Path):
         n = len(msg.poses)
@@ -171,10 +224,11 @@ class YolTakipDugumu(Node):
             return  # ayni plan tekrar geldi: rota ilerlemesini sifirlama (kesisen rotada geri sapma olur)
         self._son_plan_xy = xy
         self.plan_frame = yeni_frame
-        self.pp.rota_guncelle(xy, yaw=None if hepsi_birim else yaws)
+        ax, ay, ayaw = self._mevcut_poz_frame(self.plan_frame)
+        self.pp.rota_guncelle(xy, yaw=None if hepsi_birim else yaws, x=ax, y=ay, yaw_rad=ayaw)
         self.get_logger().info(
-            '/plan guncellendi: %d nokta, uzunluk %.1f m, cerceve=%s'
-            % (n, self.pp.uzunluk, self.plan_frame)
+            'Plan guncellendi: %d nokta, uzunluk %.1f m, cerceve=%s (i=%d)'
+            % (n, self.pp.uzunluk, self.plan_frame, self.pp.i)
         )
 
     def on_odom(self, msg: Odometry):
@@ -195,7 +249,7 @@ class YolTakipDugumu(Node):
             return
         self.karar_mod = str(d.get('mod', '')).strip().lower()
         self.karar_neden = str(d.get('neden', '')).strip().lower()
-        self.karar_hiz = max(0.0, float(d.get('hedef_hiz', 0.0)))
+        self.karar_hiz = float(d.get('hedef_hiz', 0.0))
         self.karar_alindi = True
         now_s = self._sim_now_s()
         if now_s > 0.0:
@@ -280,6 +334,8 @@ class YolTakipDugumu(Node):
             return True, 0.0
         if self.karar_mod == 'dur':
             return True, 0.0
+        if self.karar_mod == 'geri' or self.karar_hiz < 0.0:
+            return False, self.karar_hiz if self.karar_hiz < 0.0 else -0.8
         return False, self.karar_hiz
 
     def _durum_olustur(self, now_s: float, kaynak: str, aci_rad: float, v_hedef: float, temel=None, w=None):
@@ -310,7 +366,7 @@ class YolTakipDugumu(Node):
         cmd.header.stamp = stamp_msg
         cmd.header.frame_id = 'base_link'
         cmd.drive.steering_angle = float(aci_rad)
-        cmd.drive.speed = max(0.0, float(hiz))
+        cmd.drive.speed = float(hiz)
         cmd.drive.acceleration = 0.0
         self.komut_pub.publish(cmd)
         self.durum_pub.publish(String(data=json.dumps(durum, ensure_ascii=False)))
@@ -323,6 +379,31 @@ class YolTakipDugumu(Node):
         stamp_msg = now_ros.to_msg()
 
         dur_karar, hedef_hiz_ust = self._karar_degerlendir(now_s)
+
+        if not dur_karar and (self.karar_mod == 'geri' or (hedef_hiz_ust is not None and hedef_hiz_ust < 0.0)):
+            v_geri = hedef_hiz_ust if (hedef_hiz_ust is not None and hedef_hiz_ust < 0.0) else -0.8
+            durum = self._durum_olustur(now_s, 'geri (takilma kurtarma)', 0.0, v_geri,
+                                        temel={'durum': 'geri'})
+            self._komut_yayinla(stamp_msg, 0.0, v_geri, durum)
+            return
+
+        if (
+            self.yedek_plan_topic
+            and self.yedek_plan_topic != self.plan_topic
+            and self._yedek_plan_msg is not None
+        ):
+            yerel_bayat = (
+                (self._yerel_plan_t >= 0.0 and (now_s - self._yerel_plan_t) > self.yerel_plan_timeout)
+                or (self._yerel_plan_t < 0.0 and self._yedek_plan_t >= 0.0
+                    and (now_s - self._yedek_plan_t) > self.yerel_plan_timeout)
+            )
+            if yerel_bayat and not self._aktif_yedek:
+                self._aktif_yedek = True
+                self.get_logger().warn(
+                    '%s %.2f s gelmedi -> yedek %s planina dusuldu'
+                    % (self.plan_topic, self.yerel_plan_timeout, self.yedek_plan_topic)
+                )
+                self.on_plan(self._yedek_plan_msg)
 
         if self.surus_kaynagi == 'serit':
             serit_gecerli, serit_yas = self._serit_yas(now_s)
