@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""(Arkadasin panelinden, carla/panel -> carla/kokpit 06.12.2026) Ortak sabitler ve yardımcıları (yollar, ayarlar, araçlar, senaryo şablonu)."""
+"""(Arkadasin panelinden, carla/panel -> kokpit 06.12.2026) Ortak sabitler ve yardımcıları (yollar, ayarlar, araçlar, senaryo şablonu)."""
 import json
 import os
 
-KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PANEL = os.path.join(KOK, 'kokpit')        # 06.12.2026: arkadasin panelinden kokpite tasindi
+PANEL = os.path.dirname(os.path.abspath(__file__))
+KOK = os.path.join(os.path.dirname(PANEL), 'carla')
 SENARYOLAR = os.path.join(KOK, 'senaryolar')
 KAYITLAR = os.path.join(KOK, 'veri', 'kayitlar')
 ONBELLEK = os.path.join(PANEL, 'onbellek')
@@ -52,3 +52,21 @@ def sunucu_durumu():
 
 def yaw_norm(a):
     return (a + 180.0) % 360.0 - 180.0
+
+
+def _rota_modulu():
+    try:
+        from demetal_lane import rota
+        return rota
+    except ImportError:
+        import importlib.util
+        yol = os.path.join(KOK, 'ros2_ws', 'src', 'demetal_lane', 'demetal_lane', 'rota.py')
+        spec = importlib.util.spec_from_file_location('demetal_lane_rota', yol)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+
+def geojson_carla_noktalari(yol):
+    """GEOJSON nokta koordinatlarini demetal_lane/rota.py ile CARLA (x, y) cercevesinde dondurur."""
+    return {ad: (x, y) for ad, x, y, _yaw in _rota_modulu().geojson_oku(yol, uyari=lambda _m: None)}

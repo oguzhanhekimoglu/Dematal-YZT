@@ -17,7 +17,8 @@ ACIK = {
     'zemin': QtGui.QColor('#f7f9fb'), 'izgara': QtGui.QColor('#e9edf1'), 'yol': QtGui.QColor('#dde2e8'),
     'yol_orta': QtGui.QColor('#ffffff'), 'yazi': QtGui.QColor('#1f2328'), 'soluk': QtGui.QColor('#6e7781'),
     'rota': QtGui.QColor(130, 80, 223, 90), 'gercek': QtGui.QColor('#1a7f37'), 'vslam': QtGui.QColor('#2563eb'),
-    'ekf': QtGui.QColor('#d4620a'), 'kutu': QtGui.QColor(255, 255, 255, 235), 'cerceve': QtGui.QColor('#d0d7de'),
+    'gz_vslam': QtGui.QColor('#7c3aed'), 'ekf': QtGui.QColor('#d4620a'),
+    'kutu': QtGui.QColor(255, 255, 255, 235), 'cerceve': QtGui.QColor('#d0d7de'),
 }
 YOL_ONBELLEGI = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'onbellek', 'harita_gebze.json')
 
@@ -129,6 +130,9 @@ class SeritEkrani(Ekran):
     def paintEvent(self, _e):
         p = QtGui.QPainter(self)
         p.fillRect(self.rect(), RENK['zemin'])
+        if self.v.sim_turu == 'gazebo':
+            self.bos_ciz(p, 'Şerit algılama\n\nYalnız CARLA: şerit algılama ve denetleyicileri CARLA köprüsüne bağlıdır.')
+            return
         if self.resim is None:
             self.bos_ciz(p)
             return
@@ -225,8 +229,10 @@ class KusbakisiEkrani(Ekran):
     def sifirla(self):
         with self.v.lock:
             self.v.gt.clear()
+            self.v.gz_gt.clear()
             self.v.vslam.sifirla()
             self.v.ekf.sifirla()
+            self.v.gz_ekf_sifirla()
         self.update()
 
     def guncelle(self):
@@ -275,10 +281,93 @@ class KusbakisiEkrani(Ekran):
         p.setBrush(QtCore.Qt.NoBrush)
         p.drawPath(yol)
 
+    def _izgara_ciz(self, p, cx, cy, yw, yh):
+        p.setPen(QtGui.QPen(ACIK['izgara'], 1))
+        adim = 10.0 if self.olcek > 2 else 50.0
+        x = math.floor((cx - yw) / adim) * adim
+        while x < cx + yw:
+            p.drawLine(self.ekrana(x, cy - yh), self.ekrana(x, cy + yh))
+            x += adim
+        y = math.floor((cy - yh) / adim) * adim
+        while y < cy + yh:
+            p.drawLine(self.ekrana(cx - yw, y), self.ekrana(cx + yw, y))
+            y += adim
+
+    def _olcek_ciz(self, p):
+        m = 10.0 if self.olcek > 2 else 50.0
+        x0, y0 = 16, self.height() - 18
+        p.setPen(QtGui.QPen(ACIK['yazi'], 2))
+        p.drawLine(QtCore.QPointF(x0, y0), QtCore.QPointF(x0 + m * self.olcek, y0))
+        f = p.font()
+        f.setPointSize(8)
+        p.setFont(f)
+        p.drawText(QtCore.QPointF(x0, y0 - 5), '%.0f m' % m)
+        p.setPen(ACIK['soluk'])
+        p.drawText(self.rect().adjusted(0, 0, -10, -8), QtCore.Qt.AlignRight | QtCore.Qt.AlignBottom,
+                   'fare tekerleği: yakınlaş · sürükle: kaydır · çift tık: araca dön' +
+                   ('' if self.takip else '   (araç takibi kapalı)'))
+
     def paintEvent(self, _e):
         p = QtGui.QPainter(self)
         p.setRenderHint(QtGui.QPainter.Antialiasing)
         p.fillRect(self.rect(), ACIK['zemin'])
+        if self.v.sim_turu == 'gazebo':
+            with self.v.lock:
+                gt = [(a[1], a[2]) for a in self.v.gz_gt]
+                arac = self.v.gz_gt[-1] if self.v.gz_gt else None
+                yerel = list(self.v.gz_ekf_yerel.noktalar)
+                yerel_hata, yerel_son = self.v.gz_ekf_yerel.hata, self.v.gz_ekf_yerel.son
+                glob = list(self.v.gz_ekf_global.noktalar)
+                glob_hata, glob_son = self.v.gz_ekf_global.hata, self.v.gz_ekf_global.son
+                glob_ham_hata = self.v.gz_ekf_global_ham_hata
+                glob_hizali = self.v.gz_ekf_global_hizali
+                vs = list(self.v.vslam.noktalar)
+                vs_hata, vs_son = self.v.vslam.hata, self.v.vslam.son
+                yerel_acik = self.v.taze('gz_ekf_yerel')
+                glob_acik = self.v.taze('gz_ekf_global')
+                vs_acik = self.v.taze('vslam')
+            if arac is None:
+                self.bos_ciz_acik(p, 'Araç henüz yok.\n"Başlarken" sayfasından Gazebo simülatörünü aç.')
+                return
+            if self.takip or self.merkez is None:
+                self.merkez = (arac[1], arac[2])
+            cx, cy = self.merkez
+            yw, yh = self.width() / self.olcek / 2, self.height() / self.olcek / 2
+            self._izgara_ciz(p, cx, cy, yw, yh)
+            self._cizgi(p, yerel, ACIK['vslam'], 2.2)
+            self._cizgi(p, glob, ACIK['ekf'], 2.2)
+            self._cizgi(p, vs, ACIK['gz_vslam'], 2.2)
+            self._cizgi(p, gt, ACIK['gercek'], 2.2)
+            for son, renk, acik_mi in ((yerel_son, ACIK['vslam'], yerel_acik),
+                                       (glob_son, ACIK['ekf'], glob_acik),
+                                       (vs_son, ACIK['gz_vslam'], vs_acik)):
+                if son and acik_mi:
+                    p.setPen(QtGui.QPen(QtGui.QColor('white'), 1.5))
+                    p.setBrush(renk)
+                    p.drawEllipse(self.ekrana(son[1], son[2]), 5, 5)
+            self._arac(p, arac[1], arac[2], arac[3])
+            ham_yazi = '%.2f m' % glob_ham_hata if glob_ham_hata is not None else '—'
+            if glob_acik:
+                if glob_hizali and glob_hata is not None:
+                    glob_yazi = 'hizalanmış %.2f m · ham %s' % (glob_hata, ham_yazi)
+                else:
+                    glob_yazi = 'ham %s (datum/hizalama bekleniyor)' % ham_yazi
+            else:
+                glob_yazi = '(kapalı)'
+            satir = [
+                ('▬  gerçek konum (Gazebo · world)', ACIK['gercek']),
+                ('x = %.2f m · y = %.2f m · yön = %+.1f°' % (arac[1], arac[2], math.degrees(arac[3])), ACIK['yazi']),
+                ('▬  VSLAM (stereo VO)   %s' % (
+                    'hata %.2f m' % vs_hata if vs_acik and vs_hata is not None else '(kapalı)'),
+                 ACIK['gz_vslam']),
+                ('▬  Yerel EKF (teker+IMU)   %s' % (
+                    'hata %.2f m' % yerel_hata if yerel_acik and yerel_hata is not None else '(kapalı)'),
+                 ACIK['vslam']),
+                ('▬  Global EKF (GPS)   %s' % glob_yazi, ACIK['ekf']),
+            ]
+            yazi_kutusu(p, 10, 10, satir, acik=True)
+            self._olcek_ciz(p)
+            return
         with self.v.lock:
             gt = [(a[1], a[2]) for a in self.v.gt]
             arac = self.v.gt[-1] if self.v.gt else None
@@ -297,17 +386,7 @@ class KusbakisiEkrani(Ekran):
             self.merkez = (arac[1], arac[2]) if arac else tuple(rota[0])
         cx, cy = self.merkez
         yw, yh = self.width() / self.olcek / 2, self.height() / self.olcek / 2
-        # izgara (10 m / 50 m)
-        p.setPen(QtGui.QPen(ACIK['izgara'], 1))
-        adim = 10.0 if self.olcek > 2 else 50.0
-        x = math.floor((cx - yw) / adim) * adim
-        while x < cx + yw:
-            p.drawLine(self.ekrana(x, cy - yh), self.ekrana(x, cy + yh))
-            x += adim
-        y = math.floor((cy - yh) / adim) * adim
-        while y < cy + yh:
-            p.drawLine(self.ekrana(cx - yw, y), self.ekrana(cx + yw, y))
-            y += adim
+        self._izgara_ciz(p, cx, cy, yw, yh)
         # yollar (CARLA haritasi)
         for renk, kalinlik_k in ((ACIK['yol'], 1.0), (ACIK['yol_orta'], 0.0)):
             for x1, y1, x2, y2, g in self.yollar:
@@ -340,26 +419,15 @@ class KusbakisiEkrani(Ekran):
                 wp.get('kalan_m', 0), wp.get('yanal_hata_m', 0), ' · TAMAMLANDI' if wp.get('bitti') else ''),
                 ACIK['yazi']))
         yazi_kutusu(p, 10, 10, satir, acik=True)
-        # olcek cubugu
-        m = 10.0 if self.olcek > 2 else 50.0
-        x0, y0 = 16, self.height() - 18
-        p.setPen(QtGui.QPen(ACIK['yazi'], 2))
-        p.drawLine(QtCore.QPointF(x0, y0), QtCore.QPointF(x0 + m * self.olcek, y0))
-        f = p.font()
-        f.setPointSize(8)
-        p.setFont(f)
-        p.drawText(QtCore.QPointF(x0, y0 - 5), '%.0f m' % m)
-        p.setPen(ACIK['soluk'])
-        p.drawText(self.rect().adjusted(0, 0, -10, -8), QtCore.Qt.AlignRight | QtCore.Qt.AlignBottom,
-                   'fare tekerleği: yakınlaş · sürükle: kaydır · çift tık: araca dön' +
-                   ('' if self.takip else '   (araç takibi kapalı)'))
+        self._olcek_ciz(p)
 
-    def bos_ciz_acik(self, p):
+    def bos_ciz_acik(self, p, metin=None):
         p.setPen(ACIK['soluk'])
         f = p.font()
         f.setPointSize(11)
         p.setFont(f)
-        p.drawText(self.rect().adjusted(20, 20, -20, -20), QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap, self.ipucu)
+        p.drawText(self.rect().adjusted(20, 20, -20, -20), QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap,
+                   metin or self.ipucu)
 
     def _arac(self, p, x, y, th):
         """Arac oku; uzaktayken de gorunsun diye en az ~9 px."""

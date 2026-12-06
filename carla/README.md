@@ -7,7 +7,7 @@ Parkur: TEKNOFEST yarışma alanı, Bilişim Vadisi / Gebze ("Gebze v3" haritas�
 | Dosya | Ne |
 |---|---|
 | `demetal_sim_kurulum_v1.tar.gz.md5` | Arşivin doğrulama özeti |
-| **`kokpit.sh`, `kokpit/`** | **Bizim kokpit (06.12.2026, sürüm 2: aydınlık, sayfalı, arkadaşın panelinin tüm özellikleri + Rota + Şerit) — günlük kullanım buradan.** Aşağıda "Kokpit" |
+| `../kokpit.sh`, `../kokpit/` | **Kokpit** (repo köküne taşındı; CARLA + Gazebo tek arayüzü) — bkz. [`kokpit/README.md`](../kokpit/README.md) |
 | `calistir.sh` | ROS köprüsü başlatıcı (Humble). Kokpit bunu çağırır; elle de çalışır |
 | `sim/` | Sunucu başlat/durdur (`sim_baslat.py`), `ayarlar.json` |
 | `ros2_ws/src/demetal_lane` | Köprü, waypoint (Pure Pursuit), şerit takibi (Humble uyarlaması) |
@@ -20,55 +20,13 @@ Parkur: TEKNOFEST yarışma alanı, Bilişim Vadisi / Gebze ("Gebze v3" haritas�
 Doğrulama: `cd ~/Desktop/Dematal-YZT-arsiv/carla && md5sum -c *.md5`
 
 **Temizlik (06.12.2026):** arkadaşın paneli (`panel.sh`, `panel/panel.py`) kaldırıldı; kokpitin kullandığı dosyaları
-(`harita.py`, `carla_baglanti.py`, `ortak.py`, `gorseller/`, `onbellek/`) `kokpit/`'e taşındı. Eski panel gerekirse git
+(`harita.py`, `carla_baglanti.py`, `ortak.py`, `gorseller/`, `onbellek/`) `kokpit/`'e taşındı (daha sonra repo köküne: [`../kokpit/`](../kokpit/)). Eski panel gerekirse git
 geçmişinde (`b355168`). Arkadaşın Foxy dönemi belgeleri (`paket_README.md`, `KURULUM_NOTLARI.md`) arşivde:
 `~/Desktop/Dematal-YZT-arsiv/carla/foxy_belgeleri/`. Bu klasörde güncel olan belge **bu README**.
 
-## Kokpit (06.12.2026, sürüm 2)
-```bash
-carla/kokpit.sh
-```
-Aydınlık tema, solda sayfalar. Arkadaşın panelindeki her özellik burada (eşleme tablosu aşağıda); hiç bilmeyen biri
-"Başlarken → Hepsini sırayla aç → Sürüş → Rota + Şerit" ile aracı yürütebilir. Her öğenin yanında **i** düğmesi
-ne olduğunu anlatır; **Yardım** sayfası kullanım, sözlük ve sorun çözme.
-
-| Sayfa | İçerik |
-|---|---|
-| **Başlarken** | 1 Simülatör (hava, grafik kalitesi, ekransız, gelişmiş: adres/port) · 2 Araç (Demetal / Bee1 görselli seçim, başlangıç, sensör takımı, RViz'i de aç) · 3 Sür. **Hepsini sırayla aç**: simülatör → senaryoyu uygula (engeller, hava) → araç. Sağda "Ne çalışıyor?" |
-| **Sürüş** | Kim sürüyor: **Dur · Klavye · Oyun kumandası · Rota takibi · Şerit takibi · Rota + Şerit · Harici** (araç giderken değişir). Rota, **hedef hız** ve **şerit payı** canlı. Şerit algılama (osm / yolo / cv, kendi penceresi). Canlı şerit: hız, direksiyonu kim belirliyor, açı, şerit güveni, rota kalan/sapma. Ön kamera + kuşbakışı (yollar, rota, gerçek, VSLAM, EKF) |
-| **Konum ve VSLAM** | RTAB-Map (yeni harita / kayıtlı haritada konum bul), RTAB-Map penceresi, EKF, anlık hata (VSLAM, EKF), VSLAM kamerası + kuşbakışı |
-| **Senaryo** | Arkadaşın harita düzenleyicisi: başlangıç noktası (şeride oturur), engeller (tür listesi + arama, şerit yönüne çevir, sürükle, Q/E döndür, sil), ad/açıklama, Yeni/Aç/Kaydet/Farklı kaydet, kayıtlılar, simülatöre uygula / engelleri kaldır, canlı araç. Dosyalar `carla/senaryolar/*.json` (iki panel ortak) |
-| **Kayıtlar** | rosbag (sensör, arşive) + **CARLA kaydedici** (başlat/durdur, liste, oynat), klasörü aç |
-| **Sistem** | Bütün parçalar + her birinin günlüğü, **gömülü RViz**, Bee1 ekleri (LiDAR engel, CAN: Humble'a uyarlanmadı, açılamaz ve nedenini söyler), kokpit günlüğü |
-
-Ekranlar (ön kamera, VSLAM, kuşbakışı) **⧉ Ayrı pencere** ile ikinci monitöre alınır, kapatınca geri gelir.
-Ayarlar `~/.config/demetal_kokpit.json`'da kalır (son senaryo dahil).
-
-**Sürüş modları ve köprü.** Hepsi köprü yeniden başlamadan değişir (`/demetal/surus_modu_istek`):
-- `waypoint` (Rota takibi): Pure Pursuit, konum simülatörden hatasız; kamera kullanmaz.
-- `serit` (Şerit takibi): osm şerit algoritmasının açısı; sim kilit adım (her kare şerit düğümünü bekler).
-- `hibrit` (**Rota + Şerit**, yeni): `açı = w·şerit + (1−w)·rota`, hız rotadan. Şerit komutu eskiyse, osm güveni
-  `serit_guven_esik` (0,4) altındaysa ya da iki öneri `hibrit_max_fark_deg`'den (12°) fazla ayrışırsa (kavşak, yanlış
-  şerit) `w = 0`. Şerit düğümü güvenini `/demetal/serit/guven`'e yayınlıyor. Test (ucuncutur, 40 s): zamanın %63'ünde
-  şerit katkıda, gerisinde yalnız rota; araç rotada kaldı.
-- `kumanda`: artık çalışırken de seçilebilir; joystick yoksa köprü "Dur"da kalır ve hatayı kokpite yazar.
-- `harici`: köprü `apply_control` basmaz.
-- Canlı ayar `/demetal/surus_ayar` (JSON: `hedef_hiz` m/s, `serit_agirlik` 0–1). Durum `/demetal/surus_durum` (JSON, 5 Hz).
-
-**Arkadaşın paneli → kokpit eşlemesi:** Sunucu/port/kalite/ekransız → Başlarken 1 · Sim başlat/durdur → anahtar ·
-Bağlan → otomatik (simülatör hazır olunca, köprüden önce) · Hepsini aç/kapat → Başlarken / üst şerit · Araç seçimi →
-Başlarken 2 · Hedef hız → Sürüş (canlı) · Şerit takibi + Dedektör + Pencere → Sürüş "Şerit algılama" · Kontrol
-(kumanda/otonom/waypoint/harici) → Sürüş modları · RViz kutucuğu + RViz sekmesi → Başlarken 2 Gelişmiş + Sistem ·
-Rota → Sürüş · Kumanda durum yazısı → Sürüş "Oyun kumandası" kartı · LiDAR/CAN → Sistem (uyarlanmadı) · Senaryo +
-Engeller + Harita → Senaryo · Kaydı başlat → Kayıtlar · Günlük → Sistem.
-
-**Kokpit yazılırken öğrenilenler (06.12.2026):**
-1. **CARLA portuna "açık mı?" diye TCP ile bağlanma.** Kokpit ilk sürümde saniyede onlarca boş bağlantı açıp kapatıyordu; CARLA 1 s içinde segfault verdi. Port durumu artık `/proc/net/tcp`'den (= `ss -ltn`) okunuyor.
-2. **Port açık ≠ CARLA hazır.** `sim_baslat.py` haritayı yükleyip havayı ayarlarken köprü bağlanınca CARLA yine çöktü. Kokpit, `sim_baslat.py` "hazır" deyip çıkana kadar bekliyor.
-3. ROS parametre tipi: `gnss_sigma:=0` tamsayı sayılır, köprü ondalık bekler → `0.0` yaz.
-4. **Köprü bağlantısı:** köprü senkron moddayken yeni istemci sunucuyu kilitler. Kokpit CARLA bağlantısını (senaryo, hava, kayıt) köprüden **önce** kurar ve tutar.
-5. **Çift Ctrl-C aracı dünyada bırakıyordu.** Ctrl-C (terminal ya da kokpit) tüm süreç grubuna gider, `ros2 launch` köprüye bir tane daha iletir; ikinci sinyal köprünün `destroy()`'unu yarıda kesiyordu (`KeyboardInterrupt` günlükte). Kalan araç, başlangıcın 4 m önünde takılıysa yeni araç ona çarpıp kalkamıyordu. Düzeltme: köprü temizlikte SIGINT'i yok sayar, açılışta kalan aracı silip doğrular.
-6. **osm şerit takibi bu başlangıç noktasından güvenilmez:** ilk 2 s'de direksiyonu +25° sonra −25° kırıyor; denemelerin yaklaşık yarısında ilk 4 m'de bariyere girdi (hız 0, açı −30°). Rota ve Rota + Şerit her denemede gitti. Kokpit, otonom modda araç 4 s ilerleyemezse uyarı verir.
+## Kokpit
+Kokpit artık hem CARLA hem Gazebo için repo kökünde: `./kokpit.sh` ve [`kokpit/`](../kokpit/).
+Ayrıntılar için [`kokpit/README.md`](../kokpit/README.md).
 
 ## Kokpitsiz (elle) başlatma
 - Rota = **ucuncutur** önerilir (birincitur haritadaki kopuklukta takılır).
@@ -128,7 +86,13 @@ Bunun dışında kod Humble'da **değişiklik olmadan** çalıştı (saf Python,
 |---|---|---|---|
 | birincitur | 335 m | 2 tane: 160. noktada 9,6 m, 195.'de 11,2 m | ❌ i=159'da bariyer. Hem köprü hem `betikler/otonom_surus.py` aynı yerde → **rota sorunu** |
 | ikincitur | 43 m | yok | kısa |
-| **ucuncutur** | 150 m | yok | ✅ köprüyle baştan sona, park girişinde durdu; yanal hata ort 0,20 m, max 1,01 m (viraj kesme) |
+| **ucuncutur** | 150 m | yok | ✅ köprüyle baştan sona, park girişinde durdu; yanal hata ort 0,20 m, max 1,01 m (viraj kesme). Varsayılan rota |
+| **ornek_sartname_bicimi** | 150 m | yok | `ucuncutur` konumlarının şartname GEOJSON biçimindeki (`name`/`description`/`nokta_id` + `coordinates`) karşılığı |
+
+### Şartname GEOJSON biçimi ve ön uç bitişi (`on_uc_ofset_m`)
+- **Koordinat kaynağı (`rota.py`, `kokpit/ortak.py`):** 06.12 tam rota testinde `ucuncutur.geojson` içindeki `local_x`/`local_y` (UTM 35 gridinden) ile `coordinates` `[boylam, enlem]` arasında 0,8–1,8 m tutarsızlık ölçüldü (`gorev_1` 1,78 m, `gorev_2` 1,14 m, `park_giris` 0,83 m). Yarışma şartnamesi yalnız `coordinates` verdiği ve CARLA `/gnss` ile `gebze.xodr` georeference (`40.7903314, 29.50896659`) merkezli küresel Mercator kullandığı için `rota.py` (ve kokpit harita çizimi) noktaları **her zaman** `coordinates` üzerinden hesaplar; `local_x`/`local_y` yalnızca varsa karşılaştırılıp `> 0,3 m` farkta uyarı loglanır. `ornek_sartname_bicimi.geojson` da `ucuncutur.geojson`'daki `coordinates` ile birebir hizalıdır.
+- **Çevrimdışı doğrulama (CARLA/ROS olmadan):** `python3 carla/ros2_ws/src/demetal_lane/demetal_lane/rota.py --dene carla/ros2_ws/src/demetal_lane/rotalar/ucuncutur.geojson` (`local_x` fark uyarıları beklenir) ve `ornek_sartname_bicimi.geojson` (`ucuncutur` `coordinates` ile fark 0,0 m).
+- **Ön uç ölçüsü ve bitişi (`on_uc_ofset_m := auto`):** Köprü (`carla_bridge.py`) aracın sınır kutusu ve arka aksından `on_uc = bb.location.x + bb.extent.x - base.x` değerini hesaplayıp `/demetal/arac_olculeri` (`transient_local` JSON) olarak yayınlar ve `waypoint_takip.py` rota sonunu aynı ofset kadar kısaltır. `mergen_davranis` `on_uc_ofset_m:="auto"` iken bu topic'ten alır (gelmezse `2.10 m` uyarısı).
 
 **Test tuzakları (yaşandı):**
 - Köprü çalışırken CARLA'ya ikinci istemci bağlama (sunucu donabilir; `get_actors()` da senkron modda eski sahneyi verir). Durumu ROS'tan oku (`/demetal/waypoint_durum`, `/demetal/odom`).

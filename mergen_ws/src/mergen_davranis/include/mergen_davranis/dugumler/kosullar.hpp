@@ -1,0 +1,133 @@
+#pragma once
+
+#include <behaviortree_cpp/bt_factory.h>
+#include <behaviortree_cpp/condition_node.h>
+
+#include <string>
+
+namespace mergen_davranis {
+
+// Aracin on ucunun (front_tip) hedef noktaya tolerans_m icinde ulasip ulasmadigini denetler.
+// Sartname: "Gorev Noktalarina Ulasmak" ve "Dogru Yolcu Alma/Indirme" (+-1 m, on uc referansi).
+class HedefeVardiMi : public BT::ConditionNode {
+ public:
+  HedefeVardiMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Aracin on ucunun (front_tip) hedef noktaya tolerans_m icinde ulasip ulasmadigini
+// veya yaklasma penceresine girdikten sonra hedefi gecip gecmedigini denetler.
+class HedefeVardiVeyaGectiMi : public BT::ConditionNode {
+ public:
+  HedefeVardiVeyaGectiMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Hedef onundeyken aracin hizina gore durma mesafesi (v^2 / (2a) + pay_m) icine
+// girip girmedigini denetler; erken fren komutu vererek durakta kaymayi onler.
+class FrenMesafesindeMi : public BT::ConditionNode {
+ public:
+  FrenMesafesindeMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Mevcut gorev noktasinin turunun (durak | gecis) istenen turla eslesip eslesmedigini denetler.
+class HedefTuru : public BT::ConditionNode {
+ public:
+  HedefTuru(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Aracin on ucunun hedef noktaya mesafe_m yaklasma esigine girip girmedigini denetler.
+// Sartname: Durak ve park girisine kontrollu yavaslama icin yaklasim mesafesi kontrolu.
+class HedefeYakinMi : public BT::ConditionNode {
+ public:
+  HedefeYakinMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Algilanan levhanin istenen tur ile eslesip mesafe_m icinde olup olmadigini denetler.
+// Sartname: "Trafik Isaret ve Isaretcilerine Uymak" (dur, hiz siniri, yaya gecidi, girilmez).
+class LevhaVarMi : public BT::ConditionNode {
+ public:
+  LevhaVarMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Trafik isiginin kirmizi olup olmadigini denetler.
+// Sartname: "Isik Kurallarina Uyum" (kirmizida durma +60 puan, gecme -30 puan).
+class IsikKirmiziMi : public BT::ConditionNode {
+ public:
+  IsikKirmiziMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Trafik isiginin sari olup olmadigini denetler.
+// Sartname: "Isik Kurallarina Uyum" (sari isikta guvenli durus, kirmiziya geciste ihlal onleme).
+class IsikSariMi : public BT::ConditionNode {
+ public:
+  IsikSariMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Radar/algidan gelen en yakin engel mesafesinin mesafe_m altinda olup olmadigini denetler.
+// Sartname: "Statik Engelden Sakinmak" ve "Dinamik Engele Carpmamak" (carpma = diskalifiye).
+class EngelYakinMi : public BT::ConditionNode {
+ public:
+  EngelYakinMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Yolda veya yaya gecidinde yaya algilanip algilanmadigini denetler.
+// Sartname: "Dinamik Engele Carpmamak" ve "Yaya Gecidi" kurallari.
+class YayaVarMi : public BT::ConditionNode {
+ public:
+  YayaVarMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// EKF odometrisinin taze ve konum/yon kovaryansinin guvenilir sinirlar icinde oldugunu denetler.
+// Sartname: "Genel Guvenlik Kurallari" ve +-1 m konum dogrulugu gereksinimi.
+class KonumGuvenilirMi : public BT::ConditionNode {
+ public:
+  KonumGuvenilirMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Tum yolcu/gecis gorevlerinin tamamlanip park asamasina gecilip gecilmedigini denetler.
+// Sartname: "Yarisma Turlari" (tum gorev noktalarindan sonra park bolgesine gidis).
+class TumGorevlerBittiMi : public BT::ConditionNode {
+ public:
+  TumGorevlerBittiMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Baslangic lokalizasyon asamasinin "bekleme" (IMU bias + duran GPS ortalamasi) olup olmadigini denetler.
+class LokalizasyonBekliyorMu : public BT::ConditionNode {
+ public:
+  LokalizasyonBekliyorMu(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Baslangic lokalizasyon asamasinin "yon_arama" (gps_heading icin 15 m duz surus) olup olmadigini denetler.
+class YonAraniyorMu : public BT::ConditionNode {
+ public:
+  YonAraniyorMu(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+}  // namespace mergen_davranis

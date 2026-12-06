@@ -30,6 +30,8 @@ STIL = """
 * { font-family: "Ubuntu", "Noto Sans", "DejaVu Sans"; }
 QMainWindow, QWidget#sayfa, QScrollArea, QScrollArea > QWidget > QWidget { background: %(zemin)s; color: %(yazi)s; }
 QWidget { color: %(yazi)s; font-size: 10pt; }
+QLabel:disabled, QCheckBox:disabled, QComboBox:disabled, QLineEdit:disabled, QSpinBox:disabled { color: #9aa2ab; }
+QFrame#kart:disabled { background: #f6f8fa; border-color: %(cizgi)s; }
 QToolTip { background: #ffffff; color: %(yazi)s; border: 1px solid %(cizgi2)s; padding: 8px; border-radius: 6px; }
 
 /* ust serit */

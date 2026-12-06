@@ -26,8 +26,10 @@ def generate_launch_description():
         DeclareLaunchArgument('control', default_value='otonom',
                               description='otonom (şerit takibi sürer) | waypoint (yalnız rota takibi, şerit düğümü açılmaz) | '
                                           'kumanda (Beemobs kumandası) | harici (köprü sürmez)'),
-        DeclareLaunchArgument('rota', default_value='birincitur',
-                              description='control:=waypoint rotası: rotalar/<ad>.geojson (birincitur | ikincitur | ucuncutur) ya da tam yol'),
+        DeclareLaunchArgument('rota', default_value='ucuncutur',
+                              description='control:=waypoint rotası: rotalar/<ad>.geojson (ucuncutur | birincitur | ikincitur | ornek_sartname_bicimi) ya da tam yol'),
+        DeclareLaunchArgument('on_uc_ofset_m', default_value='auto',
+                              description='Son noktanin on ucla bitmesi icin rota sonu kisaltma ofseti (auto | sayi m)'),
         DeclareLaunchArgument('joy_dev', default_value='auto', description='auto | /dev/input/eventN'),
         # [Demetal-YZT] false: kusursuz map->base_link TF yayinlanmaz (bizim EKF calisirken)
         DeclareLaunchArgument('publish_tf', default_value='true'),
@@ -42,6 +44,7 @@ def generate_launch_description():
         'vehicle': L('vehicle'), 'spawn': L('spawn'),
         'sensors': L('sensors'), 'lane_camera': L('lane_camera'),
         'control': L('control'), 'joy_dev': L('joy_dev'), 'rota': L('rota'),
+        'on_uc_ofset_m': L('on_uc_ofset_m'),
         'publish_tf': L('publish_tf'), 'baslangic_bekleme_s': L('baslangic_bekleme_s'),
         'gnss_sigma': L('gnss_sigma'), 'gnss_hz': L('gnss_hz')}])
     lane = Node(package='demetal_lane', executable='lane_follow', output='screen', parameters=[{

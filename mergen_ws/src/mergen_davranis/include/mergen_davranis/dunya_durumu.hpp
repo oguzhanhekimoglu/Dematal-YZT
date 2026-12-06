@@ -1,0 +1,147 @@
+#pragma once
+
+#include <behaviortree_cpp/blackboard.h>
+#include <geometry_msgs/msg/pose_array.hpp>
+#include <nav_msgs/msg/odometry.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <std_msgs/msg/bool.hpp>
+#include <std_msgs/msg/float32.hpp>
+#include <std_msgs/msg/string.hpp>
+
+#include <map>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "mergen_davranis/arac_olculeri.hpp"
+#include "mergen_davranis/gorev_turu.hpp"
+#include "mergen_davranis/hedef_takibi.hpp"
+#include "mergen_davranis/kara_tahta_anahtarlari.hpp"
+#include "mergen_davranis/lokalizasyon_asama.hpp"
+
+namespace mergen_davranis {
+
+// ROS 2 topiclerinden gelen dunya durumunu dinleyen ve her tick oncesinde
+// mutex altinda guvenli bir anlik goruntuyu BehaviorTree kara tahtasina yazan sinif.
+class DunyaDurumu {
+ public:
+  struct Ayarlar {
+    std::string geojson_yolu;
+    std::string surus_modu = "waypoint";
+    std::string rota_adi;
+    std::string gorev_turleri;
+    std::string varsayilan_gorev_turu = "yolcu";
+    std::string on_uc_ofset_m = "auto";
+    double varsayilan_on_uc_ofset_m = 2.10;
+    double algi_zaman_asimi_s = 1.0;
+    double konum_zaman_asimi_s = 1.0;
+    double baslangic_bekleme_s = 12.0;
+    bool gps_kullan = true;
+    double yaklasma_m = 4.0;
+    double gecme_payi_m = 0.3;
+  };
+
+  DunyaDurumu(rclcpp::Node* dugum, const Ayarlar& ayarlar);
+
+  // Ana dongude her tick oncesi cagrilir; taze verileri ve hesaplanan
+  // front_tip/hedef mesafelerini kara tahtaya aktarir.
+  void karaTahtayiGuncelle(const BT::Blackboard::Ptr& kara_tahta, double sim_zaman_s);
+
+  // /karar/durum ozeti icin mevcut kara tahta durumundan JSON metni uretir.
+  std::string ozetJsonOlustur(const BT::Blackboard::Ptr& kara_tahta,
+                              double sim_zaman_s,
+                              const std::string& agac_durumu,
+                              const std::string& etkin_yol) const;
+
+  // SonucuKaydet dugumu yeni bir gorev sonucu yazdiginda RCLCPP_INFO ile gunluge yazar.
+  void sonGorevGunlugeYaz(const BT::Blackboard::Ptr& kara_tahta);
+
+ private:
+  using OdometriKaydi = OdometriDurumu;
+
+  void geojsonYukle(const std::string& yol);
+  void hedefleriYenidenDuzenleLocked();
+
+  void onOdomGlobal(const nav_msgs::msg::Odometry::SharedPtr msg);
+  void onOdomLocal(const nav_msgs::msg::Odometry::SharedPtr msg);
+  void onOdomGps(const nav_msgs::msg::Odometry::SharedPtr msg);
+  void onGoals(const geometry_msgs::msg::PoseArray::SharedPtr msg);
+  void onLevha(const std_msgs::msg::String::SharedPtr msg);
+  void onLevhaMesafe(const std_msgs::msg::Float32::SharedPtr msg);
+  void onIsik(const std_msgs::msg::String::SharedPtr msg);
+  void onEngelMesafe(const std_msgs::msg::Float32::SharedPtr msg);
+  void onYaya(const std_msgs::msg::Bool::SharedPtr msg);
+  void onSurusDurum(const std_msgs::msg::String::SharedPtr msg);
+  void onAracOlculeri(const std_msgs::msg::String::SharedPtr msg);
+
+  static OdometriKaydi odometriCoz(const nav_msgs::msg::Odometry& msg, double sim_zaman_s);
+  bool tazeMi(bool alindi, double son_zaman_s, double zaman_asimi_s, double sim_zaman_s) const;
+
+  rclcpp::Node* dugum_;
+  Ayarlar ayarlar_;
+  mutable std::mutex mutex_;
+
+  OdometriKaydi odom_global_;
+  OdometriKaydi odom_local_;
+  LokalizasyonTakibi lok_takibi_;
+  HedefTakibi hedef_takibi_;
+  std::string son_lok_asama_;
+  int son_kaydedilen_gorev_sayaci_ = 0;
+
+  std::map<std::string, std::string> gorev_turleri_haritasi_;
+  std::string varsayilan_gorev_turu_ = "yolcu";
+  std::vector<GorevBilgisi> ham_noktalar_;
+  std::vector<GorevBilgisi> gorev_listesi_;
+  GorevBilgisi park_noktasi_;
+  bool park_var_ = false;
+  bool goals_alindi_ = false;
+
+  // Algi durumlari
+  bool levha_alindi_ = false;
+  double levha_zamani_s_ = -1.0;
+  std::string levha_ = "yok";
+
+  bool levha_mesafe_alindi_ = false;
+  double levha_mesafe_zamani_s_ = -1.0;
+  double levha_mesafe_m_ = sonsuzMesafe();
+
+  bool isik_alindi_ = false;
+  double isik_zamani_s_ = -1.0;
+  std::string isik_ = "yok";
+
+  bool engel_alindi_ = false;
+  double engel_zamani_s_ = -1.0;
+  double engel_mesafe_m_ = sonsuzMesafe();
+
+  bool yaya_alindi_ = false;
+  double yaya_zamani_s_ = -1.0;
+  bool yaya_var_ = false;
+
+  // Kopru durumu (/demetal/surus_durum) ve arac olculeri (/demetal/arac_olculeri)
+  bool kopru_durum_alindi_ = false;
+  double kopru_durum_zamani_s_ = -1.0;
+  double kopru_hiz_ms_ = 0.0;
+  std::string kopru_mod_ = "bilinmiyor";
+
+  bool on_uc_otomatik_ = true;
+  double aktif_on_uc_m_ = 2.10;
+  bool arac_olculeri_alindi_ = false;
+  double arac_olculeri_on_uc_m_ = 0.0;
+  bool on_uc_uyarisi_yazildi_ = false;
+  double ilk_kara_tahta_s_ = -1.0;
+
+  // Abonelikler
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_global_;
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_local_;
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_gps_;
+  rclcpp::Subscription<geometry_msgs::msg::PoseArray>::SharedPtr sub_goals_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_levha_;
+  rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr sub_levha_mesafe_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_isik_;
+  rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr sub_engel_mesafe_;
+  rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr sub_yaya_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_surus_durum_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_arac_olculeri_;
+};
+
+}  // namespace mergen_davranis

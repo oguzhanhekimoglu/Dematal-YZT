@@ -43,3 +43,6 @@ carla/ros2_ws/log/
 
 # CARLA panel calisma verisi (loglar, kayitlar)
 carla/veri/
+
+# odom_eval her kosuda klasor acar, repoya girmemeli
+mergen_ws/results/eval_*/

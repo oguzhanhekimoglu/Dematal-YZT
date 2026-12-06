@@ -18,7 +18,7 @@ CARLA baglantisi kurallari (06.12.2026 dersleri):
   * Kopru senkron moddayken YENI istemci sunucuyu kilitler. Kokpit baglantisini kopruden ONCE kurar ve korur
     (senaryo, hava, CARLA kaydi icin); kopru aciksa yeniden baglanmaz.
 
-Calistirma: carla/kokpit.sh
+Calistirma: ./kokpit.sh
 """
 import json
 import os
@@ -45,9 +45,14 @@ from senaryo import SenaryoSayfasi  # noqa: E402
 
 AYAR_DOSYASI = os.path.expanduser('~/.config/demetal_kokpit.json')
 VARSAYILAN = {
+    'simulator': 'carla', 'gz_dunya': 'senaryo2.world', 'gz_gui': True, 'gz_rviz': False,
+    'gz_ekf_tf': True, 'gz_ekf_gps': True, 'gz_ekf_realistic': True,
+    'gz_ekf_gps_schedule': '0:NORTK', 'gz_ekf_seed': 1, 'gz_ekf_kalibrasyon': False,
+    'gz_kayit_zed': False,
     'host': '127.0.0.1', 'port': 2000, 'kalite': 'Yuksek', 'ekransiz': False, 'sensorler': 'bee1',
-    'rota': 'ucuncutur', 'dedektor': 'osm', 'serit_pencere': False, 'serit_agirlik': 0.6,
-    'rviz_otomatik': False, 'senaryo_yolu': None,
+    'rota': 'ucuncutur', 'gorev_turleri': {},
+    'dedektor': 'osm', 'serit_pencere': False, 'serit_agirlik': 0.6,
+    'rviz_otomatik': False, 'senaryo_yolu': None, 'groot2_yolu': '',
 }
 SAYFALAR = [('baslarken', '⌂', 'Başlarken'), ('surus', '◎', 'Sürüş'), ('konum', '⌖', 'Konum ve VSLAM'),
             ('senaryo', '✎', 'Senaryo'), ('kayit', '●', 'Kayıtlar'), ('sistem', '⚙', 'Sistem'),
@@ -80,11 +85,19 @@ class Kokpit(QtWidgets.QMainWindow):
         self.tuslar = set()
         self.geri_vites = False
         self.yon = 0.0
+        self.gz_ekf_tf_aktif = None
+        self.agac_yeniden_baslat_gerekli = False
+        self._onceki_durum = {}
+        if self.moduller['gz_sim'].durum()[0] == 'disaridan':
+            self.gz_mod = 'harici'
+            self._onceki_durum['gz_sim'] = 'disaridan'
+        else:
+            self.gz_mod = 'dur'
+        self.veri.sim_turu = self.sim_turu
         self.carla_kayit_yolu = None
         self._oto = None                 # "Hepsini sirayla ac" adimi
         self._son_baglanma = 0.0
         self._kopru_onceki = False
-        self._onceki_durum = {}
         self._kayit_yazi = 'rosbag'
         self._arayuz()
         self.resize(1680, 1000)
@@ -95,7 +108,59 @@ class Kokpit(QtWidgets.QMainWindow):
         t2.timeout.connect(self.klavye_dongusu)
         t2.start(50)
         QtWidgets.QApplication.instance().installEventFilter(self)
-        self.gunluk('Kokpit açıldı. Başlamak için: Başlarken → "Hepsini sırayla aç".')
+        self.gunluk('Kokpit açıldı (%s). Başlamak için: Başlarken.' %
+                    ('Gazebo' if self.sim_turu == 'gazebo' else 'CARLA → "Hepsini sırayla aç"'))
+        if self.sim_turu == 'gazebo' and self.gz_mod == 'harici':
+            self.gunluk('Dışarıda açık Gazebo algılandı: başlangıç sürüş modu Harici (kokpit /cart\'a yayınlamaz).')
+
+    # ================================================================== simulator secimi
+    @property
+    def sim_turu(self):
+        t = self._ayar.get('simulator', 'carla')
+        return t if t in ('carla', 'gazebo') else 'carla'
+
+    def sim_aktif_mi(self):
+        if self._oto is not None or M.port_acik(self._ayar['port']) or M.gz_calisiyor():
+            return True
+        if self.moduller['sim'].durdurucu.calisiyor():
+            return True
+        return any(m.s.calisiyor() or (hasattr(m, 'goals_s') and m.goals_s.calisiyor())
+                   or m.durum()[0] in ('basliyor', 'calisiyor', 'uyari', 'kapaniyor', 'disaridan')
+                   for m in self.moduller.values())
+
+    def davranis_acik_mi(self):
+        return self.moduller['davranis'].durum()[0] in ('basliyor', 'calisiyor', 'uyari', 'disaridan')
+
+    def simulator_sec(self, tur):
+        if tur not in ('carla', 'gazebo') or tur == self.sim_turu:
+            return
+        if self.sim_aktif_mi():
+            self.durum_mesaji('Simülatör değiştirilemez: önce çalışan simülatörü ve parçaları durdur.')
+            return
+        self.ayar_yaz('simulator', tur)
+        self.veri.sim_turu = tur
+        self.gz_mod = 'harici' if (tur == 'gazebo' and self.moduller['gz_sim'].durum()[0] == 'disaridan') else 'dur'
+        self.tuslar.clear()
+        self.yon = 0.0
+        self.geri_vites = False
+        self._sim_modu_uygula()
+        self.gunluk('Simülatör seçildi: %s' % ('Gazebo' if tur == 'gazebo' else 'CARLA'))
+
+    def _sim_modu_uygula(self):
+        gz = self.sim_turu == 'gazebo'
+        self.marka_alt.setText('Gazebo simülasyonu · TEKNOFEST Robotaksi' if gz
+                               else 'CARLA simülasyonu · TEKNOFEST Robotaksi')
+        self.senaryo_uyari.setVisible(gz)
+        self.senaryo_sayfasi.setEnabled(not gz)
+        self.senaryo_sayfasi.setToolTip(
+            'yalnız CARLA: başlangıç noktası, engeller ve hava CARLA API\'sine bağlıdır.' if gz else '')
+        for s in self.sayfalar.values():
+            if hasattr(s, 'sim_modu_uygula'):
+                s.sim_modu_uygula(gz)
+        for s in ('surus', 'konum'):
+            self.sayfalar[s].kus.update()
+        self.sayfalar['surus'].serit_ekran.update()
+        self.sayfalar['konum'].vslam_ekran.update()
 
     # ================================================================== ayarlar
     @property
@@ -157,7 +222,8 @@ class Kokpit(QtWidgets.QMainWindow):
         mk = QtWidgets.QVBoxLayout()
         mk.setSpacing(0)
         mk.addWidget(T.etiket('Demetal-YZT Kokpit', 'marka'))
-        mk.addWidget(T.etiket('CARLA simülasyonu · TEKNOFEST Robotaksi', 'marka_alt'))
+        self.marka_alt = T.etiket('CARLA simülasyonu · TEKNOFEST Robotaksi', 'marka_alt')
+        mk.addWidget(self.marka_alt)
         ul.addLayout(mk)
         ul.addSpacing(24)
         self.ust_hap = {}
@@ -225,6 +291,14 @@ class Kokpit(QtWidgets.QMainWindow):
                 l.addWidget(b)
                 l.addWidget(T.etiket('Aracın başlangıç noktası, yoldaki engeller ve hava. Simülatör kapalıyken de '
                                      'düzenleyip kaydedebilirsin.', 'aciklama'))
+                self.senaryo_uyari = T.etiket(
+                    '⚠ Senaryo düzenleyici yalnız CARLA içindir (araç spawn, engeller ve hava CARLA\'ya bağlıdır). '
+                    'Gazebo dünyasını "Başlarken"den seç.',
+                    sar=True)
+                self.senaryo_uyari.setStyleSheet(
+                    'background: %s; color: #6b4a00; border-radius: 6px; padding: 8px 10px;' % T.R['sari_acik'])
+                self.senaryo_uyari.hide()
+                l.addWidget(self.senaryo_uyari)
                 self.senaryo_sayfasi = SenaryoSayfasi(self)
                 l.addWidget(self.senaryo_sayfasi, 1)
                 self.sayfalar[ad] = self.senaryo_sayfasi
@@ -236,7 +310,10 @@ class Kokpit(QtWidgets.QMainWindow):
         govde.addWidget(self.yigin, 1)
         self.sayfalar['baslarken'].ayarlari_yukle()
         self.sayfalar['surus'].ayarlari_yukle()
+        self.sayfalar['konum'].ayarlari_yukle()
+        self.sayfalar['kayit'].ayarlari_yukle()
         self.senaryo_degisti()
+        self._sim_modu_uygula()
         self.statusBar().showMessage('Hazır.')
         self.sayfa_ac('baslarken')
 
@@ -267,7 +344,14 @@ class Kokpit(QtWidgets.QMainWindow):
 
     # ================================================================== moduller
     def kopru_acik(self):
+        if self.sim_turu == 'gazebo':
+            return self.moduller['gz_sim'].durum()[0] in ('calisiyor', 'disaridan', 'uyari')
         return self.moduller['kopru'].durum()[0] in ('calisiyor', 'disaridan', 'uyari') or self.veri.taze('kopru')
+
+    def aktif_surus_modu(self):
+        if self.sim_turu == 'gazebo':
+            return self.gz_mod if self.kopru_acik() else None
+        return self.veri.mod
 
     def ac(self, m):
         hazir, neden = m.hazir_mi()
@@ -276,11 +360,39 @@ class Kokpit(QtWidgets.QMainWindow):
             return False
         if m.durum()[0] not in ('kapali', 'hata'):
             return True
-        if m.ad == 'lokalizasyon' and self.veri.hiz > 0.2:
-            self.gunluk('UYARI: araç hareket ederken lokalizasyon açıldı. IMU sapması ve GPS kalibrasyonu araç '
-                        'dururken ölçülür. Doğrusu: Dur → aç → ~12 s bekle → sür.')
+        if m.ad == 'lokalizasyon':
+            hiz = self.veri.gz_hiz if self.sim_turu == 'gazebo' else self.veri.hiz
+            if hiz > 0.2:
+                self.gunluk('UYARI: araç hareket ederken lokalizasyon açıldı. IMU sapması ve GPS kalibrasyonu araç '
+                            'dururken ölçülür. Doğrusu: Dur → aç → ~12 s bekle → sür.')
+            if self.sim_turu == 'gazebo':
+                with self.veri.lock:
+                    self.veri.gz_ekf_sifirla()
         if m.ad == 'kopru' and not self.c.bagli and self.moduller['sim'].durum()[0] == 'calisiyor':
             self.carla_baglan()          # kopruden ONCE baglan (sonra baglanilamaz)
+        if m.ad == 'vslam' and self.sim_turu == 'gazebo' \
+                and self._ayar.get('gz_dunya', 'senaryo2.world') == 'flat.world':
+            self.gunluk('UYARI: flat.world dünyasında görsel doku yok; Gazebo VSLAM yalnız senaryo2.world\'de anlamlıdır.')
+        if m.ad == 'gz_sim':
+            self.gz_mod = 'dur'
+            self.gz_ekf_tf_aktif = bool(self._ayar.get('gz_ekf_tf', True))
+            self.tuslar.clear()
+            self.yon = 0.0
+            self.geri_vites = False
+            with self.veri.lock:
+                self.veri.gz_gt.clear()
+                self.veri.gz_hiz = 0.0
+                self.veri.gz_ekf_sifirla()
+                self.veri.vslam.sifirla()
+                self.veri.odom_info = None
+                self.veri.son_eslesme = None
+                self.veri.eslesme_sayisi = 0
+                self.veri.sol.clear()
+        if m.ad == 'gz_test':
+            self.gz_mod = 'harici'
+            self.tuslar.clear()
+            self.yon = 0.0
+            self.gunluk('Test sürüşü başlatılıyor: sürüş modu Harici (drive_pattern /cart\'a yayınlar).')
         try:
             komut = m.ac()
         except Exception as e:
@@ -293,13 +405,20 @@ class Kokpit(QtWidgets.QMainWindow):
 
     def kapat(self, m):
         for b in self.moduller.values():            # once ona bagli olanlar
-            if m.ad in b.bagimli and b.s.calisiyor():
+            if m.ad in b.bagimlilar() and b.s.calisiyor():
                 self.kapat(b)
         if m.ad == 'sim':
             self._oto = None
             if self.carla_kayit_yolu:
                 self.carla_kayit()
             self._carla_birak()
+        if m.ad == 'gz_sim':
+            if self.gz_mod != 'harici':
+                self.ros.dugum.cart_gonder(0.0, 1.0, 0.0, False)
+            self.gz_mod = 'dur'
+            self.gz_ekf_tf_aktif = None
+            self.tuslar.clear()
+            self.yon = 0.0
         m.kapat()
         self.gunluk('%s kapatılıyor.' % m.baslik)
         if m.ad == 'vslam':
@@ -314,9 +433,11 @@ class Kokpit(QtWidgets.QMainWindow):
             self.carla_kayit()
         for ad in reversed(list(self.moduller)):
             m = self.moduller[ad]
-            if ad != 'sim' and m.s.calisiyor():
+            if ad not in ('sim', 'gz_sim') and (m.s.calisiyor() or (hasattr(m, 'goals_s') and m.goals_s.calisiyor())):
                 m.kapat()
-        if sim_de and M.port_acik(self._ayar['port']):
+        if sim_de and self.moduller['gz_sim'].s.calisiyor():
+            self.kapat(self.moduller['gz_sim'])
+        elif sim_de and M.port_acik(self._ayar['port']):
             self._carla_birak()
             QtCore.QTimer.singleShot(4000, self.moduller['sim'].kapat)
             self.gunluk('Her şey kapatılıyor (simülatör 4 s sonra: araç önce kendini silsin).')
@@ -440,6 +561,25 @@ class Kokpit(QtWidgets.QMainWindow):
             self.gunluk('Araç: %s (%s)' % ARACLAR[a])
 
     def mod_sec(self, ad):
+        if self.sim_turu == 'gazebo':
+            if ad not in ('dur', 'klavye', 'harici'):
+                self.durum_mesaji('"%s" yalnız CARLA modunda çalışır (denetleyicileri CARLA köprüsüne bağlıdır).'
+                                  % MOD_AD.get(ad, ad))
+                return
+            if not self.kopru_acik():
+                self.durum_mesaji('Önce Gazebo simülatörünü aç.')
+                return
+            if ad in ('dur', 'klavye') and self.moduller['gz_test'].s.calisiyor():
+                self.kapat(self.moduller['gz_test'])
+            self.gz_mod = ad
+            self.tuslar.clear()
+            if ad == 'dur':
+                self.yon = 0.0
+                self.ros.dugum.cart_gonder(0.0, 1.0, 0.0, False)
+            elif ad == 'harici':
+                self.yon = 0.0
+            self.gunluk('Sürüş (Gazebo): %s' % MOD_AD[ad])
+            return
         if not self.kopru_acik():
             self.durum_mesaji('Önce aracı aç.')
             return
@@ -453,11 +593,31 @@ class Kokpit(QtWidgets.QMainWindow):
         self.ros.dugum.mod_iste(istek)
         self.tuslar.clear()
         self.gunluk('Sürüş: %s' % MOD_AD[ad] + (' (rota %s)' % self._ayar['rota'] if ':' in istek else ''))
+        if self.davranis_acik_mi():
+            self.gunluk('UYARI: Davranış ağacı açıkken elle "%s" seçildi — ağaç bir sonraki komutta modu geri alabilir. '
+                        'Elle sürmek için Davranış ağacını durdur.' % MOD_AD[ad])
+            self.sayfalar['surus'].elle_mod_uyarisi_goster(MOD_AD[ad])
 
     def rota_degisti(self, r):
         self.ayar_yaz('rota', r)
+        if 'surus' in self.sayfalar:
+            self.sayfalar['surus'].gorevler_yukle()
         if self.veri.mod in ('waypoint', 'hibrit') and self.kopru_acik():
             self.mod_sec(self.veri.mod)
+        if self.davranis_acik_mi():
+            self.agac_yeniden_baslat_gerekli = True
+            self.gunluk('Not: Rota "%s" seçildi — Davranış ağacının yeni rotayı kullanması için ağacı kapatıp yeniden başlat.' % r)
+
+    def gorev_turu_degisti(self, rota, ad, tur):
+        gt = dict(self._ayar.get('gorev_turleri') or {})
+        rota_map = dict(gt.get(rota) or {})
+        rota_map[ad] = tur
+        gt[rota] = rota_map
+        self.ayar_yaz('gorev_turleri', gt)
+        if self.davranis_acik_mi():
+            self.agac_yeniden_baslat_gerekli = True
+            self.gunluk('Not: Görev türü değişti (%s: %s=%s) — geçerli olması için Davranış ağacını kapatıp yeniden başlat.'
+                        % (rota, ad, tur))
 
     def hiz_ayarla(self, ms):
         self.senaryo['hedef_hiz'] = round(ms, 2)
@@ -476,7 +636,7 @@ class Kokpit(QtWidgets.QMainWindow):
         self.gunluk('Araç başlangıca alındı (sürüş: Dur).')
 
     def eventFilter(self, nesne, e):
-        if e.type() in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease) and self.veri.mod == 'klavye' \
+        if e.type() in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease) and self.aktif_surus_modu() == 'klavye' \
                 and QtWidgets.QApplication.activeWindow() is not None \
                 and not isinstance(QtWidgets.QApplication.focusWidget(),
                                    (QtWidgets.QLineEdit, QtWidgets.QAbstractSpinBox, QtWidgets.QPlainTextEdit)):
@@ -496,6 +656,31 @@ class Kokpit(QtWidgets.QMainWindow):
         return super().eventFilter(nesne, e)
 
     def klavye_dongusu(self):
+        if self.sim_turu == 'gazebo':
+            if not self.kopru_acik() or self.gz_mod == 'harici':
+                self.tuslar.clear()
+                return
+            if self.gz_mod == 'dur':
+                self.ros.dugum.cart_gonder(0.0, 1.0, 0.0, False)
+                return
+            if self.gz_mod != 'klavye':
+                self.tuslar.clear()
+                return
+            if QtWidgets.QApplication.activeWindow() is None:
+                self.tuslar.clear()
+                self.yon += max(-0.1, min(0.1, 0.0 - self.yon))
+                self.ros.dugum.cart_gonder(0.0, 1.0, -self.yon, self.geri_vites)
+                return
+            ts, Q = self.tuslar, Qt
+            fren_basili = (Q.Key_S in ts or Q.Key_Down in ts or Q.Key_Space in ts)
+            gaz = 0.0 if fren_basili else (0.55 if (Q.Key_W in ts or Q.Key_Up in ts) else 0.0)
+            fren = 1.0 if fren_basili else 0.0
+            hedef = (-0.75 if (Q.Key_A in ts or Q.Key_Left in ts) else 0.0) + \
+                    (0.75 if (Q.Key_D in ts or Q.Key_Right in ts) else 0.0)
+            self.yon += max(-0.1, min(0.1, hedef - self.yon))
+            # CartControl: +1 sol (A), -1 sag (D)
+            self.ros.dugum.cart_gonder(gaz, fren, -self.yon, self.geri_vites)
+            return
         if self.veri.mod != 'klavye':
             self.tuslar.clear()
             return
@@ -514,36 +699,58 @@ class Kokpit(QtWidgets.QMainWindow):
     def tazele(self):
         for m in self.moduller.values():
             m.s.bekcilik()
+            if hasattr(m, 'goals_s'):
+                m.goals_s.bekcilik()
             if hasattr(m, 'durdurucu'):
                 m.durdurucu.bekcilik()
             d = m.durum()[0]
             onceki = self._onceki_durum.get(m.ad)
             if d != onceki:
                 self._onceki_durum[m.ad] = d
+                if m.ad == 'gz_sim':
+                    if d == 'disaridan' and onceki != 'disaridan':
+                        self.gz_mod = 'harici'
+                        self.tuslar.clear()
+                        self.yon = 0.0
+                        self.gz_ekf_tf_aktif = None
+                        self.gunluk('Dışarıda açık Gazebo algılandı: sürüş modu Harici (kokpit /cart\'a yayınlamaz).')
+                    elif d == 'kapali' and onceki not in (None, 'kapali'):
+                        self.gz_ekf_tf_aktif = None
+                if m.ad == 'gz_test' and onceki in ('basliyor', 'calisiyor', 'kapaniyor') and d in ('kapali', 'hata'):
+                    if self.sim_turu == 'gazebo' and self.kopru_acik():
+                        self.gz_mod = 'dur'
+                        self.tuslar.clear()
+                        self.yon = 0.0
+                        self.ros.dugum.cart_gonder(0.0, 1.0, 0.0, False)
+                        self.gunluk('Test sürüşü %s: sürüş modu Dur.' % ('bitti' if d == 'kapali' else 'durduruldu'))
                 if d == 'hata':
                     self.gunluk('HATA: %s durdu. Günlüğün sonu (%s):\n%s' % (m.baslik, m.s.log_yolu, m.s.log_sonu(8)))
                     self.statusBar().showMessage('HATA: %s durdu — Sistem sayfasında "Günlük"e bak.' % m.baslik, 15000)
                 elif d == 'calisiyor' and onceki in ('basliyor', None, 'kapali'):
                     self.gunluk('%s hazır.' % m.baslik)
-        sim = self.moduller['sim'].durum()[0]
-        if sim == 'kapali' and self.c.bagli:
-            self._carla_birak()
-            self.carla_kayit_yolu = None
-        # simulator hazir olunca (kopruden once) baglan: senaryo, hava, kayit icin
-        if sim == 'calisiyor' and not self.c.bagli and not self.kopru_acik() \
-                and not self.moduller['kopru'].s.calisiyor() and time.time() - self._son_baglanma > 10:
-            self._son_baglanma = time.time()
-            self.carla_baglan()
-        kopru = self.kopru_acik()
-        if kopru and not self._kopru_onceki and self.veri.taze('kopru'):
-            self._kopru_onceki = True       # yeni kopruye kokpitin ayarlarini gonder
-            self.ros.dugum.ayar_gonder(serit_agirlik=self._ayar['serit_agirlik'],
-                                       hedef_hiz=float(self.senaryo.get('hedef_hiz', 3.0)))
-            if self._ayar['rviz_otomatik'] and self.moduller['rviz'].durum()[0] == 'kapali':
-                self.ac(self.moduller['rviz'])
-        elif not kopru:
-            self._kopru_onceki = False
-        self._otomatik()
+        if self.sim_turu == 'carla':
+            sim = self.moduller['sim'].durum()[0]
+            if sim == 'kapali' and self.c.bagli:
+                self._carla_birak()
+                self.carla_kayit_yolu = None
+            # simulator hazir olunca (kopruden once) baglan: senaryo, hava, kayit icin
+            if sim == 'calisiyor' and not self.c.bagli and not self.kopru_acik() \
+                    and not self.moduller['kopru'].s.calisiyor() and time.time() - self._son_baglanma > 10:
+                self._son_baglanma = time.time()
+                self.carla_baglan()
+            kopru = self.kopru_acik()
+            if kopru and not self._kopru_onceki and self.veri.taze('kopru'):
+                self._kopru_onceki = True       # yeni kopruye kokpitin ayarlarini gonder
+                self.ros.dugum.ayar_gonder(serit_agirlik=self._ayar['serit_agirlik'],
+                                           hedef_hiz=float(self.senaryo.get('hedef_hiz', 3.0)))
+                if self._ayar['rviz_otomatik'] and self.moduller['rviz'].durum()[0] == 'kapali':
+                    self.ac(self.moduller['rviz'])
+            elif not kopru:
+                self._kopru_onceki = False
+            self._otomatik()
+        else:
+            sim = self.moduller['gz_sim'].durum()[0]
+            kopru = self.kopru_acik()
         sayfa = self.aktif_sayfa()
         sayfa.tazele()
         for s in self.sayfalar.values():                 # ayri penceredeki ekranlar da aksin
@@ -558,6 +765,23 @@ class Kokpit(QtWidgets.QMainWindow):
     def _ust_tazele(self, sim, kopru):
         H = self.ust_hap
         H['sim'].ayarla(sim)
+        if self.sim_turu == 'gazebo':
+            H['kopru'].ayarla(sim, 'Gazebo' if sim in ('calisiyor', 'disaridan') else None)
+            mod = self.aktif_surus_modu()
+            H['mod'].ayarla('disaridan' if mod and mod != 'dur' else 'kapali', MOD_AD.get(mod, mod) if mod else '—')
+            H['hiz'].ayarla('kapali', '%.1f km/sa' % (self.veri.gz_hiz * 3.6) if kopru else '—')
+            k = self.moduller['kayit']
+            if k.s.calisiyor() and k.klasor:
+                if int(time.time() * 10) % 10 == 0:
+                    self._kayit_yazi = 'rosbag %.0f MB' % (M.klasor_boyutu(k.klasor) / 1e6)
+                H['kayit'].ayarla('hata', self._kayit_yazi)
+            else:
+                H['kayit'].ayarla('kapali', 'Yok')
+            calisan = sum(1 for ad in ('gz_sim', 'gz_test', 'vslam', 'rtabmap_viz', 'lokalizasyon', 'davranis',
+                                       'kayit', 'rviz')
+                          if self.moduller[ad].durum()[0] in ('calisiyor', 'uyari', 'basliyor'))
+            self.gez_alt.setText('%d parça çalışıyor' % calisan if calisan else 'Hiçbir şey çalışmıyor')
+            return
         kd = self.moduller['kopru'].durum()
         H['kopru'].ayarla(kd[0], 'Yolda' if kd[0] == 'calisiyor' else None)
         mod = self.veri.mod if kopru else None
@@ -579,7 +803,8 @@ class Kokpit(QtWidgets.QMainWindow):
         if not self.senaryo_sayfasi.kaybetme_onayi():
             e.ignore()
             return
-        calisan = [m for m in self.moduller.values() if m.s.calisiyor()] or M.port_acik(self._ayar['port'])
+        calisan = [m for m in self.moduller.values()
+                   if m.s.calisiyor() or (hasattr(m, 'goals_s') and m.goals_s.calisiyor())] or M.port_acik(self._ayar['port'])
         if calisan:
             c = QtWidgets.QMessageBox.question(
                 self, 'Kokpiti kapat', 'Açık parçalar var. Hepsini (simülatör dahil) kapatayım mı?\n\n'
@@ -591,13 +816,18 @@ class Kokpit(QtWidgets.QMainWindow):
             if c == QtWidgets.QMessageBox.Yes:
                 if self.carla_kayit_yolu:
                     self.carla_kayit()
+                if self.moduller['gz_sim'].s.calisiyor() and self.gz_mod != 'harici':
+                    self.ros.dugum.cart_gonder(0.0, 1.0, 0.0, False)
                 for m in self.moduller.values():
-                    if m.ad != 'sim' and m.s.calisiyor():
+                    if m.ad != 'sim' and (m.s.calisiyor() or (hasattr(m, 'goals_s') and m.goals_s.calisiyor())):
                         m.kapat()
                 bitis = time.time() + 14
-                while any(m.s.calisiyor() for m in self.moduller.values() if m.ad != 'sim') and time.time() < bitis:
+                while any(m.s.calisiyor() or (hasattr(m, 'goals_s') and m.goals_s.calisiyor())
+                          for m in self.moduller.values() if m.ad != 'sim') and time.time() < bitis:
                     for m in self.moduller.values():
                         m.s.bekcilik()
+                        if hasattr(m, 'goals_s'):
+                            m.goals_s.bekcilik()
                     QtWidgets.QApplication.processEvents()
                     time.sleep(0.1)
                 if M.port_acik(self._ayar['port']):

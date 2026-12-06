@@ -1,0 +1,163 @@
+"""mergen_davranis dugumu icin launch dosyasi (CARLA veya Gazebo).
+
+Ornekler:
+  ros2 launch mergen_davranis davranis_agaci.launch.py
+  ros2 launch mergen_davranis davranis_agaci.launch.py sim:=gazebo groot:=true
+  ros2 launch mergen_davranis davranis_agaci.launch.py sim:=carla surus_modu:=hibrit geojson:=/yol/ucuncutur.geojson
+"""
+import os
+
+from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def _varsayilan_geojson(sim):
+    if sim == 'gazebo':
+        try:
+            return os.path.join(
+                get_package_share_directory('mergen_localization'),
+                'config',
+                'test_goals_flat.geojson',
+            )
+        except PackageNotFoundError:
+            return ''
+    try:
+        return os.path.join(
+            get_package_share_directory('demetal_lane'),
+            'rotalar',
+            'ucuncutur.geojson',
+        )
+    except PackageNotFoundError:
+        return ''
+
+
+def _dugum_olustur(context):
+    sim = LaunchConfiguration('sim').perform(context).strip().lower()
+    if sim not in ('carla', 'gazebo'):
+        raise RuntimeError(f"Gecersiz sim argumani: {sim!r} (beklenen: carla | gazebo)")
+
+    geojson = LaunchConfiguration('geojson').perform(context).strip()
+    if geojson in ('', 'auto'):
+        geojson = _varsayilan_geojson(sim)
+
+    on_uc_str = LaunchConfiguration('on_uc_ofset_m').perform(context).strip()
+    if on_uc_str in ('', 'auto'):
+        on_uc = '2.082' if sim == 'gazebo' else 'auto'
+    else:
+        on_uc = str(float(on_uc_str))
+
+    use_sim_time = LaunchConfiguration('use_sim_time').perform(context).lower() in ('true', '1')
+    groot = LaunchConfiguration('groot').perform(context).lower() in ('true', '1')
+    groot_port = int(LaunchConfiguration('groot_port').perform(context))
+    surus_modu = LaunchConfiguration('surus_modu').perform(context).strip()
+    rota_adi = LaunchConfiguration('rota_adi').perform(context).strip()
+    if rota_adi == 'auto':
+        if sim == 'carla' and geojson.endswith('.geojson'):
+            rota_adi = os.path.splitext(os.path.basename(geojson))[0]
+        else:
+            rota_adi = 'ucuncutur' if sim == 'carla' else ''
+    gorev_turleri = LaunchConfiguration('gorev_turleri').perform(context).strip()
+    varsayilan_gorev_turu = LaunchConfiguration('varsayilan_gorev_turu').perform(context).strip()
+    agac_dosyasi = LaunchConfiguration('agac_dosyasi').perform(context).strip()
+    baslangic_bekleme_s = float(LaunchConfiguration('baslangic_bekleme_s').perform(context))
+    gps_kullan = LaunchConfiguration('gps_kullan').perform(context).lower() in ('true', '1')
+
+    return [
+        Node(
+            package='mergen_davranis',
+            executable='davranis_agaci',
+            name='davranis_agaci',
+            output='screen',
+            parameters=[{
+                'use_sim_time': use_sim_time,
+                'agac_dosyasi': agac_dosyasi,
+                'geojson': geojson,
+                'on_uc_ofset_m': on_uc,
+                'surus_modu': surus_modu,
+                'rota_adi': rota_adi,
+                'gorev_turleri': gorev_turleri,
+                'varsayilan_gorev_turu': varsayilan_gorev_turu,
+                'baslangic_bekleme_s': baslangic_bekleme_s,
+                'gps_kullan': gps_kullan,
+                'groot_etkin': groot,
+                'groot_port': groot_port,
+            }],
+        )
+    ]
+
+
+def generate_launch_description():
+    share = get_package_share_directory('mergen_davranis')
+    varsayilan_agac = os.path.join(share, 'agaclar', 'yarisma.xml')
+
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'sim',
+            default_value='carla',
+            description='Simulator secimi: carla | gazebo (on_uc_ofset_m ve varsayilan geojson secer)',
+        ),
+        DeclareLaunchArgument(
+            'geojson',
+            default_value='auto',
+            description='GEOJSON gorev dosyasi (auto: sim secimine gore varsayilan)',
+        ),
+        DeclareLaunchArgument(
+            'use_sim_time',
+            default_value='true',
+            description='Sim saati (/clock) kullanimi',
+        ),
+        DeclareLaunchArgument(
+            'surus_modu',
+            default_value='waypoint',
+            description='Aktif surus modu: waypoint | hibrit',
+        ),
+        DeclareLaunchArgument(
+            'rota_adi',
+            default_value='auto',
+            description='Kopruye gonderilecek rota adi (auto: carla ucuncutur / geojson adi; bos: yalniz mod)',
+        ),
+        DeclareLaunchArgument(
+            'gorev_turleri',
+            default_value='',
+            description='Gorev turleri eslemesi (or. "gorev_1:yolcu,gorev_2:gecis")',
+        ),
+        DeclareLaunchArgument(
+            'varsayilan_gorev_turu',
+            default_value='yolcu',
+            description='gorev_turleri disindaki gorevler icin varsayilan tur: yolcu | gecis',
+        ),
+        DeclareLaunchArgument(
+            'groot',
+            default_value='true',
+            description='Groot2Publisher etkinlestirme',
+        ),
+        DeclareLaunchArgument(
+            'groot_port',
+            default_value='1667',
+            description='Groot2 ZMQ sunucu portu',
+        ),
+        DeclareLaunchArgument(
+            'on_uc_ofset_m',
+            default_value='auto',
+            description='base_link -> front_tip mesafesi (auto: carla /demetal/arac_olculeri veya 2.10, gazebo 2.082)',
+        ),
+        DeclareLaunchArgument(
+            'agac_dosyasi',
+            default_value=varsayilan_agac,
+            description='Yuklenecek BehaviorTree.CPP v4 XML dosyasi',
+        ),
+        DeclareLaunchArgument(
+            'baslangic_bekleme_s',
+            default_value='12.0',
+            description='Ilk konum mesajindan itibaren IMU bias ve duran GPS bekleme suresi (s)',
+        ),
+        DeclareLaunchArgument(
+            'gps_kullan',
+            default_value='true',
+            description='true: bekleme sonrasi /odometry/gps gelene kadar yon_arama; false: dogrudan hazir',
+        ),
+        OpaqueFunction(function=_dugum_olustur),
+    ])

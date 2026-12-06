@@ -1,0 +1,821 @@
+#include <behaviortree_cpp/bt_factory.h>
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <string>
+#include <vector>
+
+#include "mergen_davranis/arac_olculeri.hpp"
+#include "mergen_davranis/dugumler/dugum_kayit.hpp"
+#include "mergen_davranis/gorev_turu.hpp"
+#include "mergen_davranis/hedef_takibi.hpp"
+#include "mergen_davranis/kara_tahta_anahtarlari.hpp"
+#include "mergen_davranis/lokalizasyon_asama.hpp"
+
+namespace {
+
+using namespace mergen_davranis;
+
+BT::Blackboard::Ptr sahteKaraTahtaOlustur() {
+  auto bb = BT::Blackboard::create();
+
+  // Guvenli konum, normal seyir baslangici (lokalizasyon hazir)
+  bb->set(anahtar::ZAMAN_S, 10.0);
+  bb->set(anahtar::LOK_ASAMA, std::string("hazir"));
+  bb->set(anahtar::KONUM_TAZE, true);
+  bb->set(anahtar::KONUM_KAYNAK, std::string("global"));
+  bb->set(anahtar::KONUM_VARYANS_XY, 0.25);
+  bb->set(anahtar::KONUM_VARYANS_YAW, 0.02);
+  bb->set(anahtar::ARAC_X, 0.0);
+  bb->set(anahtar::ARAC_Y, 0.0);
+  bb->set(anahtar::ARAC_YAW, 0.0);
+  bb->set(anahtar::ARAC_ON_X, 2.10);
+  bb->set(anahtar::ARAC_ON_Y, 0.0);
+  bb->set(anahtar::HIZ_MS, 2.5);
+  bb->set(anahtar::KOPRU_MOD, std::string("waypoint"));
+
+  // Ornek 2 yolcu duragi + 1 park girisi
+  std::vector<GorevBilgisi> noktalar = {
+      {"gorev_1", "yolcu", 25.0, 0.0, true},
+      {"gorev_2", "yolcu", 60.0, 0.0, true},
+      {"park_giris", "park_giris", 90.0, 0.0, true},
+  };
+  bb->set(anahtar::HEDEFLER_HAZIR, true);
+  bb->set(anahtar::GOREV_INDEKSI, 0);
+  bb->set(anahtar::TOPLAM_GOREV, 2);
+  bb->set(anahtar::MEVCUT_GOREV_ADI, std::string("gorev_1"));
+  bb->set(anahtar::MEVCUT_GOREV_TURU, std::string("yolcu"));
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, 22.9);
+  bb->set(anahtar::PARK_VAR, true);
+  bb->set(anahtar::PARK_MESAFE_M, 87.9);
+  bb->set(anahtar::GOREV_NOKTALARI, noktalar);
+  bb->set(anahtar::HEDEF_GECILDI, false);
+  bb->set(anahtar::HEDEF_EN_YAKIN_M, -1.0);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 22.9);
+  bb->set(anahtar::SON_GOREV_VAR, false);
+  bb->set(anahtar::SON_GOREV_ADI, std::string(""));
+  bb->set(anahtar::SON_GOREV_DURUS_MESAFE_M, -1.0);
+  bb->set(anahtar::SON_GOREV_ILERI_MESAFE_M, sonsuzMesafe());
+  bb->set(anahtar::SON_GOREV_TOLERANS_ICINDE, false);
+  bb->set(anahtar::SON_GOREV_KAYIT_SAYACI, 0);
+
+  // Temiz algi
+  bb->set(anahtar::LEVHA, std::string("yok"));
+  bb->set(anahtar::LEVHA_MESAFE_M, sonsuzMesafe());
+  bb->set(anahtar::ISIK, std::string("yok"));
+  bb->set(anahtar::ENGEL_MESAFE_M, sonsuzMesafe());
+  bb->set(anahtar::YAYA_VAR, false);
+
+  bb->set(anahtar::SURUS_MODU_ISTENEN, std::string("waypoint"));
+  bb->set(anahtar::HIZ_SINIRI_MS, sonsuzMesafe());
+  bb->set(anahtar::SON_BEKLEME_BITIS_S, -1.0);
+  bb->set(anahtar::KOMUT_MOD, std::string("dur"));
+  bb->set(anahtar::KOMUT_HIZ, 0.0);
+  bb->set(anahtar::KOMUT_NEDEN, std::string(""));
+  bb->set(anahtar::ETKIN_EYLEM, std::string(""));
+  bb->set(anahtar::ETKIN_DUGUM, std::string(""));
+  bb->set(anahtar::PARK_TAMAMLANDI, false);
+  return bb;
+}
+
+BT::NodeStatus agaciTickle(BT::Tree& agac, const BT::Blackboard::Ptr& bb, double dt_s = 0.1) {
+  double t = 0.0;
+  bb->get(anahtar::ZAMAN_S, t);
+  bb->set(anahtar::ZAMAN_S, t + dt_s);
+  bb->set(anahtar::HIZ_SINIRI_MS, sonsuzMesafe());
+  return agac.tickOnce();
+}
+
+std::string metinAl(const BT::Blackboard::Ptr& bb, const char* k) {
+  std::string v;
+  bb->get(k, v);
+  return v;
+}
+
+double sayiAl(const BT::Blackboard::Ptr& bb, const char* k) {
+  double v = -1.0;
+  bb->get(k, v);
+  return v;
+}
+
+}  // namespace
+
+TEST(DavranisAgaciTest, XmlYuklenirVeBilinmeyenDugumYok) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+
+  BT::Tree agac;
+  ASSERT_NO_THROW(agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb));
+
+  BT::NodeStatus durum = agaciTickle(agac, bb);
+  EXPECT_EQ(durum, BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 3.0, 1e-6);
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "RotaSur");
+}
+
+TEST(DavranisAgaciTest, KirmiziIsiktaDurYesildeDevam) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  bb->set(anahtar::ISIK, std::string("kirmizi"));
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "kirmizi_isik");
+
+  // Yesile donunce ilk tick'te suruse doner
+  bb->set(anahtar::ISIK, std::string("yesil"));
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_GT(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+}
+
+TEST(DavranisAgaciTest, EngelYakinKenVeYayadaDur) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  bb->set(anahtar::ENGEL_MESAFE_M, 3.5);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "engel_yakin");
+
+  bb->set(anahtar::ENGEL_MESAFE_M, sonsuzMesafe());
+  bb->set(anahtar::YAYA_VAR, true);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "AcilDur");
+}
+
+TEST(DavranisAgaciTest, DuraktaBekleSonraDevam) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  // Arac on ucu gorev_1 duragina 0.4 m mesafede (+-1 m icinde) durmus halde
+  bb->set(anahtar::ARAC_ON_X, 24.6);
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, 0.4);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 0.4);
+  bb->set(anahtar::HIZ_MS, 0.0);
+
+  BT::NodeStatus s0 = agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(s0, BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "Bekle");
+
+  // 10 saniye sonra hala durakta bekliyor olmali (sartname 15-20 s, XML 17 s)
+  for (int i = 0; i < 100; ++i) {
+    s0 = agaciTickle(agac, bb, 0.1);
+  }
+  EXPECT_EQ(s0, BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+
+  int idx = -1;
+  bb->get(anahtar::GOREV_INDEKSI, idx);
+  EXPECT_EQ(idx, 0);
+
+  // 7.5 saniye daha ilerle (toplam 17.5 s > 17.0 s): Bekle biter, SiradakiGorev calisir
+  for (int i = 0; i < 75; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  bb->get(anahtar::GOREV_INDEKSI, idx);
+  EXPECT_EQ(idx, 1);
+  EXPECT_EQ(metinAl(bb, anahtar::MEVCUT_GOREV_ADI), "gorev_2");
+
+  // Bir sonraki tick'te siradaki hedefe surer
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_GT(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+}
+
+TEST(DavranisAgaciTest, KonumGuvenilmezseDur) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  // 1) Odometri bayat
+  bb->set(anahtar::KONUM_TAZE, false);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "AcilDur");
+
+  // 2) Taze ama kovaryans cok yuksek (std > 2 m -> var > 4.0)
+  bb->set(anahtar::KONUM_TAZE, true);
+  bb->set(anahtar::KONUM_VARYANS_XY, 9.0);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "AcilDur");
+}
+
+TEST(DavranisAgaciTest, GorevlerBitinceParkEt) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  // Tum yolcu gorevleri bitti
+  bb->set(anahtar::GOREV_INDEKSI, 2);
+  bb->set(anahtar::MEVCUT_GOREV_ADI, std::string("yok"));
+  bb->set(anahtar::MEVCUT_GOREV_TURU, std::string("yok"));
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, -1.0);
+
+  // Park girisine 6 m mesafede yavas yaklasim
+  bb->set(anahtar::PARK_MESAFE_M, 6.0);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 1.5, 1e-6);
+
+  // Park girisine +-1 m icinde varinca ParkEt durdurur
+  bb->set(anahtar::PARK_MESAFE_M, 0.5);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "ParkEt");
+
+  bool park_bitti = false;
+  bb->get(anahtar::PARK_TAMAMLANDI, park_bitti);
+  EXPECT_TRUE(park_bitti);
+}
+
+TEST(DavranisAgaciTest, DurLevhasiVeYayaGecidiHizSiniri) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  // Yaya gecidi levhasinda hiz 1.8 m/s'ye sinirlanir
+  bb->set(anahtar::LEVHA, std::string("yaya_gecidi"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 10.0);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 1.8, 1e-6);
+
+  // DUR levhasi: 3 s bekle, ardindan yoksay penceresinde suruse gec
+  bb->set(anahtar::LEVHA, std::string("dur"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 4.0);
+  EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+
+  for (int i = 0; i < 32; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+}
+
+TEST(DavranisAgaciTest, BaslangicBeklemedeDur) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  bb->set(anahtar::LOK_ASAMA, std::string("bekleme"));
+  bb->set(anahtar::KONUM_KAYNAK, std::string("local"));
+  bb->set(anahtar::HEDEFLER_HAZIR, false);
+  // Durak mesafesi yakin veya levha olsa bile bekleme asamasinda arac durur
+  bb->set(anahtar::LEVHA, std::string("dur"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 3.0);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+  BT::NodeStatus durum = agaciTickle(agac, bb);
+  EXPECT_EQ(durum, BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "baslangic_bekleme");
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "Dur");
+}
+
+TEST(DavranisAgaciTest, YonAramaRotaSurVeKirmiziIsiktaDur) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  bb->set(anahtar::LOK_ASAMA, std::string("yon_arama"));
+  bb->set(anahtar::KONUM_KAYNAK, std::string("local"));
+  bb->set(anahtar::HEDEFLER_HAZIR, false);
+  // Baslangic dali Levhalar ve Gorev'den once oldugu icin dur levhasi yon aramayi kesmez
+  bb->set(anahtar::LEVHA, std::string("dur"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 3.0);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+  BT::NodeStatus durum = agaciTickle(agac, bb);
+  EXPECT_EQ(durum, BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 2.0, 1e-6);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "yon_arama");
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "RotaSur");
+
+  // Kirmizi isik TrafikIsigi alt agaciyla yon arama sirasinda da araci durdurur
+  bb->set(anahtar::ISIK, std::string("kirmizi"));
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "kirmizi_isik");
+
+  // Engel Guvenlik alt agaciyla yon arama sirasinda da araci durdurur
+  bb->set(anahtar::ISIK, std::string("yesil"));
+  bb->set(anahtar::ENGEL_MESAFE_M, 4.0);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "engel_yakin");
+
+  // Engel kalkinca tekrar 2.0 m/s yon aramaya doner
+  bb->set(anahtar::ENGEL_MESAFE_M, sonsuzMesafe());
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 2.0, 1e-6);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "yon_arama");
+}
+
+TEST(DavranisAgaciTest, YonAramaYerelVaryansKucukseKonumGuvenilirVeHazirGecisi) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  bb->set(anahtar::HEDEFLER_HAZIR, false);
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  LokalizasyonTakibi::Ayarlar ayar;
+  ayar.baslangic_bekleme_s = 12.0;
+  ayar.gps_kullan = true;
+  LokalizasyonTakibi takip(ayar);
+
+  OdometriDurumu global_odom;
+  global_odom.alindi = true;
+  global_odom.varyans_xy = 25.0;  // Datum yokken global varyansi cok buyuk (> 4.0)
+  global_odom.varyans_yaw = 1.2;
+
+  OdometriDurumu local_odom;
+  local_odom.alindi = true;
+  local_odom.hiz_x = 0.0;
+  local_odom.varyans_xy = 0.04;   // Yerel EKF varyansi kucuk
+  local_odom.varyans_yaw = 0.01;
+
+  auto uygulaVeTickle = [&](double t) {
+    auto s = takip.guncelle(t, true, global_odom, true, local_odom, false, 0.0);
+    bb->set(anahtar::ZAMAN_S, t);
+    bb->set(anahtar::LOK_ASAMA, s.lok_asama);
+    bb->set(anahtar::KONUM_TAZE, s.konum_taze);
+    bb->set(anahtar::KONUM_KAYNAK, s.konum_kaynak);
+    bb->set(anahtar::KONUM_VARYANS_XY, s.aktif_odom.varyans_xy);
+    bb->set(anahtar::KONUM_VARYANS_YAW, s.aktif_odom.varyans_yaw);
+    bb->set(anahtar::HIZ_SINIRI_MS, sonsuzMesafe());
+    return std::make_pair(s, agac.tickOnce());
+  };
+
+  // 0..11.9 s dururken bekleme asamasinda (global buyuk olsa da yerel secilir)
+  auto ilk = uygulaVeTickle(1.0);
+  EXPECT_EQ(ilk.first.lok_asama, "bekleme");
+  EXPECT_EQ(ilk.first.konum_kaynak, "local");
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "baslangic_bekleme");
+
+  // 12.0 s dolunca yon_arama baslar; global varyans 25.0 olsa da KonumGuvenilirMi SUCCESS
+  auto yon = uygulaVeTickle(13.0);
+  EXPECT_EQ(yon.first.lok_asama, "yon_arama");
+  EXPECT_EQ(yon.first.konum_kaynak, "local");
+  EXPECT_EQ(yon.second, BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 2.0, 1e-6);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "yon_arama");
+
+  // /odometry/gps gelince hazir asamasina ve global kaynaga gecer
+  takip.datumKuruldu();
+  auto hazir_kotu_global = uygulaVeTickle(20.0);
+  EXPECT_EQ(hazir_kotu_global.first.lok_asama, "hazir");
+  EXPECT_EQ(hazir_kotu_global.first.konum_kaynak, "global");
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "AcilDur");
+
+  // Global varyans normale donunce normal Gorev akisi (3.0 m/s) baslar
+  global_odom.varyans_xy = 0.25;
+  global_odom.varyans_yaw = 0.02;
+  bb->set(anahtar::HEDEFLER_HAZIR, true);
+  auto hazir_iyi_global = uygulaVeTickle(20.5);
+  EXPECT_EQ(hazir_iyi_global.first.lok_asama, "hazir");
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 3.0, 1e-6);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "rota_sur");
+}
+
+TEST(DavranisAgaciTest, BeklemeSayaciHareketEdinceSifirlanmazVeGpsKullanFalse) {
+  LokalizasyonTakibi::Ayarlar ayar;
+  ayar.baslangic_bekleme_s = 12.0;
+  ayar.gps_kullan = false;
+  LokalizasyonTakibi takip(ayar);
+
+  OdometriDurumu global_odom;
+  OdometriDurumu local_odom;
+  local_odom.alindi = true;
+  local_odom.hiz_x = 0.0;
+  local_odom.varyans_xy = 0.05;
+  local_odom.varyans_yaw = 0.01;
+
+  // Ilk mesaj (t=0) + 5 s durma
+  takip.guncelle(0.0, false, global_odom, true, local_odom, false, 0.0);
+  auto s1 = takip.guncelle(5.0, false, global_odom, true, local_odom, false, 0.0);
+  EXPECT_EQ(s1.lok_asama, "bekleme");
+  EXPECT_NEAR(takip.durarakGecenSure(), 5.0, 1e-6);
+
+  // 3 s hareket ederken sayac sifirlanmaz ama artmaz
+  local_odom.hiz_x = 1.2;
+  auto s2 = takip.guncelle(8.0, false, global_odom, true, local_odom, false, 0.0);
+  EXPECT_EQ(s2.lok_asama, "bekleme");
+  EXPECT_NEAR(takip.durarakGecenSure(), 5.0, 1e-6);
+
+  // Tekrar durunca kalan 7 s sayilir; gps_kullan=false oldugu icin dogrudan hazir + local
+  local_odom.hiz_x = 0.0;
+  auto s3 = takip.guncelle(15.0, false, global_odom, true, local_odom, false, 0.0);
+  EXPECT_NEAR(takip.durarakGecenSure(), 12.0, 1e-6);
+  EXPECT_EQ(s3.lok_asama, "hazir");
+  EXPECT_EQ(s3.konum_kaynak, "local");
+}
+
+TEST(DavranisAgaciTest, KonumKaynakYoksaKonumGuvenilirMiFailure) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  bb->set(anahtar::LOK_ASAMA, std::string("yon_arama"));
+  bb->set(anahtar::KONUM_KAYNAK, std::string("yok"));
+  bb->set(anahtar::KONUM_TAZE, false);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "AcilDur");
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "acil: konum_guvenilmez");
+}
+
+// Regresyon (CARLA 06.12): yerel EKF'e mutlak yon gelmez, yaw varyansi dururken bile buyur
+// (Q=0.06 rad^2/s -> ~8 s'de 0.5). Yerel kaynakta varyans esigi uygulanmamali; yoksa yon aramada kilitlenir.
+TEST(DavranisAgaciTest, YonAramadaYerelVaryansBuyukOlsaDaSurer) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  bb->set(anahtar::LOK_ASAMA, std::string("yon_arama"));
+  bb->set(anahtar::KONUM_KAYNAK, std::string("local"));
+  bb->set(anahtar::HEDEFLER_HAZIR, false);
+  bb->set(anahtar::KONUM_VARYANS_XY, 9.0);
+  bb->set(anahtar::KONUM_VARYANS_YAW, 2.0);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 2.0, 1e-6);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "yon_arama");
+
+  // Ayni buyuk varyans global kaynakta ise guvenilmez -> acil dur
+  bb->set(anahtar::LOK_ASAMA, std::string("hazir"));
+  bb->set(anahtar::KONUM_KAYNAK, std::string("global"));
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+}
+
+// D4 (a): +-1 m icine girmeden gecilen durakta Dur -> TamDurBekle -> 17 s -> SonucuKaydet -> SiradakiGorev
+TEST(DavranisAgaciTest, DurakGecilinceDurBekleVeSonrakiGorev) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  HedefTakibi takip(HedefTakibi::Ayarlar{4.0, 0.3});
+  auto konumGuncelle = [&](double on_x, double on_y) {
+    auto iz = takip.guncelle(0, "gorev_1", true, on_x, on_y, 0.0, 25.0, 0.0);
+    bb->set(anahtar::ARAC_ON_X, on_x);
+    bb->set(anahtar::ARAC_ON_Y, on_y);
+    bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, iz.mesafe_m);
+    bb->set(anahtar::HEDEF_GECILDI, iz.gecildi);
+    bb->set(anahtar::HEDEF_EN_YAKIN_M, iz.en_yakin_m);
+    bb->set(anahtar::HEDEF_ILERI_MESAFE_M, iz.ileri_mesafe_m);
+    return iz;
+  };
+
+  // Konum hatasi nedeniyle yanal 1.65 m sapma: +-1 m icine hic girmez
+  bb->set(anahtar::HIZ_MS, 1.0);
+  auto iz1 = konumGuncelle(22.0, 1.65);  // d = 3.42 <= 4.0 -> izleme baslar
+  EXPECT_TRUE(iz1.izleme_basladi);
+  EXPECT_FALSE(iz1.gecildi);
+
+  auto iz2 = konumGuncelle(25.0, 1.65);  // en yakin d_min = 1.65
+  EXPECT_NEAR(iz2.en_yakin_m, 1.65, 1e-6);
+  EXPECT_FALSE(iz2.gecildi);
+
+  // Hedefi gecip d > 1.65 + 0.3 ve ileri < 0 olunca gecildi = true
+  auto iz3 = konumGuncelle(26.2, 1.65);  // d = 2.04 > 1.95, ileri = -1.2 < 0
+  EXPECT_TRUE(iz3.gecildi);
+
+  // Hiz hala 1.0 m/s iken TamDurBekle 'dur' komutuyla RUNNING bekler
+  BT::NodeStatus s = agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(s, BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "TamDurBekle");
+
+  // Arac tam durunca (< 0.05 m/s) 17 s yolcu beklemesine gecer
+  bb->set(anahtar::HIZ_MS, 0.02);
+  s = agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(s, BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "Bekle");
+
+  for (int i = 0; i < 171; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+
+  int idx = -1;
+  bb->get(anahtar::GOREV_INDEKSI, idx);
+  EXPECT_EQ(idx, 1);
+  EXPECT_EQ(metinAl(bb, anahtar::MEVCUT_GOREV_ADI), "gorev_2");
+
+  bool sonuc_var = false;
+  bool tolerans_icinde = true;
+  bb->get(anahtar::SON_GOREV_VAR, sonuc_var);
+  bb->get(anahtar::SON_GOREV_TOLERANS_ICINDE, tolerans_icinde);
+  EXPECT_TRUE(sonuc_var);
+  EXPECT_EQ(metinAl(bb, anahtar::SON_GOREV_ADI), "gorev_1");
+  EXPECT_NEAR(sayiAl(bb, anahtar::SON_GOREV_DURUS_MESAFE_M), iz3.mesafe_m, 1e-6);
+  EXPECT_FALSE(tolerans_icinde);
+
+  bool gecildi_sonra = true;
+  bb->get(anahtar::HEDEF_GECILDI, gecildi_sonra);
+  EXPECT_FALSE(gecildi_sonra);
+}
+
+// D6 (c): Fren mesafesinde (a=2.0, pay=0.0 -> v=1.0'da 0.25 m) durma komutu ve yaklasim hizlari
+TEST(DavranisAgaciTest, FrenMesafesindeDurmaKomutuVeYaklasim) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  // 8 m icinde (6.0 m), v=2.5 (d_dur=1.56 m): 1.8 m/s yaklasim
+  bb->set(anahtar::HIZ_MS, 2.5);
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, 6.0);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 6.0);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 1.8, 1e-6);
+
+  // 3 m icinde (2.5 m), v=1.8 (d_dur=0.81 m): 1.0 m/s son yaklasim
+  bb->set(anahtar::HIZ_MS, 1.8);
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, 2.5);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 2.5);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 1.0, 1e-6);
+
+  // 0.8 m'de v=1.0 (d_dur=0.25 m) -> hareket halindeyken erken durmaz, 1.0 m/s surmeye devam eder
+  bb->set(anahtar::HIZ_MS, 1.0);
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, 0.8);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 0.8);
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 1.0, 1e-6);
+
+  // v=1.0, a=2.0, pay=0.0 -> 0.25 m icinde (0.24 m) -> durma komutu + TamDurBekle
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, 0.24);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 0.24);
+  BT::NodeStatus s = agaciTickle(agac, bb);
+  EXPECT_EQ(s, BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "TamDurBekle");
+}
+
+// D4 (c): Gecis noktasi gecilince durmadan siradaki goreve gecer
+TEST(DavranisAgaciTest, GecisNoktasiGecilinceDurmadanSiradakine) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+
+  std::vector<GorevBilgisi> noktalar = {
+      {"ara_nokta", "gecis", 25.0, 0.0, true},
+      {"gorev_2", "yolcu", 60.0, 0.0, true},
+      {"park_giris", "park_giris", 90.0, 0.0, true},
+  };
+  bb->set(anahtar::GOREV_NOKTALARI, noktalar);
+  bb->set(anahtar::MEVCUT_GOREV_ADI, std::string("ara_nokta"));
+  bb->set(anahtar::MEVCUT_GOREV_TURU, std::string("gecis"));
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, 2.0);
+  bb->set(anahtar::HEDEF_GECILDI, true);
+  bb->set(anahtar::HEDEF_EN_YAKIN_M, 1.5);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, -1.2);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+  BT::NodeStatus s = agaciTickle(agac, bb);
+  EXPECT_EQ(s, BT::NodeStatus::SUCCESS);
+
+  int idx = -1;
+  bb->get(anahtar::GOREV_INDEKSI, idx);
+  EXPECT_EQ(idx, 1);
+  EXPECT_EQ(metinAl(bb, anahtar::MEVCUT_GOREV_ADI), "gorev_2");
+  EXPECT_NE(metinAl(bb, anahtar::ETKIN_EYLEM), "Dur");
+  EXPECT_NE(metinAl(bb, anahtar::ETKIN_EYLEM), "Bekle");
+
+  // Bir sonraki tick'te durmadan yeni hedefe surer
+  agaciTickle(agac, bb);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_GT(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+}
+
+// D4 (d): En yakin yaklasma / gecme izi gorev indeksi degisince sifirlanir
+TEST(DavranisAgaciTest, IzGorevDegisinceSifirlanir) {
+  HedefTakibi takip(HedefTakibi::Ayarlar{4.0, 0.3});
+
+  // Gorev 0: 4 m icine gir, d_min=1.6 m, gec
+  takip.guncelle(0, "gorev_1", true, 22.0, 1.6, 0.0, 25.0, 0.0);
+  takip.guncelle(0, "gorev_1", true, 25.0, 1.6, 0.0, 25.0, 0.0);
+  auto g0 = takip.guncelle(0, "gorev_1", true, 26.5, 1.6, 0.0, 25.0, 0.0);
+  EXPECT_TRUE(g0.izleme_basladi);
+  EXPECT_NEAR(g0.en_yakin_m, 1.6, 1e-6);
+  EXPECT_TRUE(g0.gecildi);
+
+  // Gorev 1'e gecince (henuz 34 m uzakta) iz sifirlanir
+  auto g1 = takip.guncelle(1, "gorev_2", true, 26.5, 1.6, 0.0, 60.0, 0.0);
+  EXPECT_FALSE(g1.izleme_basladi);
+  EXPECT_DOUBLE_EQ(g1.en_yakin_m, -1.0);
+  EXPECT_FALSE(g1.gecildi);
+  EXPECT_GT(g1.ileri_mesafe_m, 30.0);
+}
+
+// D4: Durak beklemesi kirmizi isikla kesilip yeniden baslarsa hedef_gecildi true iken ilerlemeden bekler
+TEST(DavranisAgaciTest, DurakBeklemesiKesilinceTekrarIlerlemez) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, 1.8);
+  bb->set(anahtar::HEDEF_GECILDI, true);
+  bb->set(anahtar::HEDEF_EN_YAKIN_M, 1.5);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, -1.0);
+  bb->set(anahtar::HIZ_MS, 0.0);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+  EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "Bekle");
+
+  // Kirmizi isik araya girer -> Bekle kesilir
+  bb->set(anahtar::ISIK, std::string("kirmizi"));
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "kirmizi_isik");
+
+  // Yesil olunca ayni durakta (gorev_indeksi=0) ilerlemeden tekrar Bekle'ye girer
+  bb->set(anahtar::ISIK, std::string("yesil"));
+  EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "Bekle");
+
+  int idx = -1;
+  bb->get(anahtar::GOREV_INDEKSI, idx);
+  EXPECT_EQ(idx, 0);
+}
+
+// D4: Park girisi +-1 m disindan gecilince kilitlenmeden durur
+TEST(DavranisAgaciTest, ParkGirisiGecilinceDurur) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  bb->set(anahtar::GOREV_INDEKSI, 2);
+  bb->set(anahtar::MEVCUT_GOREV_ADI, std::string("yok"));
+  bb->set(anahtar::MEVCUT_GOREV_TURU, std::string("yok"));
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, -1.0);
+  bb->set(anahtar::PARK_MESAFE_M, 1.7);
+  bb->set(anahtar::HEDEF_GECILDI, true);
+  bb->set(anahtar::HEDEF_EN_YAKIN_M, 1.4);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, -1.0);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+  EXPECT_EQ(agaciTickle(agac, bb), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "ParkEt");
+
+  bool park_bitti = false;
+  bb->get(anahtar::PARK_TAMAMLANDI, park_bitti);
+  EXPECT_TRUE(park_bitti);
+}
+
+// D5: gorev_turleri parametresi ayristirma, description/ad kurallari ve gecis vs yolcu ayrimi
+TEST(DavranisAgaciTest, GorevTurleriAyristirmaVeNoktaTuruOnceligi) {
+  auto bos = gorevTurleriAyristir("");
+  EXPECT_TRUE(bos.empty());
+
+  auto harita = gorevTurleriAyristir(
+      " gorev_1 : yolcu , GOREV_2:gecis , gorev_3:durak , hatali_parca , gorev_4:bilinmeyen ");
+  ASSERT_EQ(harita.size(), 3u);
+  EXPECT_EQ(harita["gorev_1"], "yolcu");
+  EXPECT_EQ(harita["gorev_2"], "gecis");
+  EXPECT_EQ(harita["gorev_3"], "yolcu");
+
+  // Yapi noktalari her zaman sabit kalir
+  EXPECT_EQ(noktaTuruBelirle("datum", "", harita, "gecis"), "datum");
+  EXPECT_EQ(noktaTuruBelirle("start", "", harita, "gecis"), "start");
+  EXPECT_EQ(noktaTuruBelirle("park_giris", "", harita, "gecis"), "park_giris");
+  EXPECT_EQ(noktaTuruBelirle("park_1", "", harita, "gecis"), "park_alani");
+
+  // Acik parametre eslemesi onceliklidir
+  EXPECT_EQ(noktaTuruBelirle("gorev_1", "1. gorev noktasi", harita, "gecis"), "yolcu");
+  EXPECT_EQ(noktaTuruBelirle("gorev_2", "Yolcu alma noktasi", harita, "yolcu"), "gecis");
+
+  // Parametrede yoksa ad (yolcu*/durak*) veya description ("yolcu") -> yolcu
+  EXPECT_EQ(noktaTuruBelirle("yolcu_1", "", bos, "gecis"), "yolcu");
+  EXPECT_EQ(noktaTuruBelirle("durak_2", "", bos, "gecis"), "yolcu");
+  EXPECT_EQ(noktaTuruBelirle("gorev_5", "Yolcu indirme alani", bos, "gecis"), "yolcu");
+
+  // Hicbiri uymazsa varsayilan_gorev_turu kullanilir
+  EXPECT_EQ(noktaTuruBelirle("gorev_6", "6. gorev noktasi", bos, "gecis"), "gecis");
+  EXPECT_EQ(noktaTuruBelirle("gorev_6", "6. gorev noktasi", bos, "yolcu"), "yolcu");
+}
+
+// D5: Eski "durak" degeri geriye uyumluluk icin "yolcu" dalini calistirir
+TEST(DavranisAgaciTest, EskiDurakTuruYolcuIleEslesir) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  bb->set(anahtar::MEVCUT_GOREV_TURU, std::string("durak"));
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, 0.5);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 0.5);
+  bb->set(anahtar::HIZ_MS, 0.0);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+  BT::NodeStatus s = agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(s, BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "Bekle");
+}
+
+// D6 (b): on_uc_ofset_m "auto" parametresi ve /demetal/arac_olculeri JSON ayristirma
+TEST(DavranisAgaciTest, OnUcAutoVeAracOlculeriAyristirma) {
+  auto a1 = onUcParametreAyristir("auto");
+  EXPECT_TRUE(a1.otomatik);
+  EXPECT_TRUE(a1.gecerli);
+  EXPECT_DOUBLE_EQ(a1.varsayilan_m, 2.10);
+
+  auto a2 = onUcParametreAyristir("  AUTO ");
+  EXPECT_TRUE(a2.otomatik);
+  EXPECT_TRUE(a2.gecerli);
+
+  auto a3 = onUcParametreAyristir("");
+  EXPECT_TRUE(a3.otomatik);
+  EXPECT_TRUE(a3.gecerli);
+
+  auto a4 = onUcParametreAyristir("2.082");
+  EXPECT_FALSE(a4.otomatik);
+  EXPECT_TRUE(a4.gecerli);
+  EXPECT_NEAR(a4.varsayilan_m, 2.082, 1e-6);
+
+  auto a5 = onUcParametreAyristir("bozuk");
+  EXPECT_FALSE(a5.otomatik);
+  EXPECT_FALSE(a5.gecerli);
+  EXPECT_DOUBLE_EQ(a5.varsayilan_m, 2.10);
+
+  auto a6 = onUcParametreAyristir("-1.5");
+  EXPECT_FALSE(a6.gecerli);
+
+  double on_uc = 0.0;
+  EXPECT_TRUE(aracOlculeriOnUcAyristir(
+      R"({"on_uc_m": 1.792, "dingil_m": 1.501, "uzunluk_m": 2.08})", on_uc));
+  EXPECT_NEAR(on_uc, 1.792, 1e-6);
+
+  EXPECT_FALSE(aracOlculeriOnUcAyristir(R"({"dingil_m": 1.5})", on_uc));
+  EXPECT_FALSE(aracOlculeriOnUcAyristir(R"({"on_uc_m": -0.5})", on_uc));
+  EXPECT_FALSE(aracOlculeriOnUcAyristir(R"({"on_uc_m": "auto"})", on_uc));
+  EXPECT_FALSE(aracOlculeriOnUcAyristir("bozuk json", on_uc));
+}
+
+// D6 (c): SonucuKaydet isaretli ileri_mesafe_m ve |ileri| <= 1.0 tolerans kontrolu
+TEST(DavranisAgaciTest, SonucuKaydetIleriMesafeVeTolerans) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  // Hedef 0.45 m onunde durdu (+0.45 m) -> tolerans_icinde = true
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, 0.45);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 0.45);
+  bb->set(anahtar::HIZ_MS, 0.0);
+  for (int i = 0; i < 172; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  EXPECT_NEAR(sayiAl(bb, anahtar::SON_GOREV_ILERI_MESAFE_M), 0.45, 1e-6);
+  bool tol1 = false;
+  bb->get(anahtar::SON_GOREV_TOLERANS_ICINDE, tol1);
+  EXPECT_TRUE(tol1);
+
+  // Ikinci gorevde hedefi 1.15 m gecti (-1.15 m) -> |ileri| > 1.0 -> tolerans_icinde = false
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, 1.15);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, -1.15);
+  bb->set(anahtar::HEDEF_GECILDI, true);
+  bb->set(anahtar::HIZ_MS, 0.0);
+  for (int i = 0; i < 172; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  EXPECT_NEAR(sayiAl(bb, anahtar::SON_GOREV_ILERI_MESAFE_M), -1.15, 1e-6);
+  bool tol2 = true;
+  bb->get(anahtar::SON_GOREV_TOLERANS_ICINDE, tol2);
+  EXPECT_FALSE(tol2);
+}

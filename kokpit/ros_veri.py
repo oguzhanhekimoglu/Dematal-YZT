@@ -22,9 +22,13 @@ from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage, Image
-from std_msgs.msg import Empty, Float32, Float32MultiArray, String
+from std_msgs.msg import Bool, Empty, Float32, Float32MultiArray, String
 from visualization_msgs.msg import Marker, MarkerArray
 
+try:
+    from cart_sim_msgs.msg import CartControl
+except ImportError:          # mergen_ws derlenmemisse kokpit yine acilir, Gazebo surusu devre disi kalir
+    CartControl = None
 try:
     from rtabmap_msgs.msg import Info, OdomInfo
 except ImportError:          # rtabmap kurulu degilse kokpit yine calisir, VSLAM ekrani bos kalir
@@ -59,6 +63,17 @@ def damga(h):
     return h.stamp.sec + h.stamp.nanosec * 1e-9
 
 
+def kabsch_2d(P, Q):
+    """2D rijit hizalama (traj_align.py/Kabsch): P noktalarini Q'ya oturtan SE2 donusumu."""
+    mp, mq = P.mean(0), Q.mean(0)
+    U, _, Vt = np.linalg.svd((P - mp).T @ (Q - mq))
+    det = 1.0 if np.linalg.det(Vt.T @ U.T) >= 0.0 else -1.0
+    D = np.diag([1.0, det])
+    R = Vt.T @ D @ U.T
+    t = mq - R @ mp
+    return se2(t[0], t[1], math.atan2(R[1, 0], R[0, 0]))
+
+
 class Iz:
     """Hizalanmis bir yol: ilk mesajda A hesaplanir, sonra her poz A ile gercek cerceveye tasinir."""
 
@@ -78,8 +93,10 @@ class Iz:
 class Veri:
     def __init__(self):
         self.lock = threading.Lock()
+        self.sim_turu = 'carla'             # 'carla' | 'gazebo'
         self.son = {}                       # anahtar -> son gelis (duvar saati)
         self.hiz = 0.0
+        self.gz_hiz = 0.0
         self.mod = None                     # kopruden gelen gercek surus modu
         self.wp = {}
         self.surus = {}                     # kopru /demetal/surus_durum (kaynak, aci, serit agirligi...)
@@ -91,38 +108,82 @@ class Veri:
         self.son_eslesme = None             # duvar saati: son dongu kapatma / haritada eslesme
         self.eslesme_sayisi = 0
         self.gt = deque(maxlen=30000)       # (t, x, y, th) gercek konum (kopru /demetal/odom)
+        self.gz_gt = deque(maxlen=30000)    # (t, x, y, th) Gazebo /base_pose_ground_truth (world cercevesi)
         self.vslam = Iz()
         self.ekf = Iz()
         self.ekf_kaynak = ''
+        self.gz_ekf_yerel = Iz()
+        self.gz_ekf_global = Iz()
+        self.gz_ekf_global_ham_A = None
+        self.gz_ekf_global_ham_hata = None
+        self.gz_ekf_global_hizali = False
+        self.gz_ekf_global_ham_pozlar = deque(maxlen=30000)
+        self.gz_kabsch_ornekler = deque(maxlen=6000)
+        self.gz_gps_goruldu = False
+        self._gz_kabsch_son_n = 0
+        self._gz_yerel_son_t = None
+        self._gz_global_son_t = None
         self.rota = None                    # Nx2
         self.hizalama_dosyasi = None        # VSLAM: harita ile birlikte saklanan hizalama
         self.hizalama_yukle = False
+        self.karar = {}                     # /karar/durum JSON ozeti
+        self.sahte_algi = {
+            'isik': 'yok',
+            'levha': 'yok',
+            'levha_mesafe': math.inf,
+            'engel_mesafe': math.inf,
+            'yaya': False,
+        }
+        self.sahte_algi_etkin = False
+
+    def gz_ekf_global_sifirla(self):
+        self.gz_ekf_global.sifirla()
+        self.gz_ekf_global_ham_A = None
+        self.gz_ekf_global_ham_hata = None
+        self.gz_ekf_global_hizali = False
+        self.gz_ekf_global_ham_pozlar.clear()
+        self.gz_kabsch_ornekler.clear()
+        self.gz_gps_goruldu = False
+        self._gz_kabsch_son_n = 0
+        self._gz_global_son_t = None
+
+    def gz_ekf_sifirla(self):
+        self.gz_ekf_yerel.sifirla()
+        self._gz_yerel_son_t = None
+        self.gz_ekf_global_sifirla()
 
     def taze(self, anahtar, sn=2.0):
         t = self.son.get(anahtar)
         return t is not None and time.time() - t < sn
 
-    def gt_an(self, t):
+    @staticmethod
+    def _poz_an(kuyruk, t):
         """t sim zamanina en yakin gercek konum (yoksa None)."""
-        if not self.gt:
+        if not kuyruk:
             return None
-        # gt zaman sirali; ikili arama
-        lo, hi = 0, len(self.gt) - 1
-        if t <= self.gt[0][0]:
-            g = self.gt[0]
-        elif t >= self.gt[-1][0]:
-            g = self.gt[-1]
+        # zaman sirali; ikili arama
+        lo, hi = 0, len(kuyruk) - 1
+        if t <= kuyruk[0][0]:
+            g = kuyruk[0]
+        elif t >= kuyruk[-1][0]:
+            g = kuyruk[-1]
         else:
             while hi - lo > 1:
                 m = (lo + hi) // 2
-                if self.gt[m][0] < t:
+                if kuyruk[m][0] < t:
                     lo = m
                 else:
                     hi = m
-            g = self.gt[lo] if t - self.gt[lo][0] < self.gt[hi][0] - t else self.gt[hi]
+            g = kuyruk[lo] if t - kuyruk[lo][0] < kuyruk[hi][0] - t else kuyruk[hi]
         if abs(g[0] - t) > 0.5:
             return None
         return g
+
+    def gt_an(self, t):
+        return self._poz_an(self.gt, t)
+
+    def gz_gt_an(self, t):
+        return self._poz_an(self.gz_gt, t)
 
 
 class KokpitDugumu(Node):
@@ -139,20 +200,31 @@ class KokpitDugumu(Node):
         S(String, '/demetal/surus_durum', self.on_surus, 10)
         S(String, '/demetal/kumanda_durum', self.on_kumanda, 10)
         S(Odometry, '/demetal/odom', self.on_gt, 50)
+        S(Odometry, '/base_pose_ground_truth', self.on_gz_gt, 50)
         S(MarkerArray, '/demetal/rota', self.on_rota, kalici)
         S(CompressedImage, '/demetal/serit/goruntu', self.on_serit, hizli)
         S(Float32, '/line', lambda m: self._isaret('serit_komut'), 10)
-        S(Image, '/zed2/zed_node/left/image_rect_gray', self.on_sol, hizli)
+        S(Image, '/zed2/zed_node/left/image_rect_gray', lambda m: self.on_sol(m, 'carla'), hizli)
+        S(Image, '/zed2/fix/left/image_raw', lambda m: self.on_sol(m, 'gazebo'), hizli)
         S(Odometry, '/vo', self.on_vo, 20)
         S(Odometry, '/odometry/global', lambda m: self.on_ekf(m, 'global'), 20)
         S(Odometry, '/odometry/local', lambda m: self.on_ekf(m, 'yerel'), 20)
+        S(Odometry, '/odometry/gps', self.on_gz_gps, 10)
         if OdomInfo is not None:
             S(OdomInfo, '/rtabmap/odom_info', self.on_odom_info, 10)
             S(Info, '/rtabmap/info', self.on_info, 10)
+        S(String, '/karar/durum', self.on_karar, 10)
         self.mod_pub = self.create_publisher(String, '/demetal/surus_modu_istek', 10)
         self.klavye_pub = self.create_publisher(Float32MultiArray, '/demetal/klavye', 10)
         self.sifirla_pub = self.create_publisher(Empty, '/demetal/arac_sifirla', 10)
         self.ayar_pub = self.create_publisher(String, '/demetal/surus_ayar', 10)
+        self.cart_pub = self.create_publisher(CartControl, '/cart', 10) if CartControl is not None else None
+        self.algi_isik_pub = self.create_publisher(String, '/algi/isik', 10)
+        self.algi_levha_pub = self.create_publisher(String, '/algi/levha', 10)
+        self.algi_levha_m_pub = self.create_publisher(Float32, '/algi/levha_mesafe', 10)
+        self.algi_engel_pub = self.create_publisher(Float32, '/algi/engel_mesafe', 10)
+        self.algi_yaya_pub = self.create_publisher(Bool, '/algi/yaya', 10)
+        self._algi_timer = self.create_timer(0.2, self._algi_dongusu)
         self.tf = None
         if tf2_ros is not None:
             self.tf = tf2_ros.Buffer()
@@ -172,9 +244,74 @@ class KokpitDugumu(Node):
     def ayar_gonder(self, **d):
         self.ayar_pub.publish(String(data=json.dumps(d)))
 
+    def cart_gonder(self, throttle, brake, steer, geri=False):
+        """Gazebo /cart konusuna CartControl komutu yayinlar."""
+        if self.cart_pub is None or CartControl is None:
+            return
+        m = CartControl()
+        m.header.stamp = self.get_clock().now().to_msg()
+        m.throttle = float(max(0.0, min(1.0, throttle)))
+        m.brake = float(max(0.0, min(1.0, brake)))
+        m.steer = float(max(-1.0, min(1.0, steer)))
+        m.shift_gears = CartControl.REVERSE if geri else CartControl.FORWARD
+        self.cart_pub.publish(m)
+
+    def _algi_gonder(self, d):
+        self.algi_isik_pub.publish(String(data=str(d['isik'])))
+        self.algi_levha_pub.publish(String(data=str(d['levha'])))
+        lm = math.inf if d['levha'] == 'yok' else float(d['levha_mesafe'])
+        self.algi_levha_m_pub.publish(Float32(data=lm))
+        self.algi_engel_pub.publish(Float32(data=float(d['engel_mesafe'])))
+        self.algi_yaya_pub.publish(Bool(data=bool(d['yaya'])))
+
+    def _algi_dongusu(self):
+        with self.v.lock:
+            if not self.v.sahte_algi_etkin:
+                return
+            d = dict(self.v.sahte_algi)
+        self._algi_gonder(d)
+
+    def sahte_algi_yayinla(self, **guncelle):
+        with self.v.lock:
+            self.v.sahte_algi.update(guncelle)
+            self.v.sahte_algi_etkin = True
+            d = dict(self.v.sahte_algi)
+        self._algi_gonder(d)
+
+    def sahte_algi_ayarla(self, etkin):
+        with self.v.lock:
+            self.v.sahte_algi_etkin = bool(etkin)
+            d = dict(self.v.sahte_algi) if etkin else None
+        if d is not None:
+            self._algi_gonder(d)
+
+    def sahte_algi_temizle(self):
+        with self.v.lock:
+            self.v.sahte_algi.update({
+                'isik': 'yok',
+                'levha': 'yok',
+                'levha_mesafe': math.inf,
+                'engel_mesafe': math.inf,
+                'yaya': False,
+            })
+            self.v.sahte_algi_etkin = False
+            d = dict(self.v.sahte_algi)
+        self._algi_gonder(d)
+
     # ------------------------------------------------------------ geri cagirimlar
     def _isaret(self, k):
         self.v.son[k] = time.time()
+
+    def on_karar(self, m):
+        try:
+            d = json.loads(m.data)
+        except ValueError:
+            return
+        if not isinstance(d, dict):
+            return
+        with self.v.lock:
+            self.v.karar = d
+            self._isaret('karar')
 
     def on_hiz(self, m):
         with self.v.lock:
@@ -213,6 +350,15 @@ class KokpitDugumu(Node):
             self.v.gt.append((damga(m.header), p.position.x, p.position.y, yaw_q(p.orientation)))
             self._isaret('gt')
 
+    def on_gz_gt(self, m):
+        p = m.pose.pose
+        v = m.twist.twist.linear
+        hiz = math.hypot(v.x, v.y)
+        with self.v.lock:
+            self.v.gz_hiz = hiz
+            self.v.gz_gt.append((damga(m.header), p.position.x, p.position.y, yaw_q(p.orientation)))
+            self._isaret('gz_gt')
+
     def on_rota(self, ma):
         for mk in ma.markers:
             if mk.type == Marker.LINE_STRIP and len(mk.points) > 1:
@@ -225,10 +371,18 @@ class KokpitDugumu(Node):
             self.v.serit_jpg = bytes(m.data)
             self._isaret('serit')
 
-    def on_sol(self, m):
-        if m.encoding not in ('mono8', '8UC1'):
+    def on_sol(self, m, tur=None):
+        if tur and self.v.sim_turu != tur:
             return
-        g = np.frombuffer(m.data, np.uint8).reshape(m.height, m.step)[:, :m.width]
+        if m.encoding in ('mono8', '8UC1'):
+            g = np.frombuffer(m.data, np.uint8).reshape(m.height, m.step)[:, :m.width]
+        elif m.encoding in ('rgb8', 'bgr8'):
+            g = np.frombuffer(m.data, np.uint8).reshape(m.height, m.step)[:, :m.width * 3].reshape(
+                m.height, m.width, 3)
+            if m.encoding == 'rgb8':
+                g = g[:, :, ::-1]
+        else:
+            return
         with self.v.lock:
             self.v.sol.append((damga(m.header), g.copy()))
             self._isaret('kamera')
@@ -266,14 +420,20 @@ class KokpitDugumu(Node):
         tr = t.transform
         return se2(tr.translation.x, tr.translation.y, yaw_q(tr.rotation))
 
-    def _iz_ekle(self, iz: Iz, t, P, hizalama_dosyasi=None, yukle=False):
+    def on_gz_gps(self, _m):
+        with self.v.lock:
+            self._isaret('gz_gps')
+            self.v.gz_gps_goruldu = True
+
+    def _iz_ekle(self, iz: Iz, t, P, hizalama_dosyasi=None, yukle=False, gt_fn=None):
         """Veri kilidi tutulurken cagrilir."""
+        gt_al = gt_fn or self.v.gt_an
         if iz.A is None:
             if yukle and hizalama_dosyasi and os.path.isfile(hizalama_dosyasi):
                 with open(hizalama_dosyasi) as f:
                     iz.A = se2(*json.load(f)['A'])
             else:
-                g = self.v.gt_an(t)
+                g = gt_al(t)
                 if g is None:
                     return
                 iz.A = bilesim(se2(*g[1:]), ters(P))
@@ -287,27 +447,93 @@ class KokpitDugumu(Node):
         q = bilesim(iz.A, P)
         iz.noktalar.append((q[0], q[1]))
         iz.son = (t, q[0], q[1], q[2])
-        g = self.v.gt_an(t)
+        g = gt_al(t)
         iz.hata = None if g is None else math.hypot(q[0] - g[1], q[1] - g[2])
 
     def on_vo(self, m):
         p = m.pose.pose
         if p.orientation.w == 0 and p.orientation.x == 0 and p.orientation.z == 0:
             return                                              # kayip -> bos poz
+        t = damga(m.header)
         P = bilesim(self._harita_odom(), se2(p.position.x, p.position.y, yaw_q(p.orientation)))
         with self.v.lock:
-            self._iz_ekle(self.v.vslam, damga(m.header), P, self.v.hizalama_dosyasi, self.v.hizalama_yukle)
+            if self.v.sim_turu == 'gazebo':
+                if self.v.vslam.son is not None and t < self.v.vslam.son[0] - 0.5:
+                    self.v.vslam.sifirla()
+                gt_fn = self.v.gz_gt_an
+            else:
+                gt_fn = self.v.gt_an
+            self._iz_ekle(self.v.vslam, t, P, self.v.hizalama_dosyasi, self.v.hizalama_yukle, gt_fn=gt_fn)
+
+    def _on_gz_ekf(self, t, P, kaynak):
+        """Gazebo /odometry/local ve /odometry/global izleri (Veri kilidi tutulurken)."""
+        v = self.v
+        if kaynak == 'yerel':
+            if v._gz_yerel_son_t is not None and t < v._gz_yerel_son_t - 0.5:
+                v.gz_ekf_yerel.sifirla()
+            v._gz_yerel_son_t = t
+            self._iz_ekle(v.gz_ekf_yerel, t, P, gt_fn=v.gz_gt_an)
+            self._isaret('gz_ekf_yerel')
+            self._isaret('ekf')
+            return
+        if v._gz_global_son_t is not None and t < v._gz_global_son_t - 0.5:
+            v.gz_ekf_global_sifirla()
+        v._gz_global_son_t = t
+        g = v.gz_gt_an(t)
+        if v.gz_ekf_global_ham_A is None:
+            if g is None:
+                return
+            v.gz_ekf_global_ham_A = bilesim(se2(*g[1:]), ters(P))
+        q_ham = bilesim(v.gz_ekf_global_ham_A, P)
+        v.gz_ekf_global_ham_hata = None if g is None else math.hypot(q_ham[0] - g[1], q_ham[1] - g[2])
+        v.gz_ekf_global_ham_pozlar.append((t, P[0], P[1], P[2]))
+        if v.gz_gps_goruldu and g is not None:
+            if not v.gz_kabsch_ornekler or math.hypot(
+                    P[0] - v.gz_kabsch_ornekler[-1][0], P[1] - v.gz_kabsch_ornekler[-1][1]) >= 0.1:
+                v.gz_kabsch_ornekler.append((P[0], P[1], g[1], g[2]))
+            if len(v.gz_kabsch_ornekler) >= 10 and (
+                    not v.gz_ekf_global_hizali or len(v.gz_kabsch_ornekler) - v._gz_kabsch_son_n >= 5):
+                arr = np.asarray(v.gz_kabsch_ornekler)
+                P_arr, Q_arr = arr[:, :2], arr[:, 2:]
+                span = max(float(Q_arr[:, 0].max() - Q_arr[:, 0].min()),
+                           float(Q_arr[:, 1].max() - Q_arr[:, 1].min()))
+                if span >= 2.0:
+                    A_k = kabsch_2d(P_arr, Q_arr)
+                    v.gz_ekf_global.A = A_k
+                    v.gz_ekf_global_hizali = True
+                    v._gz_kabsch_son_n = len(v.gz_kabsch_ornekler)
+                    ham_arr = np.asarray(v.gz_ekf_global_ham_pozlar)
+                    c, s = math.cos(A_k[2]), math.sin(A_k[2])
+                    xs = A_k[0] + c * ham_arr[:-1, 1] - s * ham_arr[:-1, 2]
+                    ys = A_k[1] + s * ham_arr[:-1, 1] + c * ham_arr[:-1, 2]
+                    v.gz_ekf_global.noktalar.clear()
+                    v.gz_ekf_global.noktalar.extend(zip(xs.tolist(), ys.tolist()))
+        if v.gz_ekf_global_hizali:
+            q = bilesim(v.gz_ekf_global.A, P)
+            v.gz_ekf_global.noktalar.append((q[0], q[1]))
+            v.gz_ekf_global.son = (t, q[0], q[1], q[2])
+            v.gz_ekf_global.hata = None if g is None else math.hypot(q[0] - g[1], q[1] - g[2])
+        else:
+            v.gz_ekf_global.noktalar.append((q_ham[0], q_ham[1]))
+            v.gz_ekf_global.son = (t, q_ham[0], q_ham[1], q_ham[2])
+            v.gz_ekf_global.hata = None
+        self._isaret('gz_ekf_global')
+        self._isaret('ekf')
 
     def on_ekf(self, m, kaynak):
-        if kaynak == 'yerel' and self.v.taze('ekf_global'):
-            return                                              # global varken yereli cizme
         p = m.pose.pose
+        t = damga(m.header)
         P = se2(p.position.x, p.position.y, yaw_q(p.orientation))
         with self.v.lock:
+            if self.v.sim_turu == 'gazebo':
+                self._on_gz_ekf(t, P, kaynak)
+                return
+            if kaynak == 'yerel' and self.v.taze('ekf_global'):
+                return                                          # global varken yereli cizme
             if self.v.ekf_kaynak != kaynak:
                 self.v.ekf.sifirla()
                 self.v.ekf_kaynak = kaynak
-            self._iz_ekle(self.v.ekf, damga(m.header), P)
+            self._iz_ekle(self.v.ekf, t, P)
             self._isaret('ekf_' + kaynak)
             self._isaret('ekf')
 

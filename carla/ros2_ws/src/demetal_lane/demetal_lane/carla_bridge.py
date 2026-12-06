@@ -30,6 +30,7 @@ from geometry_msgs.msg import Point, TransformStamped
 from builtin_interfaces.msg import Time as TimeMsg
 from nav_msgs.msg import Odometry
 from rosgraph_msgs.msg import Clock
+from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
@@ -93,12 +94,15 @@ class CarlaBridge(Node):
             # 'otonom' = arkadaşın paketindeki ESKİ ad, 'serit' ile aynı; geriye uyum için kabul edilir.
             'control': 'otonom',
             # Waypoint takibi (control:=waypoint)
-            'rota': 'birincitur',                 # rotalar/<rota>.geojson ya da tam yol
+            'rota': 'ucuncutur',                  # rotalar/<rota>.geojson ya da tam yol
             'wp_lookahead_min': 3.0, 'wp_lookahead_k': 0.8,   # Ld = min + k * hız (m)
             'wp_yanal_ivme': 1.5,                 # m/s², virajda hız sınırı
             'wp_fren_ivme': 1.0,                  # m/s², rota sonuna yavaşlama
             'wp_min_hiz': 0.8,                    # m/s, rota sonuna kadar en az bu hız
             'wp_bitis_m': 1.0,                    # rota sonuna bu kadar kala dur
+            # [Demetal-YZT] son noktanin (park_giris) arka aks yerine on ucla bitmesi icin
+            # rota sonunu kisaltma ofseti (m): 'auto' -> bb.location.x + bb.extent.x - base.x
+            'on_uc_ofset_m': 'auto',
             'joy_dev': 'auto',                    # auto -> ilk /dev/input/by-id/*-event-joystick
             'pedal_throttle_max': 0.7,            # pedal 120 -> bu gaz
             # RViz
@@ -116,7 +120,10 @@ class CarlaBridge(Node):
             'serit_agirlik': 0.6, 'serit_guven_esik': 0.4, 'hibrit_max_fark_deg': 12.0,
         }
         for k, v in p.items():
-            self.declare_parameter(k, v)
+            if k == 'on_uc_ofset_m':
+                self.declare_parameter(k, v, ParameterDescriptor(dynamic_typing=True))
+            else:
+                self.declare_parameter(k, v)
         self.P = {k: self.get_parameter(k).value for k in p}
         self._profil_yukle()
 
@@ -145,6 +152,7 @@ class CarlaBridge(Node):
         self.her_tick_kare = True                 # şerit kamerası her sim adımında kare verir mi
         self.cam_tf = None                        # ön kamera (CARLA araç çerçevesi): x, y, z, pitch
         self.base = (0.0, 0.0, 0.0)               # base_link (arka aks, zemin), CARLA araç çerçevesi
+        self.on_uc_m = 2.10
         self.kumanda = None
         self.durum_pub = self.create_publisher(String, '/demetal/kumanda_durum', 10)
         if self.P['control'] == 'kumanda':
@@ -180,6 +188,8 @@ class CarlaBridge(Node):
         # Şerit kamerasının gerçek iç/dış kalibrasyonu (detector:=osm 3B zemin projeksiyonu için)
         self.kalib_pub = self.create_publisher(
             String, '/demetal/serit_kamera_kalib', QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self.arac_olculeri_pub = self.create_publisher(
+            String, '/demetal/arac_olculeri', QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         if self.P['rviz']:
             self.tf_pub = TransformBroadcaster(self)
             self.tf_statik = StaticTransformBroadcaster(self)
@@ -264,12 +274,30 @@ class CarlaBridge(Node):
         self._tick()
         self.base = self._arka_aks()
         bb = self.vehicle.bounding_box
+        dingil_m = float(self._dingil_mesafesi())
+        uzunluk_m = 2.0 * float(bb.extent.x)
+        on_uc_hesap = float(bb.location.x + bb.extent.x - self.base[0])
+        ofset_p = P['on_uc_ofset_m']
+        if isinstance(ofset_p, str) and ofset_p.strip().lower() in ('', 'auto'):
+            self.on_uc_m = on_uc_hesap
+        else:
+            self.on_uc_m = float(ofset_p)
+        P['on_uc_ofset_m'] = self.on_uc_m
+        self.arac_olculeri_pub.publish(String(data=json.dumps({
+            'on_uc_m': round(on_uc_hesap, 4),
+            'dingil_m': round(dingil_m, 4),
+            'uzunluk_m': round(uzunluk_m, 4),
+        })))
         if float(P['max_steer_deg']) <= 0:
             P['max_steer_deg'] = max(w.max_steer_angle for w in self.vehicle.get_physics_control().wheels)
         cx = bb.location.x + bb.extent.x - float(P['cam_x_geri']) if P['cam_x'] == 'auto' else float(P['cam_x'])
         cz = bb.location.z + bb.extent.z + float(P['cam_z_ust']) if P['cam_z'] == 'auto' else float(P['cam_z'])
-        self.get_logger().info('Araç boyutu %.2fx%.2fx%.2f m, kamera x=%.2f z=%.2f pitch=%.1f, tam direksiyon %.1f°' % (
-            2 * bb.extent.x, 2 * bb.extent.y, 2 * bb.extent.z, cx, cz, float(P['cam_pitch']), P['max_steer_deg']))
+        self.get_logger().info(
+            'Araç boyutu %.2fx%.2fx%.2f m, base_link x=%.3f, on_uc=%.3f m '
+            '(bb.x=%.3f+ext=%.3f-base=%.3f), dingil %.3f m, kamera x=%.2f z=%.2f pitch=%.1f, tam direksiyon %.1f°' % (
+                uzunluk_m, 2 * bb.extent.y, 2 * bb.extent.z, self.base[0], self.on_uc_m,
+                bb.location.x, bb.extent.x, self.base[0], dingil_m,
+                cx, cz, float(P['cam_pitch']), P['max_steer_deg']))
 
         profil = P['sensors']
         serit = P['lane_camera']

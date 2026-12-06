@@ -1,0 +1,89 @@
+#pragma once
+
+#include <limits>
+#include <string>
+#include <vector>
+
+namespace mergen_davranis {
+
+// Kara tahta (blackboard) anahtarlari.
+// Tum dugumler ve DunyaDurumu bu sabitleri kullanir.
+namespace anahtar {
+
+// Zaman (sim veya ROS saati, saniye)
+inline constexpr const char* ZAMAN_S = "zaman_s";
+
+// Konum ve hiz
+inline constexpr const char* LOK_ASAMA = "lok_asama";  // "bekleme" | "yon_arama" | "hazir"
+inline constexpr const char* KONUM_TAZE = "konum_taze";
+inline constexpr const char* KONUM_KAYNAK = "konum_kaynak";  // "global" | "local" | "yok"
+inline constexpr const char* KONUM_VARYANS_XY = "konum_varyans_xy";
+inline constexpr const char* KONUM_VARYANS_YAW = "konum_varyans_yaw";
+inline constexpr const char* ARAC_X = "arac_x";
+inline constexpr const char* ARAC_Y = "arac_y";
+inline constexpr const char* ARAC_YAW = "arac_yaw";
+inline constexpr const char* ARAC_ON_X = "arac_on_x";
+inline constexpr const char* ARAC_ON_Y = "arac_on_y";
+inline constexpr const char* HIZ_MS = "hiz_ms";
+inline constexpr const char* KOPRU_MOD = "kopru_mod";
+
+// Gorev ve hedefler
+inline constexpr const char* HEDEFLER_HAZIR = "hedefler_hazir";
+inline constexpr const char* GOREV_INDEKSI = "gorev_indeksi";
+inline constexpr const char* TOPLAM_GOREV = "toplam_gorev";
+inline constexpr const char* MEVCUT_GOREV_ADI = "mevcut_gorev_adi";
+inline constexpr const char* MEVCUT_GOREV_TURU = "mevcut_gorev_turu";  // "yolcu" | "gecis" | "yok"
+inline constexpr const char* MEVCUT_GOREV_MESAFE_M = "mevcut_gorev_mesafe_m";
+inline constexpr const char* PARK_VAR = "park_var";
+inline constexpr const char* PARK_MESAFE_M = "park_mesafe_m";
+inline constexpr const char* GOREV_NOKTALARI = "gorev_noktalari";
+
+// Hedefe yaklasma ve gecme izi (DunyaDurumu gunceller, SiradakiGorev sifirlar)
+inline constexpr const char* HEDEF_GECILDI = "hedef_gecildi";
+inline constexpr const char* HEDEF_EN_YAKIN_M = "hedef_en_yakin_m";
+inline constexpr const char* HEDEF_ILERI_MESAFE_M = "hedef_ileri_mesafe_m";
+
+// Son tamamlanan durak gorevi sonucu (SonucuKaydet yazar, /karar/durum yayinlar)
+inline constexpr const char* SON_GOREV_VAR = "son_gorev_var";
+inline constexpr const char* SON_GOREV_ADI = "son_gorev_adi";
+inline constexpr const char* SON_GOREV_DURUS_MESAFE_M = "son_gorev_durus_mesafe_m";
+inline constexpr const char* SON_GOREV_ILERI_MESAFE_M = "son_gorev_ileri_mesafe_m";
+inline constexpr const char* SON_GOREV_TOLERANS_ICINDE = "son_gorev_tolerans_icinde";
+inline constexpr const char* SON_GOREV_KAYIT_SAYACI = "son_gorev_kayit_sayaci";
+
+// Algi girdileri (zaman asimi uygulanmis)
+inline constexpr const char* LEVHA = "levha";
+inline constexpr const char* LEVHA_MESAFE_M = "levha_mesafe_m";
+inline constexpr const char* ISIK = "isik";
+inline constexpr const char* ENGEL_MESAFE_M = "engel_mesafe_m";
+inline constexpr const char* YAYA_VAR = "yaya_var";
+
+// Surus parametreleri ve hiz siniri
+inline constexpr const char* SURUS_MODU_ISTENEN = "surus_modu_istenen";  // "waypoint" | "hibrit"
+inline constexpr const char* HIZ_SINIRI_MS = "hiz_siniri_ms";
+inline constexpr const char* SON_BEKLEME_BITIS_S = "son_bekleme_bitis_s";
+
+// Eylem ciktilari (davranis agacindan kopruye / /karar/komut'a)
+inline constexpr const char* KOMUT_MOD = "komut_mod";        // "waypoint" | "hibrit" | "dur"
+inline constexpr const char* KOMUT_HIZ = "komut_hiz";        // m/s
+inline constexpr const char* KOMUT_NEDEN = "komut_neden";    // okunabilir sebep
+inline constexpr const char* ETKIN_EYLEM = "etkin_eylem";    // son calisan eylem adi
+inline constexpr const char* ETKIN_DUGUM = "etkin_dugum";    // dugum fullPath
+inline constexpr const char* PARK_TAMAMLANDI = "park_tamamlandi";
+
+}  // namespace anahtar
+
+// Tek bir GEOJSON / /goals gorev noktasi ozeti (kara tahtada tasinir)
+struct GorevBilgisi {
+  std::string ad;
+  std::string tur;  // "yolcu" | "gecis" | "park_giris" | "park_alani" | "start" | "datum"
+  double x = 0.0;
+  double y = 0.0;
+  bool konum_hazir = false;
+};
+
+inline double sonsuzMesafe() {
+  return std::numeric_limits<double>::infinity();
+}
+
+}  // namespace mergen_davranis

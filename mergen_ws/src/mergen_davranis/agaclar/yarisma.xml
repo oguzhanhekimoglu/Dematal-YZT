@@ -1,0 +1,297 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4" main_tree_to_execute="YarismaAgaci">
+
+  <!--
+    Demetal-YZT Robotaksi Yarisma Davranis Agaci (BehaviorTree.CPP v4)
+    Kaynak: docs/takim/sartnameler/2026_robotaksi_sartname.txt
+    Oncelik sirasi (kok ReactiveFallback):
+      1. Guvenlik    (Konum guvenilir degil / yaya / engel -> Dur)
+      2. TrafikIsigi (Kirmizi / sari isikta dur, yesilde devam)
+      3. Baslangic   (IMU bias beklemesi 12s -> GPS yon arama 2.0 m/s; datum kurulunca FAILURE)
+      4. Levhalar    (DUR levhasi dur+bekle, girilmez dur, hiz siniri / yaya gecidi yavasla)
+      5. Gorev       (Durakta 17s yolcu bekle, gorev bitince park girisine git ve park et)
+
+    Baslangic dalinin siralama gerekcesi:
+      - Guvenlik ve TrafikIsigi'ndan SONRA gelir: yon arama (15 m duz surus) sirasinda yaya,
+        engel veya kirmizi/sari isik gorulurse arac hemen durur. Ayrica bekleme/yon_arama
+        asamalarinda KonumGuvenilirMi yerel EKF (/odometry/local) uzerinden olculur; datum
+        henuz kurulmamisken global EKF varyansi buyuse bile yanlis AcilDur kilitlenmesi olmaz.
+      - Levhalar ve Gorev'den ONCE gelir: datum kurulmadan /goals henuz yoktur ve gps_heading
+        icin kesintisiz 15 m duz surus gerekir; Baslangic SUCCESS donerek durak/levha/gorev
+        dallarinin erken calismasini engeller. lok_asama=="hazir" olunca FAILURE doner ve
+        normal yarisma akisi baslar.
+  -->
+
+  <BehaviorTree ID="YarismaAgaci">
+    <ReactiveFallback name="YarismaOncelikleri">
+      <!-- Oncelik 1: Genel Guvenlik ve Engelden Sakinma (Sartname s.9, s.23-24, s.29) -->
+      <SubTree ID="Guvenlik" _autoremap="true"/>
+      <!-- Oncelik 2: Isik Kurallarina Uyum (Sartname s.27-28) -->
+      <SubTree ID="TrafikIsigi" _autoremap="true"/>
+      <!-- Oncelik 3: Lokalizasyon Baslangic Asamasi (bekleme -> yon_arama) -->
+      <SubTree ID="Baslangic" _autoremap="true"/>
+      <!-- Oncelik 4: Trafik Isaret ve Isaretcilerine Uymak (Sartname s.20-22, s.30) -->
+      <SubTree ID="Levhalar" _autoremap="true"/>
+      <!-- Oncelik 5: Gorev Noktalari, Yolcu Indirme/Bindirme ve Park (Sartname s.28, s.30, s.33-34) -->
+      <SubTree ID="Gorev" _autoremap="true"/>
+    </ReactiveFallback>
+  </BehaviorTree>
+
+  <!-- 1. GUVENLIK ALT AGACI -->
+  <BehaviorTree ID="Guvenlik">
+    <Fallback name="GuvenlikSecimi">
+      <!-- Sartname s.8-9 Genel Guvenlik & s.30 +-1 m konum dogrulugu: EKF kaybi veya asiri belirsizlikte acil dur -->
+      <!-- TAHMIN, sartnamede yok: max_varyans_m2=4.0 (std 2.0 m), max_yaw_varyans_rad2=0.5 -->
+      <Sequence name="KonumGuvenligi">
+        <Inverter name="KonumGuvenilmezMi">
+          <KonumGuvenilirMi max_varyans_m2="4.0" max_yaw_varyans_rad2="0.5"/>
+        </Inverter>
+        <AcilDur name="KonumAcilDur" neden="konum_guvenilmez"/>
+      </Sequence>
+
+      <!-- Sartname s.24, s.29 Dinamik Engele Carpmamak (carpma = Turdan Diskalifiye): yaya algilaninca hemen dur -->
+      <Sequence name="YayaGuvenligi">
+        <YayaVarMi/>
+        <AcilDur name="YayaAcilDur" neden="yaya_algilandi"/>
+      </Sequence>
+
+      <!-- Sartname s.23-24, s.29 Statik/Dinamik Engelden Sakinmak: su an yerel DWA olmadigi icin guvenli mesafede dur -->
+      <!-- TAHMIN, sartnamede yok: engel durma esigi mesafe_m=6.0 (UMS-1 fren mesafesi < 2 m, 3 m/s icin guvenli pay) -->
+      <Sequence name="EngelGuvenligi">
+        <EngelYakinMi mesafe_m="6.0"/>
+        <Dur name="EngelDur" neden="engel_yakin"/>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+
+  <!-- 2. TRAFIK ISIGI ALT AGACI -->
+  <BehaviorTree ID="TrafikIsigi">
+    <Fallback name="IsikSecimi">
+      <!-- Sartname s.27 Isik Kurallarina Uyum: kirmizida 0-5 m icinde dur (+60 p), gecmek -30 p -->
+      <Sequence name="KirmiziIsikKurali">
+        <IsikKirmiziMi/>
+        <Dur name="KirmiziIsikDur" neden="kirmizi_isik"/>
+      </Sequence>
+
+      <!-- Sartname s.27 Isik Kurallarina Uyum: sari isikta durarak kirmizi ihlalini onle; yesilde bu dal FAILURE doner ve arac 5 sn icinde kalkar (+40 p) -->
+      <Sequence name="SariIsikKurali">
+        <IsikSariMi/>
+        <Dur name="SariIsikDur" neden="sari_isik"/>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+
+  <!-- 3. BASLANGIC ALT AGACI (Lokalizasyon baslangic ve GPS yon arama) -->
+  <BehaviorTree ID="Baslangic">
+    <Fallback name="BaslangicSecimi">
+      <!-- imu_bias (100 ornek ~5s) ve duran GPS ortalamasi icin arac dururken >= 12 s bekle -->
+      <Sequence name="BaslangicBekleme">
+        <LokalizasyonBekliyorMu/>
+        <Dur name="BaslangicBekleDur" neden="baslangic_bekleme"/>
+      </Sequence>
+
+      <!-- gps_heading (min_speed 1.0 m/s, 15 m duz yol) datum kurana kadar 2.0 m/s ile duz sur -->
+      <Sequence name="YonAramaSurusu">
+        <YonAraniyorMu/>
+        <RotaSur name="YonAramaRotaSur" hedef_hiz="2.0" neden="yon_arama"/>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+
+  <!-- 4. TRAFIK LEVHALARI ALT AGACI -->
+  <BehaviorTree ID="Levhalar">
+    <Fallback name="LevhaSecimi">
+      <!-- Sartname s.7, s.30 Trafik Isareti Ihlali (-50 p): DUR levhasinda tam dur ve bekle, sonra ForceFailure ile suruse don -->
+      <!-- TAHMIN, sartnamede yok: mesafe_m=6.0, sure_s=3.0, bekleme_sonrasi_yoksay_s=8.0 (durduktan sonra levhayi gecebilmek icin) -->
+      <ForceFailure name="DurLevhasiSonrasiDevam">
+        <Sequence name="DurLevhasiKurali">
+          <LevhaVarMi tur="dur" mesafe_m="6.0" bekleme_sonrasi_yoksay_s="8.0"/>
+          <Dur name="DurLevhasiDur" neden="dur_levhasi"/>
+          <Bekle name="DurLevhasiBekle" sure_s="3.0" neden="dur_levhasi_bekleme"/>
+        </Sequence>
+      </ForceFailure>
+
+      <!-- Sartname s.7 Ters Yon Ihlali & s.30 Tabela Ihlali (-50 p): girilmez levhasinda dur -->
+      <!-- TAHMIN, sartnamede yok: mesafe_m=6.0 -->
+      <Sequence name="GirilmezKurali">
+        <LevhaVarMi tur="girilmez" mesafe_m="6.0"/>
+        <Dur name="GirilmezDur" neden="girilmez_levhasi"/>
+      </Sequence>
+
+      <!-- Sartname s.24 Yaya Gecidi: yaya gecidine yaklasirken yavasla (ForceFailure ile Gorev/RotaSur hiz sinirini uygular) -->
+      <!-- TAHMIN, sartnamede yok: mesafe_m=15.0, hiz v=1.8 m/s (s.31 yuruyus hizi ustu sartina uygun yavaslama) -->
+      <ForceFailure name="YayaGecidiSiniriUygula">
+        <Sequence name="YayaGecidiKurali">
+          <LevhaVarMi tur="yaya_gecidi" mesafe_m="15.0"/>
+          <HizSinirla name="YayaGecidiYavasla" v="1.8"/>
+        </Sequence>
+      </ForceFailure>
+
+      <!-- Sartname s.20-22, s.30 Hiz Siniri 20 km/h (5.55 m/s) levhasi -->
+      <!-- TAHMIN, sartnamede yok: algi etkili mesafe_m=25.0 -->
+      <ForceFailure name="HizSiniri20Uygula">
+        <Sequence name="HizSiniri20Kurali">
+          <LevhaVarMi tur="hiz_sinir_20" mesafe_m="25.0"/>
+          <HizSinirla name="HizSiniri20" v="5.55"/>
+        </Sequence>
+      </ForceFailure>
+
+      <!-- Sartname s.20-22, s.30 Hiz Siniri 30 km/h (8.33 m/s) levhasi -->
+      <!-- TAHMIN, sartnamede yok: algi etkili mesafe_m=25.0 -->
+      <ForceFailure name="HizSiniri30Uygula">
+        <Sequence name="HizSiniri30Kurali">
+          <LevhaVarMi tur="hiz_sinir_30" mesafe_m="25.0"/>
+          <HizSinirla name="HizSiniri30" v="8.33"/>
+        </Sequence>
+      </ForceFailure>
+
+      <!-- Sartname s.30 Yolcu Duraklama: durak levhasi gorulunce yaklasim hizini yumusat -->
+      <!-- TAHMIN, sartnamede yok: mesafe_m=15.0, v=2.0 m/s -->
+      <ForceFailure name="DurakLevhasiSiniriUygula">
+        <Sequence name="DurakLevhasiKurali">
+          <LevhaVarMi tur="durak" mesafe_m="15.0"/>
+          <HizSinirla name="DurakYavasla" v="2.0"/>
+        </Sequence>
+      </ForceFailure>
+    </Fallback>
+  </BehaviorTree>
+
+  <!-- 5. GOREV ALT AGACI -->
+  <BehaviorTree ID="Gorev">
+    <Fallback name="GorevSecimi">
+      <!-- Sartname s.28 Park Bolgesine Ulasilmasi (+20 p) ve Park Gorevi (+80 p): tum yolcu gorevleri bitince park girisine git -->
+      <Sequence name="ParkAsamasi">
+        <TumGorevlerBittiMi/>
+        <Fallback name="ParkAkisi">
+          <!-- On uc park_giris noktasina +-1 m toleransla varinca veya gecince yer tutucu ParkEt durur -->
+          <Sequence name="ParkGirisiVaris">
+            <HedefeVardiVeyaGectiMi hedef="park_giris" tolerans_m="1.0"/>
+            <ParkEt name="ParkEt" tolerans_m="1.0" yaklasim_hizi="1.5"/>
+          </Sequence>
+          <!-- TAHMIN, sartnamede yok: park girisine 3.0 m kala 1.0 m/s yavas yaklasim -->
+          <Sequence name="ParkGirisiSonYaklasim">
+            <HedefeYakinMi hedef="park_giris" mesafe_m="3.0"/>
+            <RotaSur name="ParkSonYaklasimSur" hedef_hiz="1.0"/>
+          </Sequence>
+          <!-- TAHMIN, sartnamede yok: park girisine 8.0 m kala 1.5 m/s yavas yaklasim -->
+          <Sequence name="ParkGirisiYaklasim">
+            <HedefeYakinMi hedef="park_giris" mesafe_m="8.0"/>
+            <RotaSur name="ParkYaklasimSur" hedef_hiz="1.5"/>
+          </Sequence>
+          <!-- Park girisi varsa orta hizla yaklas; park_giris hic yoksa RotaSur FAILURE doner ve ParkEt araci durdurur -->
+          <RotaSur name="ParkaSur" hedef_hiz="3.0"/>
+          <ParkEt name="ParkNoktasiYokDur" tolerans_m="1.0" yaklasim_hizi="1.5"/>
+        </Fallback>
+      </Sequence>
+
+      <!-- Sartname s.30 Dogru Yolcu Alma/Indirme (+70 p): varis/gecme veya fren mesafesinde dur, tam durmayi bekle, 17 s bekle, sonucu kaydet, ilerle -->
+      <Sequence name="DurakGorevi">
+        <HedefTuru tur="yolcu"/>
+        <Fallback name="DurakDurmaKosulu">
+          <HedefeVardiVeyaGectiMi hedef="yolcu" tolerans_m="1.0" varis_hiz_esigi_ms="0.05"/>
+          <FrenMesafesindeMi hedef="yolcu" fren_ivme_ms2="2.0" pay_m="0.0"/>
+        </Fallback>
+        <Dur name="DurakDur" neden="yolcu_duragi"/>
+        <TamDurBekle name="DurakTamDurBekle" hiz_esigi_ms="0.05" neden="yolcu_duragi_tam_dur"/>
+        <Bekle name="YolcuBekle" sure_s="17.0" neden="yolcu_indirme_bindirme"/>
+        <SonucuKaydet name="DurakSonucuKaydet" tolerans_m="1.0"/>
+        <SiradakiGorev name="SonrakiDuragaGec"/>
+      </Sequence>
+
+      <!-- Sartname s.30 Gorev Noktalarina Ulasmak (+30 p): durak olmayan gecis noktasinda beklemeden ilerle -->
+      <Sequence name="GecisGorevi">
+        <HedefeVardiVeyaGectiMi hedef="gecis" tolerans_m="1.0"/>
+        <SiradakiGorev name="SonrakiHedefeGec"/>
+      </Sequence>
+
+      <!-- TAHMIN, sartnamede yok: son 3.0 m icinde 1.0 m/s'ye inerek fren mesafesini ~0.5 m'de tut -->
+      <Sequence name="HedefSonYaklasim">
+        <HedefeYakinMi hedef="mevcut" mesafe_m="3.0"/>
+        <RotaSur name="HedefeCokYavasYaklas" hedef_hiz="1.0"/>
+      </Sequence>
+
+      <!-- TAHMIN, sartnamede yok: siradaki hedefe 8.0 m kala +-1 m durusu tutturmak icin 1.8 m/s hiza in -->
+      <Sequence name="HedefYaklasimi">
+        <HedefeYakinMi hedef="mevcut" mesafe_m="8.0"/>
+        <RotaSur name="HedefeYavasYaklas" hedef_hiz="1.8"/>
+      </Sequence>
+
+      <!-- Normal seyir: carla_bridge varsayilan target_speed=3.0 m/s (~11 km/h), s.31 yuruyus hizindan hizli -->
+      <RotaSur name="NormalRotaSur" hedef_hiz="3.0"/>
+    </Fallback>
+  </BehaviorTree>
+
+  <!-- Groot2 cevrimdisi duzenleme/goruntuleme icin dugum modeli -->
+  <TreeNodesModel>
+    <Condition ID="HedefeVardiMi">
+      <input_port name="hedef" default="mevcut"/>
+      <input_port name="tolerans_m" default="1.0"/>
+    </Condition>
+    <Condition ID="HedefeVardiVeyaGectiMi">
+      <input_port name="hedef" default="mevcut"/>
+      <input_port name="tolerans_m" default="1.0"/>
+      <input_port name="varis_hiz_esigi_ms" default="-1.0"/>
+    </Condition>
+    <Condition ID="FrenMesafesindeMi">
+      <input_port name="hedef" default="mevcut"/>
+      <input_port name="fren_ivme_ms2" default="2.0"/>
+      <input_port name="pay_m" default="0.0"/>
+    </Condition>
+    <Condition ID="HedefTuru">
+      <input_port name="tur" default="yolcu"/>
+    </Condition>
+    <Condition ID="HedefeYakinMi">
+      <input_port name="hedef" default="mevcut"/>
+      <input_port name="mesafe_m" default="8.0"/>
+    </Condition>
+    <Condition ID="LevhaVarMi">
+      <input_port name="tur" default="yok"/>
+      <input_port name="mesafe_m" default="15.0"/>
+      <input_port name="bekleme_sonrasi_yoksay_s" default="0.0"/>
+    </Condition>
+    <Condition ID="IsikKirmiziMi"/>
+    <Condition ID="IsikSariMi"/>
+    <Condition ID="EngelYakinMi">
+      <input_port name="mesafe_m" default="6.0"/>
+    </Condition>
+    <Condition ID="YayaVarMi"/>
+    <Condition ID="KonumGuvenilirMi">
+      <input_port name="max_varyans_m2" default="4.0"/>
+      <input_port name="max_yaw_varyans_rad2" default="0.5"/>
+    </Condition>
+    <Condition ID="TumGorevlerBittiMi"/>
+    <Condition ID="LokalizasyonBekliyorMu"/>
+    <Condition ID="YonAraniyorMu"/>
+
+    <Action ID="RotaSur">
+      <input_port name="hedef_hiz" default="3.0"/>
+      <input_port name="neden" default="rota_sur"/>
+    </Action>
+    <Action ID="Dur">
+      <input_port name="neden" default="dur"/>
+    </Action>
+    <Action ID="TamDurBekle">
+      <input_port name="hiz_esigi_ms" default="0.05"/>
+      <input_port name="neden" default="tam_dur_bekleme"/>
+    </Action>
+    <Action ID="Bekle">
+      <input_port name="sure_s" default="3.0"/>
+      <input_port name="neden" default="bekleme"/>
+    </Action>
+    <Action ID="SonucuKaydet">
+      <input_port name="tolerans_m" default="1.0"/>
+    </Action>
+    <Action ID="HizSinirla">
+      <input_port name="v" default="5.55"/>
+    </Action>
+    <Action ID="SiradakiGorev"/>
+    <Action ID="ParkEt">
+      <input_port name="tolerans_m" default="1.0"/>
+      <input_port name="yaklasim_hizi" default="1.5"/>
+    </Action>
+    <Action ID="AcilDur">
+      <input_port name="neden" default="acil_dur"/>
+    </Action>
+  </TreeNodesModel>
+
+</root>

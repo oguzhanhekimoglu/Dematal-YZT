@@ -55,10 +55,14 @@ Argümanlar: `gui:=false rviz:=false use_lidar:=true use_depth:=false use_front_
 - `fake_localization` → static TF. `fix_gazebo_cloud.py`, `cloud_transformer` taşınmadı (ROS 2 velodyne plugin'i doğru boyutta bulut veriyor; `cloud_transformer` var olmayan `camera_link`'e bakıyordu).
 - Taşınmayanlar: `scripts/` altındaki LiDAR haritalama/kümeleme/D* kodları, joystick `controller`. Gerekirse sonra.
 
+## Karar ve davranış ağacı (`mergen_davranis` paketi)
+BehaviorTree.CPP v4 tabanlı yarışma karar düğümü (`davranis_agaci`, 10 Hz, Groot2 port 1667) ve sahte algı aracı (`sahte_algi.py`). Ayrıntılar: [`src/mergen_davranis/README.md`](src/mergen_davranis/README.md).
+
 ## Lokalizasyon (`mergen_localization` paketi)
 | Dosya | Ne yapar |
 |---|---|
 | `wheel_odometry.py` | `/joint_states` arka teker hızları → `/wheel/odometry` (diferansiyel model, base_link = arka aks). TF yayınlamaz. |
+| `launch/gazebo_lokalizasyon.launch.py` | Çalışan `cart_sim`'e bağlanan lokalizasyon (Dual-EKF veya `gps:=false` ile yerel EKF, `realistic`, `gps_schedule`, `seed`, `gps_kalibrasyon`, `degerlendirme`). Kokpitin Gazebo lokalizasyonu bunu çalıştırır. |
 | `odom_eval.py` | Bir tahmini ground truth ile karşılaştırır, her saniye hata yazar, `results/eval_<zaman>/` altına TUM yörünge kaydeder (`evo` için). |
 | `drive_pattern.py` | Tekrarlanabilir test rotası (hız hedefli, düz → sol → düz → sağ → düz → fren, ~170 m). |
 | `config/ekf_odom.yaml` | Yerel EKF: teker vx, vy=0, vyaw + IMU vyaw → `odom→base_link`. |
@@ -82,6 +86,8 @@ ros2 launch mergen_localization wheel_odom_test.launch.py
 ros2 launch mergen_localization ekf_test.launch.py
 # 3) GPS'li global lokalizasyon (Dual-EKF + navsat_transform)
 ros2 launch mergen_localization gps_test.launch.py            # yaw:=2.0 ile başka başlangıç yönü
+# 3b) Çalışan cart_sim'e bağlanan lokalizasyon (kokpitin Gazebo modülü bunu kullanır)
+ros2 launch mergen_localization gazebo_lokalizasyon.launch.py  # gps:=true realistic:=true gps_schedule:=0:NORTK
 # sonra: ros2 run mergen_localization traj_align.py results/<klasör> global
 # 4) GEOJSON hedefleri (gps_test + geojson_goals + goal_eval)
 ros2 launch mergen_localization goals_test.launch.py gui:=false eval_duration:=88.0

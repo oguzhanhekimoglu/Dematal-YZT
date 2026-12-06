@@ -1,0 +1,245 @@
+# `mergen_davranis` — Demetal-YZT Robotaksi Davranış Ağacı
+
+**Kutu:** Planlama + Karar (`BehaviorTree.CPP` **v4**, ROS 2 Humble).  
+**Görev:** Algı, lokalizasyon (`/odometry/global` → yoksa `/odometry/local`) ve GEOJSON/`/goals` görev noktalarını 10 Hz'de değerlendirerek hangi davranışın çalışacağına karar verir; direksiyon **sürmez**, köprünün Pure Pursuit'ine sürüş modu (`waypoint` | `hibrit` | `dur`) ve hedef hız gönderir.
+
+---
+
+## Ağacın şekli (`agaclar/yarisma.xml`)
+
+```text
+? [ReactiveFallback] YarismaOncelikleri (her tick en ustten yeniden baslar)
+├── [SubTree] 1. Guvenlik
+│     └── ? [Fallback] GuvenlikSecimi
+│           ├── → KonumGuvenligi:  !KonumGuvenilirMi  ──► AcilDur ("konum_guvenilmez")
+│           ├── → YayaGuvenligi:   YayaVarMi          ──► AcilDur ("yaya_algilandi")
+│           └── → EngelGuvenligi:  EngelYakinMi(6.0m) ──► Dur     ("engel_yakin")
+│
+├── [SubTree] 2. TrafikIsigi
+│     └── ? [Fallback] IsikSecimi
+│           ├── → KirmiziIsik: IsikKirmiziMi ──► Dur ("kirmizi_isik")
+│           └── → SariIsik:    IsikSariMi    ──► Dur ("sari_isik")
+│
+├── [SubTree] 3. Baslangic
+│     └── ? [Fallback] BaslangicSecimi
+│           ├── → BaslangicBekleme: LokalizasyonBekliyorMu ──► Dur ("baslangic_bekleme")
+│           └── → YonAramaSurusu:   YonAraniyorMu          ──► RotaSur (2.0 m/s, "yon_arama")
+│
+├── [SubTree] 4. Levhalar
+│     └── ? [Fallback] LevhaSecimi
+│           ├── ◇ ForceFailure → DurLevhasi: LevhaVarMi("dur",6m) ─► Dur ─► Bekle(3s)
+│           ├── → Girilmez:    LevhaVarMi("girilmez", 6m)     ──► Dur ("girilmez_levhasi")
+│           ├── ◇ ForceFailure → YayaGecidi: LevhaVarMi("yaya_gecidi",15m) ─► HizSinirla(1.8)
+│           ├── ◇ ForceFailure → Hiz20:      LevhaVarMi("hiz_sinir_20",25m)─► HizSinirla(5.55)
+│           ├── ◇ ForceFailure → Hiz30:      LevhaVarMi("hiz_sinir_30",25m)─► HizSinirla(8.33)
+│           └── ◇ ForceFailure → DurakLevha: LevhaVarMi("durak",15m)      ─► HizSinirla(2.0)
+│
+└── [SubTree] 5. Gorev
+      └── ? [Fallback] GorevSecimi
+            ├── → ParkAsamasi: TumGorevlerBittiMi
+            │     └── ? ParkAkisi
+            │           ├── → HedefeVardiVeyaGectiMi("park_giris",1m) ──► ParkEt (yer tutucu)
+            │           ├── → HedefeYakinMi("park_giris",3m) ──► RotaSur(1.0)
+            │           ├── → HedefeYakinMi("park_giris",8m) ──► RotaSur(1.5)
+            │           ├──   RotaSur(3.0)
+            │           └──   ParkEt (park_giris yoksa dur)
+            ├── → DurakGorevi: HedefTuru("yolcu") ─► ?[HedefeVardiVeyaGectiMi, FrenMesafesindeMi] ─► Dur ─► TamDurBekle ─► Bekle(17s) ─► SonucuKaydet ─► SiradakiGorev
+            ├── → GecisGorevi: HedefeVardiVeyaGectiMi("gecis",1m) ─► SiradakiGorev
+            ├── → HedefSonYaklasim: HedefeYakinMi("mevcut",3m) ──► RotaSur(1.0)
+            ├── → HedefYaklasimi:   HedefeYakinMi("mevcut",8m) ──► RotaSur(1.8)
+            └──   RotaSur(3.0)
+```
+
+> `ForceFailure`, `HizSinirla` ve `DUR` beklemesi bittikten sonra `Levhalar` dalının `FAILURE` dönmesini sağlar; böylece `ReactiveFallback` aynı tick içinde `Gorev/RotaSur` dalına geçer. `Baslangic` dalı ise `Guvenlik` ve `TrafikIsigi` sonrasında ama `Levhalar`/`Gorev` öncesinde durur; böylece yön arama sırasında ışık/engel güvenliği korunurken görev/levha dalları datum kurulana kadar çalışmaz.
+
+---
+
+## Başlangıç aşaması (`Baslangic`)
+
+### Neden var? (CARLA'daki kilitlenme hikâyesi)
+Aracımızda manyetometre yoktur; mutlak yönü (`heading`) bulmak için `gps_heading.py` iki aşamalı çalışır:
+1. Araç **başlangıçta dururken** `imu_bias.py` jiroskop sapmasını ölçer (CARLA'da `/clock` 20 Hz olduğu için 100 örnek **~5 s** sürer), `gps_ofset_kalibrasyon.py` **4 s** ve `gps_heading.py` duran GPS ortalamasını **~5 s** toplar (`CLAUDE.md`: start beklemesi ≥ 12 s).
+2. Ardından araç **en az 1,0 m/s hızla 15 m düz** sürüldüğünde `gps_heading.py` GPS ve odometri gidiş yönlerini karşılaştırıp `navsat_transform`'a `/datum` gönderir.
+
+Bu alt ağaç eklenmeden önce davranış ağacı 5,6 s'de doğrudan `RotaSur(3.0)` veriyordu: `imu_bias` henüz kalibre olmamıştı, `gps_heading` yalnızca 2 duran GPS örneği yakalayabildi ve 15 m düz sürüş tamamlanmadan GPS datumu kurulmadı. Datum kurulmayınca `navsat_transform` `/odometry/gps` yayınlamadı; `/odometry/global` GPS alamadığı için sürüklenip kovaryansı büyüdü ve **18,7 s'de `KonumGuvenilirMi` (`max_varyans_m2 = 4.0`) `FAILURE` → `AcilDur`** tetiklendi. Sonuç: **kilitlenme** — yön bulmak için hareket gerekiyor, fakat ağaç konum güvensiz diyerek hareketi yasaklıyordu.
+
+### Aşamalar (`lok_asama`)
+`DunyaDurumu` lokalizasyon aşamasını kara tahtaya (`lok_asama`) ve `/karar/durum` JSON'una yazar:
+
+| Aşama | Koşul | Ağaç davranışı | Konum kaynağı (`konum_kaynak`) |
+|---|---|---|---|
+| `bekleme` | İlk konum mesajından itibaren araç dururken (`\|hız\| < 0.05 m/s`) biriken sim süresi `< baslangic_bekleme_s` (hareket edilirse sayaç sıfırlanmaz ama artmaz) | `LokalizasyonBekliyorMu` → `Dur("baslangic_bekleme")` (`0.0 m/s`) | `/odometry/local` |
+| `yon_arama` | Bekleme bitti, `gps_kullan == true` ve `/odometry/gps` henüz gelmedi | `YonAraniyorMu` → `RotaSur(2.0 m/s, "yon_arama")` (`gps_heading` `min_speed=1.0 m/s` ve 15 m düz yol için) | `/odometry/local` (yerel EKF varyansı küçük kalır) |
+| `hazir` | `/odometry/gps` ilk kez alındı (datum kuruldu) veya `gps_kullan == false` | `Baslangic` dalı `FAILURE` döner → normal `Levhalar` ve `Gorev` başlar | `/odometry/global` (taze değilse `/odometry/local`) |
+
+### Parametreler
+| Parametre | Varsayılan | Açıklama |
+|---|---|---|
+| `baslangic_bekleme_s` | `12.0` | İlk konum mesajından itibaren durarak geçmesi gereken süre (s). `imu_bias` + duran GPS ortalaması için `≥ 12 s` önerilir. |
+| `gps_kullan` | `true` | `true`: bekleme sonrası `/odometry/gps` gelene kadar `yon_arama`; `false`: bekleme sonrası doğrudan `hazir` (yalnız yerel EKF). |
+
+---
+
+## Hedefe varış (`Gorev`)
+
+### Neden değiştirildi? (06.12 CARLA testi hikâyesi)
+06.12 tarihli CARLA testinde araç `gorev_1` durağına yaklaştı (`HedefeYakinMi(8.0 m)` ile `1.8 m/s` hızla), ancak RTK'sız GPS ve kapalı kalibrasyon nedeniyle konum tahmini ~1,5 m sapmalıydı. Ön ucun (`front_tip`) hedefe ölçülen en küçük mesafesi `1,65 m` oldu; `HedefeVardiMi(tolerans_m=1.0)` hiç `SUCCESS` dönmedi. Bunun sonucunda araç durağı geçip uzaklaşmaya başladığı hâlde `gorev_indeksi = 0`'da kaldı ve sonsuza kadar `gorev_1`'i hedefledi.
+
+Bu olay iki ayrı tasarım eksikliğini ortaya çıkardı:
+1. **±1 m penceresi kaçırılınca kilitlenme:** Konum hatası `> 1 m` olduğunda araç hedefi geçse bile bir sonraki göreve (`SiradakiGorev`) geçemiyordu.
+2. **Geç verilen dur komutu:** `"Dur"` komutu ancak `±1 m` içine girilince veriliyordu; hâlbuki `v` hızıyla giden bir araç fren yaptığında fiziksel olarak fren mesafesi kadar ileri kayar.
+
+### İki tamamlayıcı çözüm
+
+#### 1. En yakın yaklaşma ve "hedef geçildi" izi (`HedefTakibi`)
+`DunyaDurumu` (saf C++ `HedefTakibi` sınıfı aracılığıyla), aktif hedef (sıradaki görev noktası veya park aşamasında `park_giris`) için ön uçtan mesafeyi `d(t)` ve araç yönündeki işaretli ileri mesafeyi izler:
+- `hedef_ileri_mesafe_m = (hedef - on_uc) · (cos(yaw), sin(yaw))`  (`+` hedef önde, `-` hedef arkada)
+- `d(t)` ilk kez `yaklasma_m` (parametre, varsayılan `4.0 m`) içine girdiğinde izleme başlar ve görülen en küçük mesafe `d_min` (`hedef_en_yakin_m`) saklanır.
+- İzleme başladıktan sonra araç uzaklaşmaya başlarsa (`d(t) > d_min + gecme_payi_m`, varsayılan `0.3 m`) **ve** hedef aracın arkasında kalmışsa (`hedef_ileri_mesafe_m < 0`), `hedef_gecildi = true` kilitlenir.
+- `HedefeVardiVeyaGectiMi`: `(d <= tolerans_m) || hedef_gecildi` sağlanınca `SUCCESS` döner. Böylece araç durağın yanında ±1 m'ye giremese bile durağı kaçırmış sayılmaz, durup yolcu beklemesini yapar ve `SiradakiGorev` ile ilerler. Aynı mantık geçiş (`gecis`) ve park girişi (`park_giris`) dallarında da kilitlenmeyi önler.
+- İz (`d_min`, `hedef_gecildi`) `gorev_indeksi` değiştiğinde (`SiradakiGorev` veya dış değişim) sıfırlanır. Durakta bekleme `ReactiveFallback` içinde kırmızı ışık vb. ile kesilip yeniden başlarsa `gorev_indeksi` henüz değişmediği için `hedef_gecildi == true` korunur; araç tekrar ilerlemeden beklemeyi tamamlar.
+
+#### 2. Kinematik fren mesafesiyle erken duruş (`FrenMesafesindeMi`)
+Liseden bildiğimiz sabit ivmeli duruş denklemi:
+
+$$d_{\text{fren}} = \frac{v^2}{2a} + \text{pay}$$
+
+- `v`: Aracın o anki hızı (`hiz_ms`, m/s)
+- `a`: Tahminî fren ivmesi (`fren_ivme_ms2`, varsayılan `2.0 m/s²`, **TAHMİN** — CARLA'da ölçülecek)
+- `pay`: Ek güvenlik payı (`pay_m`, varsayılan `0.0 m`)
+
+> **06.12 tam rota dersi:** İlk CARLA testinde iki durakta da araç doğru noktanın ~1 m gerisinde durdu: (1) `ucuncutur.geojson` `local_x/y` ile `coordinates` arasında 0,8–1,8 m fark vardı (köprü `local_x`'e, ağaç `coordinates`'a bakıyordu — şartname yalnız `coordinates` verdiği için `rota.py` artık her zaman `coordinates` kullanır), (2) köprünün dinamik `on_uc` değeri (~1,79 m) yerine sabit `2.10` m kullanılması `+0,3 m` ekliyordu (`carla_bridge` artık `/demetal/arac_olculeri` yayınlıyor; CARLA'da `on_uc_ofset_m:="auto"`), (3) `fren_ivme=1.0, pay=0.3` + `HedefeVardiVeyaGectiMi`'nin `1.0 m` içinde hareketliyken tetiklenmesi aracı fazla erken durduruyordu. Son `3 m` içinde `1,0 m/s` ile yaklaşırken `d_fren = 1,0² / (2 · 2,0) = 0,25 m` olur ve `HedefeVardiVeyaGectiMi` yalnız durmuşken (`varis_hiz_esigi_ms="0.05"`) veya hedef geçildiğinde tetiklenir. `SonucuKaydet`, işaretli `ileri_mesafe_m` (`+` hedef önde/geride kaldı, `-` geçti) ve `tolerans_icinde = |ileri| <= 1.0` yazar.
+
+---
+
+### Görev türleri (`yolcu` / `gecis`) ve rota parametresi
+Şartnamede `gorev_N` noktaları geçiş (`+30 p`, durmadan geç) veya yolcu alma/indirme (`+70 p`, 15–20 s dur) olabilir; bu yüzden her nokta otomatik durak sayılmaz:
+
+| Parametre | Varsayılan | Açıklama |
+|---|---|---|
+| `gorev_turleri` | `""` | Nokta başına tür eşlemesi (ör. `"gorev_1:yolcu,gorev_2:gecis"`). Verilen noktada en yüksek önceliklidir. |
+| `varsayilan_gorev_turu` | `"yolcu"` | `gorev_turleri` içinde olmayan ve ad/açıklama kuralına uymayan noktaların varsayılan türü (`yolcu` \| `gecis`). |
+| `rota_adi` | `""` (launch `auto`: CARLA'da `ucuncutur`) | Doluysa `/demetal/surus_modu_istek` konusuna `waypoint:<rota>` / `hibrit:<rota>` yazar; boşsa yalnız mod adı gönderilir. |
+
+Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris` / `park*` sabit kalır; diğer noktalar için (1) `gorev_turleri` eşleşmesi, (2) nokta adının `yolcu*` veya `durak*` ile başlaması (`yolcu`), (3) GEOJSON `description` alanında `"yolcu"` geçmesi (`yolcu`), (4) `varsayilan_gorev_turu`.
+
+---
+
+## Düğümler
+
+### Koşullar (`src/dugumler/kosullar.cpp`)
+| Düğüm | Portlar | Ne yapar | Şartname dayanağı |
+|---|---|---|---|
+| `HedefeVardiMi` | `hedef`, `tolerans_m` (1.0) | Ön ucun (`front_tip`) hedefe `<= tolerans_m` uzaklıkta olup olmadığını ölçer | Görev/Yolcu noktaları `±1 m` (s.30) |
+| `HedefeVardiVeyaGectiMi` | `hedef`, `tolerans_m` (1.0), `varis_hiz_esigi_ms` (-1.0) | `d <= tolerans_m` (ve eşik `>= 0` ise `|v| < eşik`) veya `hedef_gecildi == true` ise `SUCCESS` döner (kilitlenme önleme) | Görev/Yolcu/Park noktaları (s.28, s.30) |
+| `FrenMesafesindeMi` | `hedef`, `fren_ivme_ms2` (2.0), `pay_m` (0.0) | Hedef öndeyken `hedef_ileri_mesafe_m <= v²/(2a) + pay_m` ise `SUCCESS` döner | Erken frenle `±1 m` duruş (`TAHMIN`) |
+| `HedefTuru` | `tur` (`"yolcu"`) | Mevcut görevin türünün (`yolcu` / `gecis`; eski `durak` adı da `yolcu` ile eşlenir) beklenen türle eşleştiğini denetler | Yolcu durağı / geçiş ayrımı (s.30) |
+| `HedefeYakinMi` | `hedef`, `mesafe_m` (8.0) | Ön ucun hedefe yaklaşma bölgesine girdiğini denetler | Kontrollü duruş hazırlığı (`TAHMIN`) |
+| `LevhaVarMi` | `tur`, `mesafe_m`, `bekleme_sonrasi_yoksay_s` | Algılanan levhanın türünü ve mesafesini denetler (`dur` sonrası tekrar tetiklemeyi önler) | Trafik İşaretleri (s.20–22, s.30) |
+| `IsikKirmiziMi` | — | `/algi/isik == "kirmizi"` kontrolü | Işık Kuralları (s.27) |
+| `IsikSariMi` | — | `/algi/isik == "sari"` kontrolü | Işık Kuralları (s.27) |
+| `EngelYakinMi` | `mesafe_m` (6.0) | Radar engel mesafesi `<= mesafe_m` ise `SUCCESS` | Statik/Dinamik Engel (s.23–24, s.29) |
+| `YayaVarMi` | — | `/algi/yaya == true` kontrolü | Dinamik Engel / Yaya (s.24, s.29) |
+| `KonumGuvenilirMi` | `max_varyans_m2` (4.0), `max_yaw_varyans_rad2` (0.5) | Aktif konum kaynağının (`global`/`local`) taze ve kovaryansının makul olduğunu denetler (`yok`/bayat → `FAILURE`) | Genel Güvenlik + `±1 m` (s.9, s.30) |
+| `TumGorevlerBittiMi` | — | Hedefler hazır ve `gorev_indeksi >= toplam_gorev` mi | Yarışma Turları akışı (s.33–34) |
+| `LokalizasyonBekliyorMu` | — | `lok_asama == "bekleme"` ise `SUCCESS` | Başlangıç IMU bias / GPS ortalama beklemesi |
+| `YonAraniyorMu` | — | `lok_asama == "yon_arama"` ise `SUCCESS` | GPS datum / yön arama sürüşü |
+
+### Eylemler (`src/dugumler/eylemler.cpp`)
+| Düğüm | Portlar | Ne yapar | Şartname dayanağı |
+|---|---|---|---|
+| `RotaSur` | `hedef_hiz` (3.0), `neden` (`"rota_sur"`) | `surus_modu` (`waypoint`/`hibrit`), `min(hedef_hiz, hiz_siniri)` ve `neden` yazar | Görev sürüşü, yürüyüş hızı üstü (s.31) |
+| `Dur` | `neden` | `mod="dur"`, `hedef_hiz=0.0` yazar | Işık, durak, levha duruşları |
+| `TamDurBekle` | `hiz_esigi_ms` (0.05), `neden` | `StatefulActionNode`; `\|hiz_ms\| < hiz_esigi_ms` olana kadar `"dur"` komutuyla `RUNNING` bekler | Durak beklemesi öncesi tam duruş |
+| `Bekle` | `sure_s`, `neden` | `StatefulActionNode`; kara tahtadaki sim saati (`zaman_s`) ile `sure_s` bekler (`RUNNING` → `SUCCESS`) | Yolcu alma/indirme 15–20 s (s.30) |
+| `SonucuKaydet` | `tolerans_m` (1.0) | Durunca kalan mesafeyi (`durus_mesafe_m`), işaretli `ileri_mesafe_m` (`+` önde, `-` geçti) ve `|ileri| <= tolerans_m` bilgisini kara tahtaya yazar | `±1 m` duruş ölçümü ve günlük |
+| `HizSinirla` | `v` | Kara tahtadaki `hiz_siniri_ms` üst sınırını düşürür | Hız sınırı / yaya geçidi (s.20, s.24) |
+| `SiradakiGorev` | — | `gorev_indeksi`'ni 1 ilerletir ve yaklaşma/geçme izini sıfırlar | Sıralı görev noktaları (s.33–34) |
+| `ParkEt` | `tolerans_m` (1.0), `yaklasim_hizi` (1.5) | **Yer tutucu:** `park_giris`'e yavaş yaklaşır ve varınca durur | Park Bölgesi (s.28) |
+| `AcilDur` | `neden` | `mod="dur"`, `hedef_hiz=0.0` ve `"acil: <neden>"` yazar | Genel Güvenlik / Engel (s.9, s.29) |
+
+---
+
+## Topic tablosu
+
+### Dinlenen topic'ler (Girdi)
+| Topic | Tip | Açıklama |
+|---|---|---|
+| `/odometry/global` | `nav_msgs/Odometry` | Birincil konum + kovaryans (`lok_asama == "hazir"` iken; taze değilse `/odometry/local`'a düşer) |
+| `/odometry/local` | `nav_msgs/Odometry` | Başlangıçta (`bekleme` / `yon_arama`) birincil, `hazir`da yedek odometri |
+| `/odometry/gps` | `nav_msgs/Odometry` | `navsat_transform` datum kurunca yayınlanır; ilk mesaj `lok_asama`'yı `hazir` yapar |
+| `/goals` | `geometry_msgs/PoseArray` | `map` çerçevesinde hedefler (`transient_local`, `geojson` ile ad eşlenir) |
+| `/algi/levha` | `std_msgs/String` | `dur \| yaya_gecidi \| hiz_sinir_20 \| hiz_sinir_30 \| park_yasak \| park \| durak \| girilmez \| sola_donulmez \| saga_donulmez \| yok` |
+| `/algi/levha_mesafe` | `std_msgs/Float32` | Levhaya uzaklık (m) |
+| `/algi/isik` | `std_msgs/String` | `kirmizi \| sari \| yesil \| yok` |
+| `/algi/engel_mesafe` | `std_msgs/Float32` | Önümüzdeki en yakın engel mesafesi (m, yoksa `inf`) |
+| `/algi/yaya` | `std_msgs/Bool` | Yaya algılandı mı |
+| `/demetal/surus_durum` | `std_msgs/String` | Köprü durumu (JSON: `hiz`, `mod`) |
+| `/demetal/arac_olculeri` | `std_msgs/String` | Köprü araç ölçüleri (`transient_local` JSON: `on_uc_m`, `dingil_m`, `uzunluk_m`; `on_uc_ofset_m:="auto"` iken okunur) |
+
+> Tüm algı girdileri `algi_zaman_asimi_s` (varsayılan `1.0` s) içinde yenilenmezse güvenli varsayılana (`"yok"` / `inf` / `false`) düşer.
+
+### Yayınlanan topic'ler (Çıktı)
+| Topic | Tip | Sıklık | İçerik |
+|---|---|---|---|
+| `/demetal/surus_modu_istek` | `std_msgs/String` | Değişince + 1 Hz | `'waypoint'` \| `'hibrit'` (veya `rota_adi` varsa `'<mod>:<rota>'`) \| `'dur'` |
+| `/demetal/surus_ayar` | `std_msgs/String` | Değişince + 1 Hz | `{"hedef_hiz": v}` |
+| `/karar/komut` | `std_msgs/String` | Değişince + 1 Hz | `{"mod": ..., "hedef_hiz": v, "neden": ...}` |
+| `/karar/durum` | `std_msgs/String` | 10 Hz (her tick) | Etkin düğüm yolu (`etkin_dugum`), `neden`, eylem ve kara tahta JSON özeti (`lok_asama`, `konum_kaynak` vb.) |
+
+---
+
+## Kurulum ve sahte algıyla deneme
+
+### 1. Derleme ve test (Ubuntu / ROS 2 Humble)
+```bash
+sudo apt install ros-humble-behaviortree-cpp
+cd ~/Desktop/Dematal-YZT/mergen_ws
+source /opt/ros/humble/setup.bash
+colcon build --packages-select mergen_davranis --symlink-install
+colcon test --packages-select mergen_davranis
+colcon test-result --verbose
+```
+
+### 2. CARLA ile çalıştırma ve `sahte_algi.py`
+```bash
+# Terminal 1: CARLA sunucusu + köprü + lokalizasyon (veya geojson_goals.py)
+# Terminal 2: Davranış ağacı
+source ~/Desktop/Dematal-YZT/mergen_ws/install/setup.bash
+ros2 launch mergen_davranis davranis_agaci.launch.py sim:=carla
+
+# Terminal 3: Sahte algı (etkileşimli tuş menüsü; 5 Hz yayınlar + canlı /karar/durum gösterir)
+ros2 run mergen_davranis sahte_algi.py --ros-args -p use_sim_time:=true
+
+# veya tek komutla:
+ros2 run mergen_davranis sahte_algi.py isik kirmizi --ros-args -p use_sim_time:=true
+ros2 run mergen_davranis sahte_algi.py levha dur 4.5 --ros-args -p use_sim_time:=true
+ros2 run mergen_davranis sahte_algi.py engel 3.5 --ros-args -p use_sim_time:=true
+```
+
+### 3. Kararı canlı izleme
+```bash
+ros2 topic echo /karar/durum
+ros2 topic echo /karar/komut
+```
+
+---
+
+## Groot2 ile canlı izleme
+
+1. `davranis_agaci` düğümü varsayılan olarak `Groot2Publisher`'ı **port 1667** üzerinde açar (`groot:=true`).
+2. Groot2 AppImage'ı başlatın:
+   ```bash
+   ./Groot2-*.AppImage
+   ```
+3. Üst mod seçicisinden **Monitor** sekmesine geçin, adres `localhost` ve port **`1667`** ile bağlanın.
+4. İsterseniz **Editor** modunda `agaclar/yarisma.xml` dosyasını açıp alt ağaçları çevrimdışı da inceleyebilirsiniz.
+
+---
+
+## Bilinen sınırlar
+
+- **Gerçek algı henüz yok:** Trafik ışığı, levha, radar engel ve yaya algısı şu an `/algi/*` topic'lerinden (`sahte_algi.py` ile) beslenir; algı ekibi bu topic adlarına yayınladığında karar düğümü doğrudan çalışır.
+- **`ParkEt` yer tutucudur:** Gerçek park alanı tespiti (boş göz seçimi, paralel/dik park manevrası, park yasağı levhası) henüz olmadığı için `ParkEt` yalnızca `park_giris` noktasına yavaş yaklaşıp durur.
+- **Gazebo'da uygulayıcı yok:** Gazebo'da (`cart_sim`) CARLA köprüsü (`/demetal/surus_modu_istek`, `/demetal/surus_ayar`) bulunmadığı için `davranis_agaci` kararını `/karar/komut` ve `/karar/durum` üzerinden gösterir; aracı yürütmek için ayrı bir takipçi/kontrolcü gerekir.
+- **Sim saati:** `use_sim_time:=true` iken `/clock` yayınlanmıyorsa düğüm `/clock` gelene kadar bekler (`Bekle` düğümü sim saatine bağlıdır).

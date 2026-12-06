@@ -16,7 +16,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import Qt
 
 from harita import AracOgesi, EngelOgesi, HaritaGorunumu  # arkadasin panelinden
-from ortak import AYARLAR, ONBELLEK, ROTALAR, SENARYOLAR, SIK_ENGELLER, VARSAYILAN_BOYUT, yeni_senaryo
+from ortak import ONBELLEK, ROTALAR, SENARYOLAR, SIK_ENGELLER, VARSAYILAN_BOYUT, geojson_carla_noktalari, yeni_senaryo
 import tema as T
 
 ENGEL_ADLARI = {
@@ -231,7 +231,7 @@ class SenaryoSayfasi(QtWidgets.QWidget):
             grup.addToGroup(m)
         sahne.addItem(grup)
         self.yol_ogeleri.append(grup)
-        for ad, (x, y) in self._gorev_noktalari().items():
+        for ad, (x, y) in self._gorev_noktalari(self.k.ayar.get('rota')).items():
             d = QtWidgets.QGraphicsEllipseItem(x - 0.9, y - 0.9, 1.8, 1.8)
             d.setBrush(QtGui.QColor('white'))
             d.setPen(QtGui.QPen(QtGui.QColor('#8250df'), 0.25))
@@ -249,19 +249,18 @@ class SenaryoSayfasi(QtWidgets.QWidget):
         self.harita.resetTransform()
         QtCore.QTimer.singleShot(0, lambda: self.harita.fitInView(r, Qt.KeepAspectRatio))
 
-    @staticmethod
-    def _gorev_noktalari():
+    @classmethod
+    def _gorev_noktalari(cls, aktif_rota=None):
         noktalar = {}
         try:
-            dosyalar = sorted(os.listdir(ROTALAR))
+            dosyalar = sorted(f for f in os.listdir(ROTALAR) if f.endswith('.geojson'))
         except OSError:
             return noktalar
+        if aktif_rota and (aktif_rota + '.geojson') in dosyalar:
+            dosyalar = [aktif_rota + '.geojson']
         for fn in dosyalar:
             try:
-                for ft in json.load(open(os.path.join(ROTALAR, fn)))['features']:
-                    p = ft['properties']
-                    if p.get('name') != 'datum':
-                        noktalar[p['name']] = (float(p['local_x']), -float(p['local_y']))
+                noktalar.update(geojson_carla_noktalari(os.path.join(ROTALAR, fn)))
             except Exception:
                 pass
         return noktalar
@@ -548,6 +547,8 @@ class SenaryoSayfasi(QtWidgets.QWidget):
 
     # ================================================================== periyodik
     def tazele(self):
+        if self.k.sim_turu == 'gazebo':
+            return
         c = self.k.c
         if self.k.kopru_acik() and not c.bagli:
             self.baglanti_etiket.setText('⚠ Araç açıkken simülatöre yeni bağlantı kurulamaz (senkron modda '

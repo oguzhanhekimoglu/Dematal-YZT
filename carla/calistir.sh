@@ -1,5 +1,5 @@
 #!/bin/bash
-# Arkadasin calistir.sh'sinin ROS 2 Humble surumu (Ubuntu 22.04). Kokpit (kokpit.sh) bunu cagirir; elle de calisir.
+# Arkadasin calistir.sh'sinin ROS 2 Humble surumu (Ubuntu 22.04). Kokpit (repo kokundeki kokpit.sh) bunu cagirir; elle de calisir.
 # CARLA sunucusu acikken:
 #   carla/calistir.sh                                          serit takibi (control:=otonom, lane_follow penceresi)
 #   carla/calistir.sh control:=waypoint rota:=ucuncutur        yalniz rota takibi (Pure Pursuit)

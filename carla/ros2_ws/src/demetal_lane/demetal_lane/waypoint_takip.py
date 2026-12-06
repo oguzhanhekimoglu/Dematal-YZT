@@ -21,7 +21,8 @@ class WaypointTakip:
     def __init__(self, cmap, geojson, x, y, yaw, dingil_m, P):
         self.P = P
         self.L = float(dingil_m)
-        noktalar = geojson_oku(geojson)
+        self.uyarilar = []
+        noktalar = geojson_oku(geojson, cmap=cmap, uyari=self.uyarilar.append)
         if not noktalar:
             raise RuntimeError('%s içinde nokta yok' % geojson)
         # aracın konumu rota başı; geojson'daki 'start' (araç orada değilse) atlanır
@@ -29,11 +30,34 @@ class WaypointTakip:
             noktalar = noktalar[1:]
         noktalar = [('arac', x, y, yaw)] + noktalar
         self.planlayici = RotaPlanlayici(cmap)
-        self.uyarilar = []
         self.xy, self.yaw, self.hedefler = self.planlayici.rota(noktalar, uyari=self.uyarilar.append)
         d = np.hypot(*np.diff(self.xy, axis=0).T)
         self.s = np.concatenate([[0.0], np.cumsum(d)])
         self.uzunluk = float(self.s[-1])
+        # Yalniz son nokta (orn. park_giris) arka aks yerine on uca gore bitsin:
+        # rota sonunu on_uc_ofset_m kadar kisalt (aradaki gorev noktalari degismez).
+        on_uc = float(P.get('on_uc_ofset_m', 0.0))
+        if on_uc > 0.0 and self.uzunluk > on_uc + 1.0 and len(self.xy) >= 2:
+            hedef_s = self.uzunluk - on_uc
+            k = int(np.searchsorted(self.s, hedef_s, side='right')) - 1
+            k = max(0, min(k, len(self.xy) - 2))
+            ds = float(self.s[k + 1] - self.s[k])
+            t = (hedef_s - float(self.s[k])) / ds if ds > 1e-6 else 0.0
+            t = max(0.0, min(1.0, t))
+            if t < 1e-4:
+                self.xy = self.xy[:k + 1]
+                self.yaw = self.yaw[:k + 1]
+                self.s = self.s[:k + 1]
+            else:
+                dyaw = ((float(self.yaw[k + 1]) - float(self.yaw[k])) + 180.0) % 360.0 - 180.0
+                son_yaw = float(self.yaw[k]) + t * dyaw
+                son_xy = self.xy[k] + t * (self.xy[k + 1] - self.xy[k])
+                self.xy = np.vstack([self.xy[:k + 1], son_xy.reshape(1, 2)])
+                self.yaw = np.concatenate([self.yaw[:k + 1], [son_yaw]])
+                self.s = np.concatenate([self.s[:k + 1], [hedef_s]])
+            self.uzunluk = float(self.s[-1])
+            son_i = len(self.xy) - 1
+            self.hedefler = {ad: min(idx, son_i) for ad, idx in self.hedefler.items()}
         self.kappa = self._egrilik()
         self.i = 0                    # en yakın rota indeksi (yalnız ileri gider)
         self.bitti = False
