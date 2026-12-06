@@ -168,6 +168,9 @@ class LaneFollower(Node):
         self.declare_parameter('kp', 0.12)           # Talos: derece / piksel
         self.declare_parameter('max_angle', 30.0)
         self.declare_parameter('show', True)
+        # [Demetal-YZT kokpit] show: cizim yap; pencere: ayrica cv2 penceresi ac. Cizim her durumda
+        # /demetal/serit/goruntu (jpeg) olarak yayinlanir (abone varsa) -> kokpit kendi ekraninda gosterir.
+        self.declare_parameter('pencere', True)
         self.declare_parameter('log_file', 'lane_log.txt')
 
         g = lambda n: self.get_parameter(n).value
@@ -176,6 +179,8 @@ class LaneFollower(Node):
         self.kp = float(g('kp'))
         self.max_angle = float(g('max_angle'))
         self.show = bool(g('show'))
+        self.pencere = bool(g('pencere'))
+        self.goruntu_pub = self.create_publisher(CompressedImage, '/demetal/serit/goruntu', 1)
         self.son_genislik = int(g('lane_width_px')) or None
         self.declare_parameter('tracking', True)       # False -> Talos'un orta-ayrımı
         self.izleyici = SeritIzleyici(self.son_genislik or 280) if g('tracking') else None
@@ -237,13 +242,26 @@ class LaneFollower(Node):
             if self.log:
                 self.log.write('%s | %s | CTE: %+.2f m | Angle: %.2f | Gen: %.2f m | Guven: %.2f\n' % (
                     datetime.now(), s['durum'], s['cte_m'], angle, s['genislik_m'], s['guven']))
-        if self.show:
+        if self._ciz_mi():
             draw = self.serit3d.kamera_ar_ciz(frame, s)
             cv2.putText(draw, '%s  guven %.2f' % (s['durum'], s['guven']), (12, 26),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
             if s['bulundu']:
                 cv2.putText(draw, 'Angle: %.2f  CTE: %+.2f m' % (-s['direksiyon'], s['cte_m']), (12, 52),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+            self._goster(draw)
+
+    def _ciz_mi(self):
+        return (self.show and self.pencere) or self.goruntu_pub.get_subscription_count() > 0
+
+    def _goster(self, draw):
+        if self.goruntu_pub.get_subscription_count() > 0:
+            m = CompressedImage()
+            m.header.stamp = self.get_clock().now().to_msg()
+            m.format = 'jpeg'
+            m.data = cv2.imencode('.jpg', draw, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
+            self.goruntu_pub.publish(m)
+        if self.show and self.pencere:
             cv2.imshow('Lane Follow', draw)
             cv2.waitKey(1)
 
@@ -269,7 +287,7 @@ class LaneFollower(Node):
                 road_center, left_x, right_x, self.son_genislik = yol_merkezi(
                     noktalar, vehicle_center, self.son_genislik)
 
-            draw = frame.copy() if self.show else None
+            draw = frame.copy() if self._ciz_mi() else None
             if draw is not None:
                 for (x1, y1, x2, y2) in kutular:
                     cv2.rectangle(draw, (x1, y1), (x2, y2), (0, 255, 0), 2)
@@ -296,8 +314,7 @@ class LaneFollower(Node):
                     cv2.putText(draw, 'Angle: %.2f' % angle, (20, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
 
             if draw is not None:
-                cv2.imshow('Lane Follow', draw)
-                cv2.waitKey(1)
+                self._goster(draw)
         except Exception as e:
             self.get_logger().error(str(e))
         finally:

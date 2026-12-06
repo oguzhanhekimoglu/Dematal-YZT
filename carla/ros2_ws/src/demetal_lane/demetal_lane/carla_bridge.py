@@ -32,7 +32,7 @@ from rosgraph_msgs.msg import Clock
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
-from std_msgs.msg import Bool, ColorRGBA, Float32, String
+from std_msgs.msg import Bool, ColorRGBA, Empty, Float32, Float32MultiArray, String
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 from visualization_msgs.msg import Marker, MarkerArray
 
@@ -144,9 +144,23 @@ class CarlaBridge(Node):
         elif self.P['control'] == 'harici':
             self.get_logger().info('HARİCİ kontrol: köprü araca komut basmaz (başka düğüm sürer); '
                                    'sim gerçek zamanlı ilerler')
-        elif self.P['control'] not in ('otonom', 'waypoint'):
-            raise RuntimeError('control: otonom | waypoint | kumanda | harici (%s)' % self.P['control'])
+        elif self.P['control'] not in ('otonom', 'waypoint', 'serit', 'dur', 'klavye'):
+            raise RuntimeError('control: otonom|serit | waypoint | dur | klavye | kumanda | harici (%s)'
+                               % self.P['control'])
         self.wp = None
+        # [Demetal-YZT kokpit, 06.12.2026] Surus modu calisma aninda degisir (kopru yeniden baslamaz):
+        #   dur | klavye | waypoint | serit.  Istek: /demetal/surus_modu_istek (String; "waypoint:<rota>" olabilir)
+        #   Durum: /demetal/surus_modu (kalici).  Klavye: /demetal/klavye [gaz, fren, direksiyon(+sag), geri, el_freni]
+        #   Araci basa al: /demetal/arac_sifirla (Empty). kumanda/harici yalniz acilista secilir.
+        self.mod = {'otonom': 'serit'}.get(self.P['control'], self.P['control'])
+        self.klavye = (0.0, 0.0, 0.0, 0.0, 0.0)
+        self.klavye_t = 0.0
+        self.mod_pub = self.create_publisher(
+            String, '/demetal/surus_modu', QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self.create_subscription(String, '/demetal/surus_modu_istek', self.on_mod_istek, 10)
+        self.create_subscription(Float32MultiArray, '/demetal/klavye', self.on_klavye, 10)
+        self.create_subscription(Empty, '/demetal/arac_sifirla', self.on_sifirla, 10)
+        self._mod_yayinla()
         # Şerit kamerasının gerçek iç/dış kalibrasyonu (detector:=osm 3B zemin projeksiyonu için)
         self.kalib_pub = self.create_publisher(
             String, '/demetal/serit_kamera_kalib', QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
@@ -165,7 +179,7 @@ class CarlaBridge(Node):
 
         try:
             self._baglan()
-            if self.P['control'] == 'waypoint':
+            if self.mod == 'waypoint':
                 self._waypoint_kur()
         except Exception:
             self.temizle()   # senkron mod açıldıysa geri al, oluşan aktörleri sil
@@ -206,7 +220,20 @@ class CarlaBridge(Node):
             bp = bpl.find(P['fallback_vehicle'])
         bp.set_attribute('role_name', 'hero')
 
-        self.vehicle = self.world.try_spawn_actor(bp, self._spawn_noktasi())
+        # [Demetal-YZT] onceki kopru temiz kapanmadiysa araci ve sensorleri dunyada kalir -> spawn hatasi
+        artik = [a for a in self.world.get_actors() if a.attributes.get('role_name') == 'hero']
+        if artik:
+            ids = {a.id for a in artik}
+            for a in self.world.get_actors():
+                if a.parent is not None and a.parent.id in ids:
+                    a.destroy()
+            for a in artik:
+                a.destroy()
+            self.get_logger().warn('Onceki kopruden kalan %d arac silindi' % len(artik))
+            if P['sync']:
+                self.world.tick()
+        self.spawn_tf = self._spawn_noktasi()
+        self.vehicle = self.world.try_spawn_actor(bp, self.spawn_tf)
         if self.vehicle is None:
             raise RuntimeError('Araç oluşturulamadı (spawn noktası dolu olabilir)')
         self.actors.append(self.vehicle)
@@ -515,7 +542,7 @@ class CarlaBridge(Node):
         P = self.P
         dt = float(P['dt'])
         if P['sync']:
-            if self.kumanda is not None or P['control'] in ('harici', 'waypoint'):   # şerit düğümünü bekleme, gerçek zamanlı
+            if self.kumanda is not None or P['control'] == 'harici' or self.mod != 'serit':   # şerit düğümünü bekleme, gerçek zamanlı
                 if time.time() - self.kare_wall < dt:
                     return
             elif self.kare_bekleniyor and not self.cevap:
@@ -539,12 +566,27 @@ class CarlaBridge(Node):
             aci, yas = self.hedef_aci, self.sim_t - self.son_cmd
         ctrl = carla.VehicleControl()
         v_hedef = None
-        if self.wp is not None:
+        wp_aktif = self.wp is not None and self.mod == 'waypoint'
+        if wp_aktif:
             aci, v_hedef = self._waypoint_kontrol(hiz)
             yas = 0.0
         if self.kumanda is not None:
             ctrl = self._kumanda_kontrol(dt)
-        elif self.wp is not None and self.wp.bitti:
+        elif self.mod == 'dur' or (self.mod == 'waypoint' and self.wp is None):
+            self.integral = 0.0
+            ctrl.throttle, ctrl.brake, ctrl.hand_brake = 0.0, 1.0, hiz < 0.1
+            ctrl.steer = self.steer
+        elif self.mod == 'klavye':
+            self.integral = 0.0
+            gaz, fren, yon, geri, el = self.klavye
+            if time.time() - self.klavye_t > 0.5:          # panel sustu (odak kaybi vb.) -> fren
+                gaz, fren = 0.0, 1.0
+            adim = float(P['max_steer_rate']) * dt * 2.0
+            self.steer += max(-adim, min(adim, yon - self.steer))
+            ctrl.steer = self.steer
+            ctrl.throttle, ctrl.brake = float(gaz), float(fren)
+            ctrl.reverse, ctrl.hand_brake = bool(geri), bool(el)
+        elif wp_aktif and self.wp.bitti:
             self.integral = 0.0
             ctrl.throttle, ctrl.brake, ctrl.hand_brake = 0.0, 1.0, hiz < 0.1
             ctrl.steer = self.steer
@@ -592,13 +634,17 @@ class CarlaBridge(Node):
         noktalar seçilir (spectator FOV 90°, 16:9 pencere varsayımı). Her adımda yeniden çizilir."""
         P = self.P
         c = self.vehicle.get_control()           # CARLA'nın uyguladığı son kontrol (harici dahil)
-        mod = P['control']
+        mod = P['control'] if P['control'] in ('harici', 'kumanda') else self.mod
         if self.kumanda is not None:
             k = self.kumanda
             vites = {1: 'ILERI', 2: 'GERI'}.get(k.vites, 'BOS')
             durum = ('KUMANDA  kontak %s  vites %s' % ('ACIK' if k.kontak == 1 else 'KAPALI', vites),
                      carla.Color(80, 200, 255))
-        elif self.wp is not None:
+        elif mod == 'dur':
+            durum = ('DUR  (panelden mod sec)', carla.Color(255, 160, 0))
+        elif mod == 'klavye':
+            durum = ('KLAVYE  W/S gaz-fren  A/D direksiyon  R geri  bosluk el freni', carla.Color(80, 200, 255))
+        elif mod == 'waypoint' and self.wp is not None:
             g, gk = self.wp.gorev_durumu()
             durum = (('WAYPOINT  rota TAMAMLANDI' if self.wp.bitti else
                       'WAYPOINT  kalan %.0f m  -> %s %.0f m  (yanal %+.2f m)' % (
@@ -760,6 +806,51 @@ class CarlaBridge(Node):
             m.color = ColorRGBA(r=rgb[0], g=rgb[1], b=rgb[2], a=0.9)
             ma.markers.append(m)
         self.engel_pub.publish(ma)
+
+    # ------------------------------------------------------- kokpit (calisma aninda mod)
+    def _mod_yayinla(self):
+        self.mod_pub.publish(String(data=self.mod))
+
+    def on_mod_istek(self, msg):
+        if self.P['control'] in ('harici', 'kumanda'):
+            self.get_logger().warn('control:=%s acilista secildi; mod degistirilemez' % self.P['control'])
+            return
+        istek = msg.data.strip()
+        mod, _, rota = istek.partition(':')
+        mod = {'otonom': 'serit'}.get(mod, mod)
+        if mod not in ('dur', 'klavye', 'waypoint', 'serit'):
+            self.get_logger().warn('bilinmeyen mod istegi: %s' % istek)
+            return
+        if mod == 'waypoint':
+            if rota and rota != self.P['rota']:
+                self.P['rota'] = rota
+                self.wp = None
+            if self.wp is None or self.wp.bitti:
+                try:
+                    self._waypoint_kur()          # rota aracin SU ANKI konumundan planlanir
+                except Exception as e:
+                    self.get_logger().error('waypoint kurulamadi: %s' % e)
+                    mod = 'dur'
+        self.integral = 0.0
+        self.son_cmd = -1e9                       # serit modunda eski komutla kalkmasin
+        self.mod = mod
+        self._mod_yayinla()
+        self.get_logger().info('SURUS MODU: %s' % mod.upper())
+
+    def on_klavye(self, msg):
+        d = list(msg.data) + [0.0] * 5
+        self.klavye = tuple(float(x) for x in d[:5])
+        self.klavye_t = time.time()
+
+    def on_sifirla(self, _msg):
+        self.mod = 'dur'
+        self.wp = None
+        self.vehicle.set_target_velocity(carla.Vector3D())
+        self.vehicle.set_target_angular_velocity(carla.Vector3D())
+        self.vehicle.set_transform(self.spawn_tf)
+        self.steer = 0.0
+        self._mod_yayinla()
+        self.get_logger().info('Arac baslangica alindi, mod DUR')
 
     def temizle(self):
         if self.kumanda is not None:

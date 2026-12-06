@@ -9,7 +9,8 @@ Parkur: TEKNOFEST yarışma alanı, Bilişim Vadisi / Gebze ("Gebze v3" haritas�
 | `paket_README.md` | Paketin kendi README'si (panel, ROS köprüsü, kontrol modları, Bee1 sensörleri) |
 | `KURULUM_NOTLARI.md` | Sistem gereksinimleri, sıfırdan kurulum, bilinen hatalar |
 | `demetal_sim_kurulum_v1.tar.gz.md5` | Arşivin doğrulama özeti |
-| **`panel.sh`, `panel/`** | Arkadaşın kontrol paneli (Humble uyarlaması) — **günlük kullanım buradan** |
+| **`kokpit.sh`, `kokpit/`** | **Bizim kokpit (06.12.2026) — günlük kullanım buradan.** Aşağıda "Kokpit" |
+| `panel.sh`, `panel/` | Arkadaşın kontrol paneli (Humble uyarlaması). Senaryo/engel düzenleyici için hâlâ işe yarar |
 | `calistir.sh` | ROS köprüsü başlatıcı (Humble). Panel bunu çağırır |
 | `sim/` | Sunucu başlat/durdur (`sim_baslat.py`), `ayarlar.json` |
 | `ros2_ws/src/demetal_lane` | Köprü, waypoint (Pure Pursuit), şerit takibi (Humble uyarlaması) |
@@ -21,7 +22,34 @@ Parkur: TEKNOFEST yarışma alanı, Bilişim Vadisi / Gebze ("Gebze v3" haritas�
 `~/Desktop/Dematal-YZT-arsiv/carla/demetal_sim_kurulum_v1.tar.gz` (yedeklenmiyor; asıl kopya arkadaşta).
 Doğrulama: `cd ~/Desktop/Dematal-YZT-arsiv/carla && md5sum -c *.md5`
 
-## Hızlı başlangıç (bu PC)
+## Kokpit (06.12.2026)
+```bash
+carla/kokpit.sh
+```
+Tek pencere. Üç soruyu birbirinden ayırır:
+
+| Soru | Nerede | Not |
+|---|---|---|
+| Ne **çalışıyor**? | sol sütun: CARLA, Araç (köprü), Şerit algılama, Visual SLAM, Lokalizasyon (EKF), Kayıt, RTAB-Map penceresi, RViz | her satırda ışık + Aç/Kapat; üzerine gelince ne olduğu ve çalıştırdığı komut |
+| Kim **sürüyor**? | "Kim sürüyor?": Dur / Klavye / Rota / Şerit takibi | araç giderken değişir, **yeniden başlatma yok**. "Aracı başlangıca al" ışınlar |
+| Ne **görüyorum**? | sağ: Şerit ekranı, VSLAM ekranı (ZED + noktalar + İZLİYOR/KAYIP), kuşbakışı (rota · gerçek · VSLAM · EKF, canlı hata) | alttan gizle/göster; günlük kutusu çalıştırılan her komutu gösterir |
+
+Işıklar: gri kapalı · sarı başlıyor (veri bekleniyor) · **yeşil = veri geliyor** (süreç ayakta değil, veri akıyor demek) · turuncu uyarı (ör. VSLAM kayıp) · kırmızı hata (günlüğün sonu alttaki kutuya yazılır) · mavi kokpit dışında başlatılmış.
+
+- **Klavye:** W gaz · S fren · A/D direksiyon · R geri vites · Boşluk el freni. Kokpit penceresi odakta olmalı; odak gidince köprü 0,5 s sonra fren yapar. Komut köprünün içinden gider (`/demetal/klavye`); `manual_control.py` gibi CARLA'ya ikinci istemci bağlanmaz.
+- **VSLAM:** "Yeni harita çıkar" → `~/Desktop/Dematal-YZT-arsiv/vslam/harita_<zaman>.db` (+ `.hizalama.json`). Açılır menüde eski haritalar "Konum bul: …" olarak çıkar (RTAB-Map lokalizasyon modu). TF'i kendi çerçevelerinde tutar (`vslam_map → vo_odom`, `publish_tf_odom:=false`): bizim EKF'in `map → odom → base_link` zinciriyle çakışmaz.
+- **Lokalizasyon:** araç **dururken** aç, ~10 s bekle (jiroskop sapması + GPS kalibrasyonu), sonra sür.
+- **Kuşbakışı hizalama:** her kaynak kendi ilk mesajının anındaki gerçek konuma oturtulur (`ros_veri.py` başı). Çizgiler bu yüzden başlangıçta üst üste başlar; sonradan ayrılma = gerçek kayma.
+- Modül günlükleri: `carla/veri/loglar/kokpit_<modül>_<zaman>.log`.
+
+Köprüye eklenenler (`carla_bridge.py`, "[Demetal-YZT kokpit]"): `control:=dur|klavye|waypoint|serit` (+ eski `otonom|kumanda|harici`), `/demetal/surus_modu_istek` (String, `waypoint:<rota>` olabilir), `/demetal/surus_modu` (kalıcı), `/demetal/klavye` (Float32MultiArray: gaz, fren, direksiyon + sağ, geri, el freni), `/demetal/arac_sifirla` (Empty), açılışta önceki köprüden kalan aracı silme. Şerit düğümü: `pencere` parametresi + `/demetal/serit/goruntu` (jpeg).
+
+**Kokpit yazılırken öğrenilenler (06.12.2026):**
+1. **CARLA portuna "açık mı?" diye TCP ile bağlanma.** Kokpit ilk sürümde saniyede onlarca boş bağlantı açıp kapatıyordu; CARLA 1 s içinde segfault verdi. Port durumu artık `/proc/net/tcp`'den (= `ss -ltn`) okunuyor.
+2. **Port açık ≠ CARLA hazır.** `sim_baslat.py` haritayı yükleyip havayı ayarlarken köprü bağlanınca CARLA yine çöktü. Kokpit, `sim_baslat.py` "hazır" deyip çıkana kadar bekliyor.
+3. ROS parametre tipi: `gnss_sigma:=0` tamsayı sayılır, köprü ondalık bekler → `0.0` yaz.
+
+## Hızlı başlangıç (eski panel)
 ```bash
 carla/panel.sh          # panel: Sim başlat -> Kontrol seç -> "ROS köprüsünü aç"
 ```
