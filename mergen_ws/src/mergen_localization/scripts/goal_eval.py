@@ -20,34 +20,26 @@ from collections import deque
 import json
 import math
 import os
+import sys
 import time
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
 from geometry_msgs.msg import PoseArray
 from nav_msgs.msg import Odometry
 from tf2_ros import Buffer, TransformListener
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from geo_utils import results_dir, yaw_of  # noqa: E402
+
 LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                      reliability=ReliabilityPolicy.RELIABLE)
 
 
-def yaw_of(q):
-    return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
-
-
 def stamp(h):
     return h.stamp.sec + h.stamp.nanosec * 1e-9
-
-
-def results_dir():
-    try:
-        from ament_index_python.packages import get_package_prefix
-        ws = os.path.dirname(os.path.dirname(get_package_prefix('mergen_localization')))
-        return os.path.join(ws, 'results')
-    except Exception:  # noqa: BLE001
-        return os.path.join(os.getcwd(), 'results')
 
 
 def body_vec(px, py, yaw, gx, gy):
@@ -64,9 +56,15 @@ class GoalEval(Node):
         self.declare_parameter('duration', 0.0)        # >0: bu kadar sim saniyesi sonra raporla ve cik
         self.declare_parameter('near_m', 5.0)          # "hedefe yakin" sayilan gercek mesafe
         with open(self.get_parameter('geojson_file').value) as f:
-            feats = json.load(f)['features']
-        self.names = [ft['properties'].get('name', f'hedef_{i + 1}') for i, ft in enumerate(feats)]
-        self.truth = [(ft['properties']['sim_world_x'], ft['properties']['sim_world_y']) for ft in feats]
+            gj = json.load(f)
+        feats_raw = gj['features'] if gj.get('type') == 'FeatureCollection' else [gj]
+        feats = [ft for ft in feats_raw if (ft.get('geometry') or {}).get('type') == 'Point']
+        self.names = [(ft.get('properties') or {}).get('name', f'hedef_{i + 1}') for i, ft in enumerate(feats)]
+        self.truth = [
+            (props['sim_world_x'], props['sim_world_y'])
+            if ('sim_world_x' in props and 'sim_world_y' in props) else None
+            for props in ((ft.get('properties') or {}) for ft in feats)
+        ]
         self.duration = self.get_parameter('duration').value
         self.near = self.get_parameter('near_m').value
         n = len(self.names)
@@ -142,7 +140,10 @@ class GoalEval(Node):
         gx, gy, yg = g
         fgx = gx + fx * math.cos(yg) - fy * math.sin(yg)
         fgy = gy + fx * math.sin(yg) + fy * math.cos(yg)
-        for i, ((mx, my), (wx, wy)) in enumerate(zip(self.goals_map, self.truth)):
+        for i, ((mx, my), tr) in enumerate(zip(self.goals_map, self.truth)):
+            if tr is None:
+                continue
+            wx, wy = tr
             ve = body_vec(fex, fey, ye, mx, my)
             vg = body_vec(fgx, fgy, yg, wx, wy)
             d_est, d_true = math.hypot(*ve), math.hypot(*vg)
@@ -191,10 +192,18 @@ class GoalEval(Node):
 
 def main():
     rclpy.init()
+    node = GoalEval()
     try:
-        rclpy.spin(GoalEval())
-    except SystemExit:
+        rclpy.spin(node)
+    except (SystemExit, KeyboardInterrupt, ExternalShutdownException):
         pass
+    finally:
+        try:
+            node.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

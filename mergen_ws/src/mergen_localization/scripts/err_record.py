@@ -10,20 +10,20 @@ Her mesaj icin bir satir:  topic, stamp, recv, x, y, yaw, vx, wz
 /gps/fix icin x,y bos (sadece zamanlama: GPS guncellemelerinin fazi).
 Analiz: err_analyze.py <dosya.csv>
 """
-import math
 import os
+import sys
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import NavSatFix
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from geo_utils import yaw_of  # noqa: E402
+
 TOPICS = ['/odometry/global', '/odometry/local', '/odometry/gps', '/wheel/odometry',
           '/base_pose_ground_truth']
-
-
-def yaw_of(q):
-    return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
 
 
 def st(h):
@@ -72,11 +72,17 @@ def main():
     node = ErrRecord()
     try:
         rclpy.spin(node)
-    except (SystemExit, KeyboardInterrupt):
+    except (SystemExit, KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        if not node.f.closed:
-            node.f.close()
+        try:
+            if not node.f.closed:
+                node.f.close()
+            node.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

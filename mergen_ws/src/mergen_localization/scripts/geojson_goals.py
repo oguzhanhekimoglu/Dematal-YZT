@@ -23,6 +23,7 @@ import os
 import sys
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
 from geometry_msgs.msg import Pose, PoseArray
@@ -167,10 +168,20 @@ class GeojsonGoals(Node):
 
 def main():
     rclpy.init()
+    node = GeojsonGoals()
     try:
-        rclpy.spin(GeojsonGoals())
+        rclpy.spin(node)
     except SystemExit as e:
         print(e)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        try:
+            node.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

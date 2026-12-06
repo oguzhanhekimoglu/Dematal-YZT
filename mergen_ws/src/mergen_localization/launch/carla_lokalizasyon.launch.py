@@ -3,7 +3,8 @@
 Once CARLA sunucusu + adaptor kopru (kusursuz TF KAPALI, Bee1 sensorleri ACIK):
   carla/calistir.sh control:=dur lane:=false sensors:=bee1 publish_tf:=false gnss_sigma:=0.0 gnss_hz:=10.0
 Sonra lokalizasyon + ortak planlama/kontrol + davranis agaci (baslangic beklemesi >= 12 s ve yon arama agacta):
-  ros2 launch mergen_localization carla_lokalizasyon.launch.py [gps:=false] [gps_schedule:=0:NORTK|0:FIX]
+  ros2 launch mergen_localization carla_lokalizasyon.launch.py [gps:=false] [gps_schedule:=0:NORTK]
+  (Not: RTK aracimizda YOK; gps_schedule:=0:FIX yalniz eski kosularla karsilastirma icindir.)
   ros2 run mergen_localization geojson_goals.py --ros-args -p geojson_file:=carla/ros2_ws/src/demetal_lane/rotalar/ucuncutur.geojson -p use_sim_time:=true
   ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=carla
   ros2 launch mergen_davranis davranis_agaci.launch.py sim:=carla uygulayici:=ortak tum_gorevler_gecis:=true
@@ -77,5 +78,6 @@ def generate_launch_description():
         DeclareLaunchArgument('seed', default_value='1'),
         DeclareLaunchArgument('gps_kalibrasyon', default_value='false',
                               description='true: start\'ta bilinen noktaya gore GPS kaymasini olc ve cikar'),
-        DeclareLaunchArgument('gps_schedule', default_value='0:NORTK', description='RTK yok: ~0,8 m ilintili'),
+        DeclareLaunchArgument('gps_schedule', default_value='0:NORTK',
+                              description='Varsayilan 0:NORTK (RTK aracimizda YOK, ~0,8 m ilintili; 0:FIX yalniz karsilastirma)'),
         OpaqueFunction(function=nodes)])

@@ -168,6 +168,7 @@ def graf_aktar(args):
             'sonraki': sonraki,
         })
 
+    # NOT: 'topoloji' alani su an GrafPlanlayici tarafindan okunmuyor; yalniz inceleme/JSON semasi uyumu icin yaziliyor.
     topoloji = []
     for w_bas, w_son in cmap.get_topology():
         u = _wp_bul(w_bas, idx_haritasi, enu_xy, enu_yaw)

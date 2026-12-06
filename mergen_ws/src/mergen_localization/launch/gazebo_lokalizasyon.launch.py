@@ -32,10 +32,11 @@ def nodes(context):
     sim = {'use_sim_time': True}
     out = []
 
-    if real:
+    if real or gps:
         out.append(Node(
             package='mergen_localization', executable='sensor_model.py', output='screen',
             parameters=[sim, {
+                'gps_only': not real,
                 'seed': int(LaunchConfiguration('seed').perform(context)),
                 'gps_schedule': LaunchConfiguration('gps_schedule').perform(context),
             }],
@@ -56,10 +57,10 @@ def nodes(context):
     ))
 
     if gps:
-        # Gazebo'da ham referans /gps/fix, kalibre edilen /real/gps/fix (yalniz realistic'te anlamli).
+        # Gazebo'da ham referans /gps/fix, kalibre edilen /real/gps/fix (GPS her zaman sensor_model'den gecer).
         # ROS 2 tek gecisli yeniden eslemesinde /gps/fix -> /real/gps/fix kurali ref_topic'i de
         # etkilemesin diye referans /gps/fix_ref uzerinden ham /gps/fix'e baglanir.
-        kal_aktif = real and kal
+        kal_aktif = kal
         if kal_aktif:
             out.append(Node(
                 package='mergen_localization', executable='gps_ofset_kalibrasyon.py', output='screen',
@@ -69,8 +70,8 @@ def nodes(context):
         out += [
             Node(
                 package='mergen_localization', executable='gps_stamp_fix.py', output='screen',
-                parameters=[sim, {'latency': 0.05 if real else 0.0}],
-                remappings=[('/gps/fix', '/gps/fix_kal' if kal_aktif else R('/gps/fix'))],
+                parameters=[sim, {'latency': 0.05}],
+                remappings=[('/gps/fix', '/gps/fix_kal' if kal_aktif else '/real/gps/fix')],
             ),
             Node(
                 package='robot_localization', executable='ekf_node', name='ekf_global', output='screen',
@@ -114,13 +115,14 @@ def generate_launch_description():
         DeclareLaunchArgument('gps', default_value='true',
                               description='false: yalniz yerel EKF (IMU + teker)'),
         DeclareLaunchArgument('realistic', default_value='true',
-                              description='true: sensor_model.py ile gercekci sensor hatalari'),
+                              description='true: sensor_model.py ile IMU/teker hatalari (false iken GPS yine NORTK)'),
         DeclareLaunchArgument('gps_schedule', default_value='0:NORTK',
-                              description='GPS durum tablosu "t:FIX|FLOAT|SINGLE|NORTK|NONE,..." (realistic)'),
+                              description='GPS durum tablosu "t:NORTK|FIX|FLOAT|SINGLE|NONE,..." '
+                                          '(varsayilan 0:NORTK; FIX/RTK aracimizda YOK, yalniz karsilastirma)'),
         DeclareLaunchArgument('seed', default_value='1',
                               description='sensor_model rastgele tohumu'),
         DeclareLaunchArgument('gps_kalibrasyon', default_value='false',
-                              description='true: start\'ta ham /gps/fix\'e gore kaymayi olc ve cikar (realistic)'),
+                              description='true: start\'ta ham /gps/fix\'e gore kaymayi olc ve cikar'),
         DeclareLaunchArgument('degerlendirme', default_value='true',
                               description='true: odom_eval [wheel][local][global]'),
         OpaqueFunction(function=nodes),

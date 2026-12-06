@@ -19,6 +19,7 @@ ayni dugum calisir. Parametreler: left_joint, right_joint, wheel_radius, track_w
 import math
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 from nav_msgs.msg import Odometry
@@ -128,12 +129,15 @@ def main():
     n = WheelOdometry()
     try:
         rclpy.spin(n)
-    except KeyboardInterrupt:      # Ctrl-C: sessiz kapan (Humble'da baglam zaten kapanmis olabilir)
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        n.destroy_node()
-        if rclpy.ok():
-            rclpy.shutdown()
+        try:
+            n.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

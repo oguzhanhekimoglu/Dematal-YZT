@@ -6,16 +6,20 @@
   /gps/fix      -> /real/gps/fix       RTK durumu (FIX/FLOAT/SINGLE/NORTK/NONE) zaman tablosuyla, ilintili (yavas)
                                         hata + beyaz gurultu, gercekci kovaryans, surucu gecikmesi
 
-Lokalizasyon dugumleri (wheel_odometry, EKF, navsat, gps_heading) degismez; launch'ta 'realistic:=true'
-ile bu topic'lere baglanir. Gercek aracta bu dugum CALISMAZ: hatalar zaten sensorun kendisinde.
+Lokalizasyon dugumleri (wheel_odometry, EKF, navsat, gps_heading) degismez; launch'ta
+'realistic:=true' ile tum sensorler /real/... topic'lerine baglanir. 'gps_only:=true'
+iken (ornek realistic:=false varsayilani) YALNIZ GPS /gps/fix -> /real/gps/fix
+bozulur, IMU ve teker kusursuz kalir (simde hicbir varsayilan RTK olmamasi icin).
+Gercek aracta bu dugum CALISMAZ: hatalar zaten sensorun kendisinde.
 
 Varsayilan degerler TAHMIN (veri sayfasi / tipik deger). Gercek olculer gelince parametreden degistir:
   - jiroskop sapmasi: arac dururken /imu angular_velocity.z ortalamasi
   - teker olcek hatasi: 100 m duz yolda enkoder mesafesi / gercek mesafe
   - enkoder: E6B2-CWZ6C 2000 PPR; STM32 x4 sayiyorsa 8000
 
-GPS zaman tablosu (gps_schedule): "sim_saniyesi:DURUM,..."  ornek "0:FIX,60:NONE,70:FIX"
-  FIX    RTK sabit   ~2 cm    (NavSatStatus GBAS_FIX)
+GPS zaman tablosu (gps_schedule): "sim_saniyesi:DURUM,..."  varsayilan "0:NORTK"
+  NORTK  RTK yok     ~0.8 m   ilintili (STATUS_FIX; aracimizdaki gercek durum, VARSAYILAN)
+  FIX    RTK sabit   ~2 cm    (GBAS_FIX; RTK aracimizda YOK, yalniz eski kosularla karsilastirma)
   FLOAT  RTK yuzer   ~0.3 m   (GBAS_FIX; u-blox surucusu ikisini ayirmaz)
   SINGLE duzeltmesiz ~1.5 m   (STATUS_FIX)
   NONE   sinyal yok  (mesaj yayinlanmaz)
@@ -26,6 +30,7 @@ import random
 from collections import deque
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import Imu, JointState, NavSatFix, NavSatStatus
 
@@ -86,10 +91,12 @@ class SensorModel(Node):
         p('wheel_scale_left', 0.005)     # yaricap hatasi: lastik basinci/asinma (%0.5)
         p('wheel_scale_right', 0.002)    # sol-sag farki %0.3 -> duzde sahte donus
         p('encoder_cpr', 2000)           # devir basina sayim (0 = nicemleme yok)
-        # GPS
-        p('gps_schedule', '0:FIX')
+        # GPS (varsayilan NORTK: aracimizda RTK yok; FIX yalniz karsilastirma icin)
+        p('gps_only', False)             # true: yalniz GPS bozulur, IMU/teker topic'lerine dokunulmaz
+        p('gps_schedule', '0:NORTK')
         p('gps_latency', 0.05)           # surucu mesaji gelince damgalar -> olcum bu kadar eski [s]
         g = lambda n: self.get_parameter(n).value  # noqa: E731
+        self.gps_only = bool(g('gps_only'))
         self.rng = random.Random(g('seed'))
         self.bias = g('gyro_bias')
         self.bias_rw, self.gnoise, self.gscale = g('gyro_bias_rw'), g('gyro_noise'), g('gyro_scale')
@@ -106,18 +113,22 @@ class SensorModel(Node):
         self.queue = deque()
         self.mode = None
 
-        self.pub_imu = self.create_publisher(Imu, '/real/imu', 50)
-        self.pub_js = self.create_publisher(JointState, '/real/joint_states', 50)
         self.pub_gps = self.create_publisher(NavSatFix, '/real/gps/fix', 10)
-        self.create_subscription(Imu, '/imu', self.on_imu, 50)
-        self.create_subscription(JointState, '/joint_states', self.on_js, 50)
         self.create_subscription(NavSatFix, '/gps/fix', self.on_gps, 10)
         self.create_timer(0.005, self.flush_gps)
-        self.get_logger().info(
-            f'Gercekci sensor: jiro sapma {self.bias:+.4f} rad/s ({math.degrees(self.bias):+.2f} deg/s), '
-            f'olcek {self.gscale:+.1%}, gurultu {self.gnoise}; teker olcek sol {self.ws[self.lj]:+.1%} '
-            f'sag {self.ws[self.rj]:+.1%}, enkoder {self.cpr} cpr; GPS {g("gps_schedule")}, '
-            f'gecikme {self.lat_s * 1000:.0f} ms')
+        if not self.gps_only:
+            self.pub_imu = self.create_publisher(Imu, '/real/imu', 50)
+            self.pub_js = self.create_publisher(JointState, '/real/joint_states', 50)
+            self.create_subscription(Imu, '/imu', self.on_imu, 50)
+            self.create_subscription(JointState, '/joint_states', self.on_js, 50)
+            self.get_logger().info(
+                f'Gercekci sensor: jiro sapma {self.bias:+.4f} rad/s ({math.degrees(self.bias):+.2f} deg/s), '
+                f'olcek {self.gscale:+.1%}, gurultu {self.gnoise}; teker olcek sol {self.ws[self.lj]:+.1%} '
+                f'sag {self.ws[self.rj]:+.1%}, enkoder {self.cpr} cpr; GPS {g("gps_schedule")}, '
+                f'gecikme {self.lat_s * 1000:.0f} ms')
+        else:
+            self.get_logger().info(
+                f'Gercekci GPS (teker/IMU kusursuz): GPS {g("gps_schedule")}, gecikme {self.lat_s * 1000:.0f} ms')
 
     @staticmethod
     def t_of(h):
@@ -205,10 +216,18 @@ class SensorModel(Node):
 
 def main():
     rclpy.init()
+    node = SensorModel()
     try:
-        rclpy.spin(SensorModel())
-    except KeyboardInterrupt:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    finally:
+        try:
+            node.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

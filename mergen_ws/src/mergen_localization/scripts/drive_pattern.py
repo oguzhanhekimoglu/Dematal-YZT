@@ -11,6 +11,7 @@ Her calistirmada ayni rota oldugu icin ayar degisikliklerini adil karsilastirmay
 import math
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from cart_sim_msgs.msg import CartControl
 from nav_msgs.msg import Odometry
@@ -74,10 +75,18 @@ class DrivePattern(Node):
 
 def main():
     rclpy.init()
+    node = DrivePattern()
     try:
-        rclpy.spin(DrivePattern())
-    except SystemExit:
+        rclpy.spin(node)
+    except (SystemExit, KeyboardInterrupt, ExternalShutdownException):
         pass
+    finally:
+        try:
+            node.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

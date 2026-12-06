@@ -80,10 +80,16 @@ def rates(d):
     print(f"{'topic':26} {'n':>6} {'Hz':>6} {'dt med':>8} {'dt max':>8} {'recv-stamp med/max [ms]':>24}")
     for k in sorted(d):
         a = d[k]
+        if len(a) < 2:
+            print(f'{k:26} {len(a):6d} (yetersiz ornek)')
+            continue
         dts = np.diff(a[:, 0])
         dts = dts[dts > 0]
         lat = (a[:, 1] - a[:, 0]) * 1000
         span = a[-1, 0] - a[0, 0]
+        if span <= 0 or not len(dts):
+            print(f'{k:26} {len(a):6d} (zaman araligi 0)')
+            continue
         print(f'{k:26} {len(a):6d} {len(a) / span:6.1f} {np.median(dts) * 1000:6.1f}ms {dts.max() * 1000:6.0f}ms'
               f' {np.median(lat):11.1f} / {lat.max():6.1f}')
 
@@ -101,19 +107,28 @@ def best_lag(est, gt, r, tr, mask):
 
 
 def analyze(d, csv_out, front):
+    if '/base_pose_ground_truth' not in d or len(d['/base_pose_ground_truth']) < 2:
+        print('HATA: /base_pose_ground_truth verisi yok, analiz yapilamadi.')
+        return
     gt = d['/base_pose_ground_truth']
     rates(d)
-    ref = d['/odometry/global']
-    gx, gy, _, _, _ = gt_interp(gt, ref[:, 0])
-    r, tr, ang = rigid_fit(ref[:, 2:4], np.c_[gx, gy])
-    print(f'\nmap -> dunya hizalamasi (global EKF ile): donme {ang:+.3f} deg, oteleme ({tr[0]:+.3f}, {tr[1]:+.3f}) m')
+    r = tr = None
+    if '/odometry/global' in d and len(d['/odometry/global']) >= 3:
+        ref = d['/odometry/global']
+        gx, gy, _, _, _ = gt_interp(gt, ref[:, 0])
+        r, tr, ang = rigid_fit(ref[:, 2:4], np.c_[gx, gy])
+        print(f'\nmap -> dunya hizalamasi (global EKF ile): donme {ang:+.3f} deg, oteleme ({tr[0]:+.3f}, {tr[1]:+.3f}) m')
+    else:
+        print('\nNot: /odometry/global verisi yok (gps:=false?): map hizalamasi ve global analiz atlandi.')
 
     rows = {}
     print('\n== 2-3) Govde cercevesinde hata ve gecikme (hareket halinde, hiz > 1 m/s) ==')
     print(f"{'kaynak':18} {'along ort/std/max':>22} {'lateral ort/std/max':>22} {'yon ort/std':>14}"
           f" {'along~hiz egim':>15} {'en iyi dt':>10} {'rmse dt=0 -> dt*':>18}")
     for k in ('/odometry/global', '/odometry/gps', '/odometry/local'):
-        if k not in d:
+        if k not in d or len(d[k]) < 2:
+            continue
+        if k != '/odometry/local' and r is None:
             continue
         e = d[k]
         x, y, yaw, spd, wz = gt_interp(gt, e[:, 0])
@@ -125,6 +140,10 @@ def analyze(d, csv_out, front):
             rr, tt = r, tr
         al, la, ye = body_err(e, np.c_[x, y], yaw, rr, tt)
         mv = spd > 1.0
+        if mv.sum() == 0:
+            print(f'{k:18} (hareketli ornek yok, hiz > 1 m/s)')
+            rows[k] = (e[:, 0], al, la, ye, spd, wz)
+            continue
         # along = -spd * dt modeli: tahmin geride kaliyorsa along < 0
         slope = np.polyfit(spd[mv], al[mv], 1)[0] if mv.sum() > 10 else float('nan')
         (dt_b, rm_b), res = best_lag(e, gt, rr, tt, mv)
@@ -136,20 +155,27 @@ def analyze(d, csv_out, front):
               f'   {slope * 1000:+7.1f} ms     {dt_b * 1000:+5.0f} ms   {rm0:.3f} -> {rm_b:.3f}')
         rows[k] = (e[:, 0], al, la, ye, spd, wz)
 
+    if '/odometry/global' not in rows:
+        return
+
     # 4) GPS fazi: global hatanin, son /odometry/gps olcumunden beri gecen sureyle iliskisi
-    g = d['/odometry/global']
     t_g, al, la, ye, spd, wz = rows['/odometry/global']
-    gps_t = d['/odometry/gps'][:, 0]
-    idx = np.searchsorted(gps_t, t_g, side='right') - 1
-    since = np.where(idx >= 0, t_g - gps_t[np.clip(idx, 0, None)], np.nan)
-    mv = spd > 1.0
-    print('\n== 4) GPS fazi (global EKF, hareket halinde) ==')
-    print(f"{'son GPS olcumunden beri':>24} {'n':>5} {'|hata| ort':>11} {'along ort':>10} {'lateral ort':>12}")
-    for lo, hi in ((0, 0.02), (0.02, 0.06), (0.06, 0.1), (0.1, 0.15), (0.15, 0.3), (0.3, 9)):
-        m = mv & (since >= lo) & (since < hi)
-        if m.sum():
-            print(f'{lo * 1000:9.0f} - {hi * 1000:5.0f} ms  {m.sum():5d} {np.hypot(al[m], la[m]).mean():10.3f} m'
-                  f' {al[m].mean():+9.3f} {la[m].mean():+11.3f}')
+    if '/odometry/gps' in d and len(d['/odometry/gps']):
+        gps_t = d['/odometry/gps'][:, 0]
+        idx = np.searchsorted(gps_t, t_g, side='right') - 1
+        since = np.where(idx >= 0, t_g - gps_t[np.clip(idx, 0, None)], np.nan)
+        mv = spd > 1.0
+        print('\n== 4) GPS fazi (global EKF, hareket halinde) ==')
+        print(f"{'son GPS olcumunden beri':>24} {'n':>5} {'|hata| ort':>11} {'along ort':>10} {'lateral ort':>12}")
+        for lo, hi in ((0, 0.02), (0.02, 0.06), (0.06, 0.1), (0.1, 0.15), (0.15, 0.3), (0.3, 9)):
+            m = mv & (since >= lo) & (since < hi)
+            if m.sum():
+                print(f'{lo * 1000:9.0f} - {hi * 1000:5.0f} ms  {m.sum():5d} {np.hypot(al[m], la[m]).mean():10.3f} m'
+                      f' {al[m].mean():+9.3f} {la[m].mean():+11.3f}')
+    else:
+        since = np.full(len(t_g), np.nan)
+        mv = spd > 1.0
+        print('\n== 4) GPS fazi ==\n/odometry/gps verisi yok, atlandi.')
 
     # 5) Yanal hata: konum mu, yon mu? front_tip yanal hatasi = la + L*sin(dpsi)
     print('\n== 5) Yanal hatanin kaynagi (global EKF, hareket halinde) ==')

@@ -10,6 +10,7 @@ sabit hizda GPS konumu ile teker odometrisinin karsilastirilmasi. 0 -> sadece ak
 """
 import rclpy
 from rclpy.duration import Duration
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.time import Time
 from sensor_msgs.msg import NavSatFix
@@ -31,10 +32,18 @@ class GpsStampFix(Node):
 
 def main():
     rclpy.init()
+    node = GpsStampFix()
     try:
-        rclpy.spin(GpsStampFix())
-    except KeyboardInterrupt:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    finally:
+        try:
+            node.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

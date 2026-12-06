@@ -12,15 +12,17 @@ r ve iz wheel_odometry.py ile AYNI olmali (ikisi birbirinin tersi; CARLA'nin ger
 Donus hizi gercek yon farkindan (w = d(yaw)/dt): tek adimlik fark, sim adimi 50 ms.
 """
 import math
+import os
+import sys
 
 import rclpy
 from nav_msgs.msg import Odometry
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 
-
-def yaw_of(q):
-    return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from geo_utils import yaw_of  # noqa: E402
 
 
 class CarlaAdaptor(Node):
@@ -66,12 +68,15 @@ def main():
     n = CarlaAdaptor()
     try:
         rclpy.spin(n)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        n.destroy_node()
-        if rclpy.ok():
-            rclpy.shutdown()
+        try:
+            n.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

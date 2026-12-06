@@ -3,7 +3,6 @@ Gercek konum harita orijinine gore dogu/kuzey metre (CARLA geoReference datumu) 
 import csv, math, sys, time
 import rclpy
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import NavSatFix
 LAT0, LON0 = 40.7903314, 29.50896659

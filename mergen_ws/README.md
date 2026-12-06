@@ -36,7 +36,7 @@ Argümanlar: `gui:=false rviz:=false use_lidar:=true use_depth:=false use_front_
 | `/zed2/depth/image_raw`, `/zed2/rgb/image_raw`, `/zed2/point_cloud/cloud_registered` | Image / PointCloud2 | 15 | 640x360 (performans için) |
 | `/cart/front_camera/image_raw` | Image | 30 | eski ön kamera |
 | `/imu` | Imu | 100 | WT901 benzeri, frame `imu_link` |
-| `/gps/fix`, `/gps/vel` | NavSatFix / Vector3Stamped | 10 | RTK benzeri (σ = 2 cm) |
+| `/gps/fix`, `/gps/vel` | NavSatFix / Vector3Stamped | 10 | Ham Gazebo GPS (σ = 2 cm); **araçta RTK yok** → lokalizasyon launch'ları varsayılan `sensor_model` `0:NORTK` (~0,8 m) ile bozar |
 | `/joint_states` | JointState | 100 | teker hızları (enkoder yerine) + direksiyon |
 | `/base_pose_ground_truth` | Odometry | 100 | **kusursuz konum**, frame `world` — kıyaslama (evo) için |
 | `/cart/center_laser/scan` | PointCloud2 | 10 | sadece `use_lidar:=true` |
@@ -79,7 +79,7 @@ CARLA'dan dışa aktarılan yol grafı (`carla_graf_aktar.py` → `gebze_yol_gra
 | `goal_eval.py` | (sim) Hedefleri aracın gövde çerçevesinde tahmin vs gerçek karşılaştırır; "tahmine göre hedefteyken gerçekte ne kadar uzak" sorusunu cevaplar. |
 | `make_test_geojson.py`, `geo_utils.py` | Sim test hedefleri üretir (Gazebo dünyası → `[boylam, enlem]`); WGS84 ↔ ENU dönüşümleri (harici kütüphanesiz). |
 | `err_record.py`, `err_analyze.py` | (sim) Hata **zaman serisi**: tahmin, GPS, teker ve GT'yi tam hızda kaydeder; gövde çerçevesinde ileri/yanal/yön hatası, gecikme testi, GPS fazı, yayın hızları. Koşu: `tools/run_err_test.sh <etiket>`. |
-| `sensor_model.py` | (sadece sim) **Gerçekçi sensör modu**: `/imu`, `/joint_states`, `/gps/fix`'e gerçek hatalar ekleyip `/real/...` yayınlar. Launch'ta `realistic:=true`. |
+| `sensor_model.py` | (sadece sim) **Gerçekçi sensör modu**: GPS her zaman `0:NORTK` (~0,8 m, **RTK'sız varsayılan**) ile `/real/gps/fix`'e bozulur (`0:FIX` yalnız eski RTK sonuçlarıyla karşılaştırma içindir, araçta RTK yok). `realistic:=true` ayrıca `/imu` ve `/joint_states`'e gerçek hatalar ekler (`gps_only:=false`). |
 | `imu_bias.py` | Araç **dururken** jiroskop sapmasını ölçüp çıkarır → `/imu/corrected` (EKF'ler bunu okur). Gerçek araçta da çalışır. |
 | `gps_stamp_fix.py` | GPS zaman damgasından bilinen sürücü gecikmesini düşer → `/gps/fix_corrected` (navsat, gps_heading). Gerçek araçta da çalışır. |
 | `rec_to_tum.py` | `err_record` kaydını `evo`'nun okuduğu TUM dosyalarına çevirir (gt, global, local, wheel, gps). |
@@ -90,12 +90,12 @@ CARLA'dan dışa aktarılan yol grafı (`carla_graf_aktar.py` → `gebze_yol_gra
 ros2 launch mergen_localization wheel_odom_test.launch.py
 # 2) Teker + IMU EKF (önce: sudo apt install ros-humble-robot-localization)
 ros2 launch mergen_localization ekf_test.launch.py
-# 3) GPS'li global lokalizasyon (Dual-EKF + navsat_transform)
-ros2 launch mergen_localization gps_test.launch.py            # yaw:=2.0 ile başka başlangıç yönü
+# 3) GPS'li global lokalizasyon (Dual-EKF + navsat_transform; varsayılan GPS 0:NORTK, RTK yok)
+ros2 launch mergen_localization gps_test.launch.py            # yaw:=2.0; realistic:=true ile IMU/teker de bozulur
 # 3b) Çalışan cart_sim'e bağlanan lokalizasyon (kokpitin Gazebo modülü bunu kullanır)
 ros2 launch mergen_localization gazebo_lokalizasyon.launch.py  # gps:=true realistic:=true gps_schedule:=0:NORTK
 # sonra: ros2 run mergen_localization traj_align.py results/<klasör> global
-# 4) GEOJSON hedefleri (gps_test + geojson_goals + goal_eval)
+# 4) GEOJSON hedefleri (gps_test + geojson_goals + goal_eval; varsayılan GPS 0:NORTK)
 ros2 launch mergen_localization goals_test.launch.py gui:=false eval_duration:=88.0
 # görsel: Gazebo + lokalizasyon RViz'i (GT gri, global EKF yeşil, yerel mavi, GPS kırmızı, hedefler turuncu)
 ros2 launch mergen_localization goals_test.launch.py rviz:=true realistic:=true
@@ -119,7 +119,8 @@ Güncelleme sonrası (apt upgrade, 26.11.2026) aynı test: EKF 4,23 m (%2,5), te
 
 Ders: tekerden mesafe iyi, **yaw kötü** (iz 1,07 m: teker hızları arasındaki %0,3'lük fark ≈ 1°/s sahte dönüş). Yaw hızı IMU'dan alınmalı → EKF.
 
-### GPS (Dual-EKF) sonuçları — 26.11.2026, düz dünya, 171 m
+### GPS (Dual-EKF) sonuçları — 26.11.2026, düz dünya, 171 m (⚠️ RTK varsayımlı — iyimser)
+> **Not:** Aşağıdaki 26–27.11 tabloları RTK (`0:FIX`, ~2 cm) varsayımıyla alındı; gerçek araçta RTK **yok** (~0,8 m `0:NORTK`). Eski sonuçlar yöntem doğrulaması içindir, gerçek araç doğruluğu için iyimserdir.
 TF: `map →(ekf_global) odom →(ekf_local) base_link`. Araç başlangıçta ~2 s durur (datum), sonra 15 m düz gidince yön bulunur.
 
 | Sürüm | Başlangıç yönü | θ0 hatası | Hizalamalı mutlak hata ort / max |
@@ -235,7 +236,7 @@ Gerçekçi mod iki gerçek sorunu ortaya çıkardı; ikisi için de gerçek ara�
 - Düzeltmeler kusursuz modda da zincirde (`imu_bias` sapmayı ~0 ölçüyor, gecikme 0); gerileme yok (kontrol koşusu: global APE 0,031 m).
 - Sadece teker gerçekçi modda 15 m: sol–sağ %0,3 yarıçap farkı düzde sahte dönüş üretiyor. Gerçek araçta teker yarıçapları ayrı ayrı kalibre edilmeli (100 m düz yol).
 - `goal_eval.py` hatası düzeltildi: tahmin bazen GT'den 1 ms önce geliyor ve koşunun tamamında eşleşme kayboluyordu ("veri yok"). Artık tahminler GT gelene kadar bekletiliyor.
-- Koşu: `tools/run_err_test.sh <etiket> realistic:=true [gps_schedule:=0:FIX,60:NONE,75:FIX]`. Sonuçlar `results/gercekci_20261127/` (06.12'de silindi, RTK varsayımlı; git: `b5c841f`).
+- Koşu: `tools/run_err_test.sh <etiket> realistic:=true [gps_schedule:=0:NORTK,60:NONE,75:NORTK]` (varsayılan RTK'sız `0:NORTK`; `0:FIX` yalnız eski RTK karşılaştırması içindir, aracımızda RTK yok). Eski RTK varsayımlı `results/gercekci_20261127/` (06.12'de silindi; git: `b5c841f`) gerçek araç için iyimserdir.
 
 ### CARLA'da lokalizasyon (03.12.2026, Bilişim Vadisi `ucuncutur`, 149 m, gerçekçi sensör)
 Zincir Gazebo ile aynı düğümler: `carla_lokalizasyon.launch.py` + adaptör köprü (`carla/calistir.sh control:=dur lane:=false sensors:=bee1 publish_tf:=false gnss_sigma:=0.0 gnss_hz:=10.0`) + ortak sürüş zinciri (`geojson_goals.py` + `mergen_kontrol/ortak_kontrol.launch.py sim:=carla` + `mergen_davranis/davranis_agaci.launch.py sim:=carla uygulayici:=ortak tum_gorevler_gecis:=true`). Başlangıç beklemesi (≥ 12 s) ve 15 m yön arama artık köprüde değil `mergen_davranis` (`Baslangic` dalı) içindedir.

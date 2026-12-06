@@ -13,6 +13,7 @@ import sys
 import time
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Image
@@ -38,8 +39,18 @@ def main():
     n.create_subscription(Image, lt, mk('sol'), q, raw=True)
     n.create_subscription(Image, rt, mk('sag'), q, raw=True)
     t0 = time.time()
-    while time.time() - t0 < dur:
-        rclpy.spin_once(n, timeout_sec=0.05)
+    try:
+        while rclpy.ok() and time.time() - t0 < dur:
+            rclpy.spin_once(n, timeout_sec=0.05)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        try:
+            n.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
     for k, v in st.items():
         if len(v) < 2:
             print(f'{k}: veri yok')

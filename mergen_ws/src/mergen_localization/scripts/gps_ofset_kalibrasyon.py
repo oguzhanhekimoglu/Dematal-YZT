@@ -21,6 +21,7 @@ import math
 
 import rclpy
 from nav_msgs.msg import Odometry
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import NavSatFix
 
@@ -36,17 +37,27 @@ class GpsOfsetKalibrasyon(Node):
         p('still_speed', 0.02)           # m/s
         g = lambda n: self.get_parameter(n).value  # noqa: E731
         self.min_n, self.still_v = g('min_samples'), g('still_speed')
-        self.ref_sabit = (g('ref_lat'), g('ref_lon')) if not g('ref_topic') else None
+        ref_topic = g('ref_topic')
+        ref_lat, ref_lon = float(g('ref_lat')), float(g('ref_lon'))
+        self.ref_sabit = (ref_lat, ref_lon) if not ref_topic else None
         self.gps, self.ref = [], []
         self.duruyor = False
         self.ofset = None                # (dlat, dlon) derece
         self.pub = self.create_publisher(NavSatFix, '/gps/fix_kal', 10)
         self.create_subscription(NavSatFix, '/gps/fix', self.on_gps, 10)
         self.create_subscription(Odometry, '/wheel/odometry', self.on_wheel, 20)
-        if g('ref_topic'):
-            self.create_subscription(NavSatFix, g('ref_topic'), self.on_ref, 10)
-        kaynak = g('ref_topic') or 'ref_lat/ref_lon (%.7f, %.7f)' % (g('ref_lat'), g('ref_lon'))
-        self.get_logger().info(f'GPS ofset kalibrasyonu: referans {kaynak}; start\'ta {self.min_n} ornek bekleniyor')
+        if not ref_topic and ref_lat == 0.0 and ref_lon == 0.0:
+            self.ofset = (0.0, 0.0)
+            self.get_logger().error(
+                'Referans yok (ref_topic bos ve ref_lat/ref_lon = (0.0, 0.0)): '
+                'kalibrasyon YAPILMIYOR, GPS ham aktariliyor.')
+        elif ref_topic:
+            self.create_subscription(NavSatFix, ref_topic, self.on_ref, 10)
+            self.get_logger().info(f'GPS ofset kalibrasyonu: referans {ref_topic}; start\'ta {self.min_n} ornek bekleniyor')
+        else:
+            self.get_logger().info(
+                f'GPS ofset kalibrasyonu: referans ref_lat/ref_lon ({ref_lat:.7f}, {ref_lon:.7f}); '
+                f'start\'ta {self.min_n} ornek bekleniyor')
 
     def on_wheel(self, m):
         self.duruyor = abs(m.twist.twist.linear.x) < self.still_v
@@ -84,12 +95,15 @@ def main():
     n = GpsOfsetKalibrasyon()
     try:
         rclpy.spin(n)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        n.destroy_node()
-        if rclpy.ok():
-            rclpy.shutdown()
+        try:
+            n.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

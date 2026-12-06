@@ -1689,7 +1689,7 @@ class KonumSayfasi(Sayfa):
         self.gz_ekf_gps.toggled.connect(lambda v: k.ayar_yaz('gz_ekf_gps', v))
         ef.addRow('GPS', self.gz_ekf_gps)
         self.gz_ekf_realistic = QtWidgets.QCheckBox('Gerçekçi sensör hataları (sensor_model)')
-        self.gz_ekf_realistic.setToolTip('Açık: jiroskop sapması, teker yarıçap farkı, 2000 PPR enkoder ve GPS kayması.')
+        self.gz_ekf_realistic.setToolTip('Açık: jiroskop sapması, teker yarıçap farkı ve 2000 PPR enkoder hataları da eklenir (GPS hep NORTK).')
         self.gz_ekf_realistic.toggled.connect(lambda v: k.ayar_yaz('gz_ekf_realistic', v))
         ef.addRow('Sensör', self.gz_ekf_realistic)
         self.gz_ekf_schedule = QtWidgets.QComboBox()
@@ -1703,7 +1703,7 @@ class KonumSayfasi(Sayfa):
         ])
         self.gz_ekf_schedule.setToolTip(
             'GPS durum zaman tablosu: "sim_saniyesi:DURUM,..."\n'
-            'NORTK: RTK yok (~0,8 m kayan) · FIX: RTK (~2 cm) · FLOAT: ~0,3 m · SINGLE: ~1,5 m · NONE: kesinti')
+            'NORTK: RTK yok (~0,8 m kayan, varsayılan) · FIX: RTK (~2 cm; aracımızda YOK, yalnız karşılaştırma) · FLOAT: ~0,3 m · SINGLE: ~1,5 m · NONE: kesinti')
         self.gz_ekf_schedule.editTextChanged.connect(
             lambda t: k.ayar_yaz('gz_ekf_gps_schedule', t.strip() or '0:NORTK'))
         ef.addRow('GPS durumu', self.gz_ekf_schedule)
@@ -1713,7 +1713,7 @@ class KonumSayfasi(Sayfa):
         self.gz_ekf_seed.valueChanged.connect(lambda v: k.ayar_yaz('gz_ekf_seed', v))
         ef.addRow('Tohum (seed)', self.gz_ekf_seed)
         self.gz_ekf_kal = QtWidgets.QCheckBox('Start kalibrasyonu (GPS ofsetini start\'ta ölç)')
-        self.gz_ekf_kal.setToolTip('Yalnız gerçekçi sensör + GPS açıkken anlamlı: dururken ham /gps/fix\'e göre kaymayı ölçer.')
+        self.gz_ekf_kal.setToolTip('GPS açıkken anlamlı: dururken ham /gps/fix\'e göre kaymayı ölçer.')
         self.gz_ekf_kal.toggled.connect(lambda v: k.ayar_yaz('gz_ekf_kalibrasyon', v))
         ef.addRow('Kalibrasyon', self.gz_ekf_kal)
         kart.ekle(self.satir('lokalizasyon', self.gz_ekf_ayar, kisa=False))
@@ -1840,9 +1840,9 @@ class KonumSayfasi(Sayfa):
             real = self.gz_ekf_realistic.isChecked()
             self.gz_ekf_gps.setEnabled(ayar_acik)
             self.gz_ekf_realistic.setEnabled(ayar_acik)
-            self.gz_ekf_schedule.setEnabled(ayar_acik and gps and real)
-            self.gz_ekf_seed.setEnabled(ayar_acik and real)
-            self.gz_ekf_kal.setEnabled(ayar_acik and gps and real)
+            self.gz_ekf_schedule.setEnabled(ayar_acik and gps)
+            self.gz_ekf_seed.setEnabled(ayar_acik and (real or gps))
+            self.gz_ekf_kal.setEnabled(ayar_acik and gps)
             with v.lock:
                 vslam_taze = v.taze('vslam')
                 h_vslam = v.vslam.hata if vslam_taze else None

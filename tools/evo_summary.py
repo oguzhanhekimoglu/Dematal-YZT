@@ -21,7 +21,13 @@ def ms(v):
 
 
 def main():
+    if len(sys.argv) < 2:
+        print('Kullanim: python3 tools/evo_summary.py <klasor>/evo')
+        sys.exit(1)
     d = sys.argv[1]
+    if not os.path.isdir(d):
+        print(f'HATA: klasor bulunamadi: {d}')
+        sys.exit(1)
     for m, title in METRIC.items():
         print(f'\n== {title} ==')
         print(f"{'kaynak':24} {'n':>2} {'RMSE ort ± std':>16} {'ortalama':>16} {'max':>16} {'en kotu kosu max':>17}")
@@ -31,6 +37,8 @@ def main():
                 continue
             with open(p) as f:
                 rows = list(csv.DictReader(f))
+            if not rows:
+                continue
             col = lambda k: [float(r[k]) for r in rows]  # noqa: E731
             print(f'{LABEL[s]:24} {len(rows):2d} {ms(col("rmse")):>16} {ms(col("mean")):>16} {ms(col("max")):>16}'
                   f' {max(col("max")):17.3f}')

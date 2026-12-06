@@ -3,6 +3,7 @@ from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration as L, PythonExpression
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -45,17 +46,27 @@ def generate_launch_description():
         DeclareLaunchArgument('gnss_hz', default_value='4.0'),
     ]
     bridge = Node(package='demetal_lane', executable='carla_bridge', output='screen', parameters=[{
-        'host': L('host'), 'port': L('port'),
-        'vehicle': L('vehicle'), 'spawn': L('spawn'),
-        'sensors': L('sensors'), 'lane_camera': L('lane_camera'),
-        'control': L('control'), 'joy_dev': L('joy_dev'),
-        'on_uc_ofset_m': L('on_uc_ofset_m'),
-        'publish_tf': L('publish_tf'),
-        'gnss_sigma': L('gnss_sigma'), 'gnss_hz': L('gnss_hz')}])
+        'host': ParameterValue(L('host'), value_type=str),
+        'port': ParameterValue(L('port'), value_type=int),
+        'vehicle': ParameterValue(L('vehicle'), value_type=str),
+        'spawn': ParameterValue(L('spawn'), value_type=str),
+        'sensors': ParameterValue(L('sensors'), value_type=str),
+        'lane_camera': ParameterValue(L('lane_camera'), value_type=str),
+        'control': ParameterValue(L('control'), value_type=str),
+        'joy_dev': ParameterValue(L('joy_dev'), value_type=str),
+        'on_uc_ofset_m': ParameterValue(L('on_uc_ofset_m'), value_type=str),
+        'publish_tf': ParameterValue(L('publish_tf'), value_type=bool),
+        'gnss_sigma': ParameterValue(L('gnss_sigma'), value_type=float),
+        'gnss_hz': ParameterValue(L('gnss_hz'), value_type=float)}])
     lane = Node(package='demetal_lane', executable='lane_follow', output='screen', parameters=[{
-        'detector': L('detector'), 'kp': L('kp'), 'show': L('show'),
-        'conf': L('conf'), 'point_mode': L('point_mode'),
-        'dingil_m': L('dingil_m'), 'kamera_arka_aks_m': L('kamera_arka_aks_m'),
-        'aci_kazanc': L('aci_kazanc'), 'max_angle': L('max_angle')}],
+        'detector': ParameterValue(L('detector'), value_type=str),
+        'kp': ParameterValue(L('kp'), value_type=float),
+        'show': ParameterValue(L('show'), value_type=bool),
+        'conf': ParameterValue(L('conf'), value_type=float),
+        'point_mode': ParameterValue(L('point_mode'), value_type=str),
+        'dingil_m': ParameterValue(L('dingil_m'), value_type=str),
+        'kamera_arka_aks_m': ParameterValue(L('kamera_arka_aks_m'), value_type=str),
+        'aci_kazanc': ParameterValue(L('aci_kazanc'), value_type=float),
+        'max_angle': ParameterValue(L('max_angle'), value_type=str)}],
         condition=IfCondition(PythonExpression(["'", L('lane'), "'.lower() == 'true'"])))
     return LaunchDescription(args + [bridge, lane])

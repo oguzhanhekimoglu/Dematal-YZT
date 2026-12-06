@@ -6,9 +6,25 @@ Kure varsaymiyoruz: kuzey ve dogu yonunde olcek binde ~3 farkli (Gazebo'da olcul
 0.99818 / 1.00113, tam bu formulun verdigi degerler).
 """
 import math
+import os
 
 WGS84_A = 6378137.0                 # ekvator yaricapi [m]
 WGS84_E2 = 6.69437999014e-3         # birinci eksantrikligin karesi
+
+
+def yaw_of(q):
+    """Quaternion (x, y, z, w) -> ENU yaw acisi [rad]."""
+    return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+
+
+def results_dir():
+    """<workspace>/results: paketin kurulu oldugu workspace'ten hesaplanir."""
+    try:
+        from ament_index_python.packages import get_package_prefix
+        ws = os.path.dirname(os.path.dirname(get_package_prefix('mergen_localization')))
+        return os.path.join(ws, 'results')
+    except Exception:  # noqa: BLE001
+        return os.path.join(os.getcwd(), 'results')
 
 
 def radii(lat_deg):

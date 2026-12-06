@@ -13,6 +13,7 @@ Cikti: noktalari isaretlenmis PNG + sayilar. cv_bridge gerekmez (goruntu numpy'a
 import cv2
 import numpy as np
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
@@ -21,7 +22,7 @@ from sensor_msgs.msg import Image
 class FeatureCount(Node):
     def __init__(self):
         super().__init__('feature_count')
-        self.declare_parameter('topic', '/zed2/left/image_raw')
+        self.declare_parameter('topic', '/zed2/stereo/left/image_raw')
         self.declare_parameter('out', 'kare.png')
         self.out = self.get_parameter('out').value
         self.create_subscription(Image, self.get_parameter('topic').value, self.cb, qos_profile_sensor_data)
@@ -50,10 +51,18 @@ class FeatureCount(Node):
 
 def main():
     rclpy.init()
+    node = FeatureCount()
     try:
-        rclpy.spin(FeatureCount())
-    except SystemExit:
+        rclpy.spin(node)
+    except (SystemExit, KeyboardInterrupt, ExternalShutdownException):
         pass
+    finally:
+        try:
+            node.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

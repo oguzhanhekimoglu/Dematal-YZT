@@ -13,6 +13,7 @@ Gercek aracta da ayni dugum calisir (teker odometrisi + IMU yeter).
 import math
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import Imu
@@ -77,10 +78,18 @@ class ImuBias(Node):
 
 def main():
     rclpy.init()
+    node = ImuBias()
     try:
-        rclpy.spin(ImuBias())
-    except KeyboardInterrupt:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    finally:
+        try:
+            node.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

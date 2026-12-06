@@ -7,7 +7,8 @@ Bu dosya projenin bağlamını taşır. Yeni oturumda önce bunu oku. Kullanıc�
 - Takımın tezi: **LiDAR yok**, radar + kamera füzyonu.
 
 ## Kullanıcı ve görevi
-- Takımda **lokalizasyon + Visual SLAM** sorumlusu. Konunun tamamını öğrenmek istiyor.
+- Kullanıcı **Oğuz Hekimoğlu** (Oğuz; elektronikteki **Oğuzhan Erkuş** başka kişi, karıştırma).
+- **Hafta 3'ten (05.12.2026) itibaren görevi: Karar & Kontrol** (5 senaryonun hepsi): karar yapısı, direksiyon + hız kontrolü prototipi, diğer modüllerden gereken girdilerin listesi; çıktı araca hız/direksiyon komutu + aktif sürüş durumu (ROS 2 topic). Önceden lokalizasyon + VSLAM sorumlusuydu; şimdi VSLAM **Kerem**, Lokalizasyon & Global Path **Azra–Enes**, algı (levha/ışık, şerit, stereo engel) **Bera**. Haftalık görev PDF'leri `docs/takim/haftalik/haftaN/`; sprint öncesi kısa doküman + ekran kaydı istenir. Arayüz taslağı: `docs/takim/haftalik/hafta3/karar_kontrol_arayuz.md`.
 - **ORTAK AMAÇ: projeyi bitirmek DEĞİL, projeyi kullanıcıya ÖĞRETMEK** (28.11.2026, kullanıcının sözü). Sistemi kullanıcı anlamazsa yarışmada ve araçta kendi başına çözemez; bitmiş ama anlaşılmamış kod başarı sayılmaz.
   - Her adımda önce **neden** ve **nasıl çalıştığını** anlat, sonra yap. Büyük işleri tek seferde otomatik bitirme; küçük, anlaşılır adımlara böl.
   - Kullanıcıyı işin içine kat: sonucu önce **tahmin ettir**, küçük hesapları / komutları **ona yaptır**, sonra birlikte kontrol et.
@@ -49,6 +50,7 @@ Bu dosya projenin bağlamını taşır. Yeni oturumda önce bunu oku. Kullanıc�
 | `docs/takim/arac_olculeri/` | araç ölçü ve teknik çizim fotoğrafları |
 | `docs/ogrenme/01..03` | genel notlar (şartname özeti, otonom araç nasıl yürür, sözlük). **Başka bir proje** (Hazır Araç, eski Gazebo deposu) için yazıldı; "bu depodaki" dediği kod bu repoda yok (dosyaların başında uyarı) |
 | `docs/takim/proje_taramasi_2026-12-06.md` | proje taraması Bölüm 1–5, öncelikli bulgu listesi, ne düzeltildi / ne kararda |
+| `docs/takim/haftalik/` | haftalık görev dağılımı PDF'leri + bizim haftalık çıktılarımız (Hafta 3: 5 senaryo, Karar & Kontrol arayüz taslağı) |
 | `docs/takim/sartnameler/` | 2022–2026 şartnamelerinin metin halleri + `2026_sartname.pdf` |
 | `kokpit.sh`, `kokpit/` | **Kokpit** (06.12.2026, sürüm 3; başlat: `./kokpit.sh`): **CARLA / Gazebo seçimi** (Başlarken en üstü). Aydınlık tema, sayfalar (Başlarken, Sürüş, Konum ve VSLAM, Senaryo, Kayıtlar, Sistem, Yardım). Arkadaşın panelinin tüm özellikleri + sürüş modları Dur/Klavye/Kumanda/Rota/Şerit/**Rota + Şerit**/Harici (çalışırken değişir). Arkadaşın paneli 06.12'de kaldırıldı; senaryo düzenleyici dosyaları kokpitte. Gazebo'da: sim, Dur/Klavye/Harici, test sürüşü (`drive_pattern`), EKF (`gazebo_lokalizasyon.launch.py`), kuşbakışı + canlı hata, rosbag, VSLAM (`gazebo_vslam.launch.py` + `stereo_info_fix.py`); Kumanda/Rota/Şerit/Senaryo yalnız CARLA. Ayrıntı `kokpit/README.md` |
 | `carla/` | arkadaşın CARLA 0.9.15 Bilişim Vadisi (Gebze) parkuru, **Humble'a uyarlanmış**: `calistir.sh` (köprü), `ros2_ws/` (köprü, waypoint, şerit takibi), `betikler/`. Ayrıntı `carla/README.md`. Kurulum arşivi + arkadaşın videosu `~/Desktop/Dematal-YZT-arsiv/carla/` |

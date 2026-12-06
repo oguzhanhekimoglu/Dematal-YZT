@@ -306,7 +306,7 @@ class SeritTakipci3D:
         # Yakın-orta bölgeye odaklan (uzak ufuk çizgisi üstünü kes)
         self.maskeci.SRC_UST_Y = max(0.56, self.maskeci.SRC_UST_Y)
         self.maskeci.SRC_ALT_Y = min(0.97, max(0.92, self.maskeci.SRC_ALT_Y))
-        self.merkez_oran = 0.48  # 0.50 = tam şerit ortası, <0.50 hafif sol (bariyerden güvenli pay)
+        self.merkez_oran = self.maskeci.merkez_oran  # osm_ayarlar*.json'dan veya varsayilan 0.48
 
         # 3B Analiz Menzili (Metre) -> Uzak gürültüyü yoksayıp yakın şeritleri hassas inceler
         self.MIN_X_M = 1.40

@@ -831,6 +831,9 @@ class Kokpit(QtWidgets.QMainWindow):
             return
         if QtWidgets.QApplication.activeWindow() is None:
             self.tuslar.clear()
+            self.yon += max(-0.1, min(0.1, 0.0 - self.yon))
+            self.ros.dugum.klavye_gonder(0.0, 1.0, self.yon, 1.0 if self.geri_vites else 0.0, 0.0)
+            return
         ts, Q = self.tuslar, Qt
         gaz = 0.55 if (Q.Key_W in ts or Q.Key_Up in ts) else 0.0
         fren = 1.0 if (Q.Key_S in ts or Q.Key_Down in ts) else 0.0

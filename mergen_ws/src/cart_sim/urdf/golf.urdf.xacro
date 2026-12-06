@@ -7,8 +7,9 @@
    * base_link = ARKA AKS ORTASI, YER SEVIYESI (takim karari, REP-105).
      Eskiden sasi orijinindeydi. chassis artik base_link'e gore +0.6018 m ileride.
    * Tum gazebo_ros plugin'leri ROS 2 sozdizimine (<ros> etiketi) cevrildi.
-   * ZED2 stereo: multicamera yerine 2 ayri kamera sensoru (her biri kendi optik frame'i).
-   * GPS (ZED-F9P benzeri, 10 Hz) eklendi.
+   * ZED2 stereo: varsayilan stereo_sync:=true ile tek multicamera sensoru (es zamanli);
+     stereo_sync:=false ile 2 ayri kamera.
+   * GPS (ham Gazebo kaynagi, 10 Hz, 2 cm; gercekci RTK'siz ~0,8 m hata sensor_model.py NORTK ile eklenir).
    * LiDAR opsiyonel (use_lidar:=true). Takimin tezi LiDAR'siz oldugu icin varsayilan KAPALI.
 -->
 <robot name="golf" xmlns:xacro="http://www.ros.org/wiki/xacro">
@@ -16,9 +17,9 @@
   <xacro:arg name="use_lidar" default="false"/>
   <xacro:arg name="use_front_camera" default="true"/>
   <xacro:arg name="use_depth" default="true"/>
-  <xacro:arg name="stereo_sync" default="true"/>
+  <xacro:arg name="stereo_sync" default="true"/>   <!-- true: ZED iki goz tek multicamera sensorunde (es zamanli) -->
   <xacro:arg name="zed_width" default="1280"/>    <!-- ZED HD720: 1280x720; VGA benzeri: 640x360 -->
-  <xacro:arg name="zed_height" default="720"/>   <!-- true: ZED iki goz tek multicamera sensorunde (es zamanli) -->
+  <xacro:arg name="zed_height" default="720"/>
 
   <!-- Arka aks merkezinin sasi frame'indeki yeri (orijinal URDF'ten):
        arka teker ekseni x=-0.601769, z=0.272108 ; teker yaricapi 0.2575
@@ -509,8 +510,10 @@
     </sensor>
   </gazebo>
 
-  <!-- ===================== GPS (ZED-F9P RTK benzeri, 10 Hz) ===================== -->
-  <!-- /gps/fix (sensor_msgs/NavSatFix), /gps/vel. Anten tavanda. -->
+  <!-- ===================== GPS (ham Gazebo kaynagi, 10 Hz) ===================== -->
+  <!-- /gps/fix (sensor_msgs/NavSatFix), /gps/vel. Anten tavanda.
+       NOT: Aracimizda RTK YOK. Buradaki 0.02 m yalniz ham Gazebo gurultusudur;
+       RTK'siz gercekci ~0.8 m ilintili hata ve gecikme sensor_model.py (NORTK) ile eklenir. -->
   <joint name="gps_joint" type="fixed">
     <parent link="chassis"/>
     <child link="gps_link"/>

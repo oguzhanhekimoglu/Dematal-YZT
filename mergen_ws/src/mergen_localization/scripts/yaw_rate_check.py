@@ -15,25 +15,17 @@ Sonuclar <workspace>/results/yaw_check_<zaman>.csv dosyasina da yazilir.
 import bisect
 import math
 import os
+import sys
 import time
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import Imu
 
-
-def yaw_of(q):
-    return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
-
-
-def results_dir():
-    try:
-        from ament_index_python.packages import get_package_prefix
-        ws = os.path.dirname(os.path.dirname(get_package_prefix('mergen_localization')))
-        return os.path.join(ws, 'results')
-    except Exception:  # noqa: BLE001
-        return os.path.join(os.getcwd(), 'results')
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from geo_utils import results_dir, yaw_of  # noqa: E402
 
 
 def stamp(h):
@@ -163,9 +155,20 @@ class YawRateCheck(Node):
 def main():
     rclpy.init()
     n = YawRateCheck()
-    while rclpy.ok() and not n.done():
-        rclpy.spin_once(n, timeout_sec=0.1)
-    n.report()
+    try:
+        while rclpy.ok() and not n.done():
+            rclpy.spin_once(n, timeout_sec=0.1)
+        if n.gt:
+            n.report()
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        try:
+            n.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

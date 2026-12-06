@@ -26,21 +26,21 @@ Iki mod (parametre `mode`):
 theta0 bulunana kadar navsat'a hicbir sey gitmez -> navsat bekler.
 """
 import math
+import os
+import sys
 from collections import deque
 
 import rclpy
 import rclpy.time
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import NavSatFix, Imu
 from nav_msgs.msg import Odometry
 from robot_localization.srv import SetDatum
 from tf2_ros import Buffer, TransformListener
 
-R_EARTH = 6378137.0  # WGS84 ekvator yaricapi [m]
-
-
-def yaw_of(q):
-    return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from geo_utils import enu_to_ll, ll_to_enu, yaw_of  # noqa: E402
 
 
 def wrap(a):
@@ -82,12 +82,10 @@ class GpsHeading(Node):
         self.get_logger().info('GPS yon tespiti: duz hatta en az %.0f m surun...' % self.min_dist)
 
     def enu(self, lat, lon):
-        """Ilk fix etrafinda yerel Dogu/Kuzey (kucuk mesafeler icin esdikdortgen yaklasim)."""
+        """Ilk fix etrafinda yerel Dogu/Kuzey (WGS84 elipsoidi)."""
         if self.lat0 is None:
             self.lat0, self.lon0 = lat, lon
-        e = math.radians(lon - self.lon0) * R_EARTH * math.cos(math.radians(self.lat0))
-        n = math.radians(lat - self.lat0) * R_EARTH
-        return e, n
+        return ll_to_enu(lat, lon, self.lat0, self.lon0)
 
     def on_odom(self, m):
         q = m.pose.pose.orientation
@@ -163,8 +161,7 @@ class GpsHeading(Node):
             ax = ay = 0.0
         de = ax * math.cos(heading) - ay * math.sin(heading)   # ofsetin ENU karsiligi
         dn = ax * math.sin(heading) + ay * math.cos(heading)
-        lat -= math.degrees(dn / R_EARTH)
-        lon -= math.degrees(de / (R_EARTH * math.cos(math.radians(lat))))
+        lat, lon = enu_to_ll(-de, -dn, lat, lon)
         req = SetDatum.Request()
         req.geo_pose.position.latitude, req.geo_pose.position.longitude = lat, lon
         req.geo_pose.position.altitude = alt
@@ -180,7 +177,18 @@ class GpsHeading(Node):
 
 def main():
     rclpy.init()
-    rclpy.spin(GpsHeading())
+    node = GpsHeading()
+    try:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        try:
+            node.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':

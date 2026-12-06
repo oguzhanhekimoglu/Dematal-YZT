@@ -25,12 +25,22 @@ def main():
     d = sys.argv[1]
     lbl = sys.argv[2] if len(sys.argv) > 2 else 'global'
     skip = float(sys.argv[3]) if len(sys.argv) > 3 else 20.0
-    g = np.loadtxt(os.path.join(d, f'gt_{lbl}.tum'))
-    e = np.loadtxt(os.path.join(d, f'{lbl}.tum'))
+    g = np.atleast_2d(np.loadtxt(os.path.join(d, f'gt_{lbl}.tum')))
+    e = np.atleast_2d(np.loadtxt(os.path.join(d, f'{lbl}.tum')))
+    if g.size == 0 or e.size == 0 or g.shape[1] < 3 or e.shape[1] < 3:
+        print(f'HATA: [{lbl}] bos veya eksik TUM dosyasi ({d})')
+        sys.exit(1)
     n = min(len(g), len(e))
     g, e = g[:n], e[:n]          # odom_eval her satiri ayni anda yaziyor
+    if n < 3:
+        print(f'HATA: [{lbl}] hizalama icin en az 3 ornek gerekli (bulunan {n})')
+        sys.exit(1)
     dist = np.r_[0, np.cumsum(np.hypot(np.diff(g[:, 1]), np.diff(g[:, 2])))]
     m = dist > skip
+    if int(m.sum()) < 3:
+        print(f'HATA: [{lbl}] ilk {skip:.0f} m atlandiktan sonra yeterli ornek yok '
+              f'(kalan {int(m.sum())} < 3, toplam yol {dist[-1]:.1f} m)')
+        sys.exit(1)
     P, Q = e[m, 1:3], g[m, 1:3]
     mp, mq = P.mean(0), Q.mean(0)
     U, _, Vt = np.linalg.svd((P - mp).T @ (Q - mq))

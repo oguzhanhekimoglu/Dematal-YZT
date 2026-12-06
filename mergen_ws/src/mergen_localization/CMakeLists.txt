@@ -8,7 +8,6 @@ install(PROGRAMS
   scripts/drive_pattern.py
   scripts/gps_heading.py
   scripts/traj_align.py
-  scripts/gps_fit.py
   scripts/yaw_rate_check.py
   scripts/make_test_geojson.py
   scripts/geojson_goals.py

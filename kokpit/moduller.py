@@ -209,13 +209,12 @@ class Surec:
     def basla(self, argv, cwd=None, env=None):
         os.makedirs(LOG_DIR, exist_ok=True)
         self.log_yolu = os.path.join(LOG_DIR, 'kokpit_%s_%s.log' % (self.ad, zaman()))
-        log = open(self.log_yolu, 'w')
         self.komut = ' '.join(argv)
-        log.write('$ %s\n\n' % self.komut)
-        log.flush()
-        self.p = subprocess.Popen(argv, cwd=cwd or REPO, env=env, stdout=log, stderr=subprocess.STDOUT,
-                                  stdin=subprocess.DEVNULL, start_new_session=True)
-        log.close()
+        with open(self.log_yolu, 'w') as log:
+            log.write('$ %s\n\n' % self.komut)
+            log.flush()
+            self.p = subprocess.Popen(argv, cwd=cwd or REPO, env=env, stdout=log, stderr=subprocess.STDOUT,
+                                      stdin=subprocess.DEVNULL, start_new_session=True)
         self.pgid = self.p.pid
         self.durdurma_t = None
 

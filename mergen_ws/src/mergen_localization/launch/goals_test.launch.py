@@ -41,8 +41,10 @@ def generate_launch_description():
         DeclareLaunchArgument('goals', default_value=os.path.join(share, 'config', 'test_goals_flat.geojson')),
         DeclareLaunchArgument('eval_duration', default_value='0.0',
                               description='>0: goal_eval bu kadar sim saniyesi sonra raporlayip cikar'),
-        DeclareLaunchArgument('realistic', default_value='false'),
-        DeclareLaunchArgument('gps_schedule', default_value='0:FIX'),
+        DeclareLaunchArgument('realistic', default_value='false',
+                              description='true: IMU ve teker de sensor_model ile bozulur (GPS her zaman NORTK varsayilanli)'),
+        DeclareLaunchArgument('gps_schedule', default_value='0:NORTK',
+                              description='GPS durum tablosu (varsayilan 0:NORTK; FIX/RTK aracimizda YOK, yalniz karsilastirma)'),
         DeclareLaunchArgument('seed', default_value='1'),
         # scoped grup: include'a verilen rviz:=false burada kalsin, bizim 'rviz' argumanimizi ezmesin
         GroupAction([gps], scoped=True),

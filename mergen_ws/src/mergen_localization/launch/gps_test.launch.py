@@ -6,9 +6,9 @@
 TF:  map --(ekf_global)--> odom --(ekf_local)--> base_link --(robot_state_publisher)--> sensorler
 Uc degerlendirici ayni anda:  [wheel] [local] [global]
 
-realistic:=true  -> sensor_model.py devreye girer (jiro sapmasi, teker olcek + enkoder, RTK GPS hatasi,
-                    gecikme); lokalizasyon dugumleri /imu, /joint_states, /gps/fix yerine /real/... okur.
-gps_schedule:="0:FIX,60:NONE,75:FIX"  -> GPS durum zaman tablosu (sim saniyesi), sadece realistic'te.
+realistic:=false -> yalniz GPS sensor_model'in GPS yolundan gecer (varsayilan 0:NORTK ~0,8 m; teker/IMU kusursuz).
+realistic:=true  -> sensor_model.py IMU (jiro sapmasi) ve tekeri (olcek + enkoder) de bozar.
+gps_schedule:="0:NORTK" -> GPS durum zaman tablosu (varsayilan 0:NORTK; 0:FIX RTK aracimizda YOK, yalniz karsilastirma).
 """
 import os
 from ament_index_python.packages import get_package_share_directory
@@ -20,24 +20,25 @@ from launch_ros.actions import Node
 
 
 def nodes(context):
-    """Lokalizasyon dugumleri. realistic'te ham sensor topic'leri /real/... ile degistirilir."""
+    """Lokalizasyon dugumleri. GPS her zaman sensor_model'den gecer (varsayilan NORTK); realistic'te IMU/teker de."""
     real = LaunchConfiguration('realistic').perform(context).lower() in ('true', '1')
     R = (lambda t: '/real' + t) if real else (lambda t: t)
     loc_share = get_package_share_directory('mergen_localization')
     params = os.path.join(loc_share, 'config', 'dual_ekf.yaml')
-    out = []
-    if real:
-        out.append(Node(package='mergen_localization', executable='sensor_model.py', output='screen',
-                        parameters=[{'use_sim_time': True,
-                                     'seed': int(LaunchConfiguration('seed').perform(context)),
-                                     'gps_schedule': LaunchConfiguration('gps_schedule').perform(context)}]))
+    out = [
+        Node(package='mergen_localization', executable='sensor_model.py', output='screen',
+             parameters=[{'use_sim_time': True,
+                          'gps_only': not real,
+                          'seed': int(LaunchConfiguration('seed').perform(context)),
+                          'gps_schedule': LaunchConfiguration('gps_schedule').perform(context)}]),
+    ]
     # Gercek aracta da calisacak on isleme: jiroskop sapmasi (durunca) ve GPS damga gecikmesi.
-    # Sim'de kusursuz sensorle sapma ~0, gecikme 0 -> etkisiz. realistic'te sensor_model gecikmesi 50 ms.
+    # sensor_model GPS'e her zaman 50 ms surucu gecikmesi ekler; gps_stamp_fix bunu telafi eder.
     out.append(Node(package='mergen_localization', executable='imu_bias.py', output='screen',
                     parameters=[{'use_sim_time': True}], remappings=[('/imu', R('/imu'))]))
     out.append(Node(package='mergen_localization', executable='gps_stamp_fix.py', output='screen',
-                    parameters=[{'use_sim_time': True, 'latency': 0.05 if real else 0.0}],
-                    remappings=[('/gps/fix', R('/gps/fix'))]))
+                    parameters=[{'use_sim_time': True, 'latency': 0.05}],
+                    remappings=[('/gps/fix', '/real/gps/fix')]))
     out.append(Node(package='mergen_localization', executable='wheel_odometry.py',
                     parameters=[{'use_sim_time': True}], output='screen',
                     remappings=[('/joint_states', R('/joint_states'))]))
@@ -60,7 +61,6 @@ def nodes(context):
 
 
 def generate_launch_description():
-    loc_share = get_package_share_directory('mergen_localization')
     sim_share = get_package_share_directory('cart_sim')
 
     sim = IncludeLaunchDescription(
@@ -87,9 +87,10 @@ def generate_launch_description():
         DeclareLaunchArgument('yaw', default_value='0.0',
                               description='baslangic yonu (Gazebo); heading tespitini denemek icin degistir'),
         DeclareLaunchArgument('realistic', default_value='false',
-                              description='true: sensor_model.py ile gercekci sensor hatalari'),
-        DeclareLaunchArgument('gps_schedule', default_value='0:FIX',
-                              description='GPS durum tablosu "t:FIX|FLOAT|SINGLE|NORTK|NONE,..." (realistic)'),
+                              description='true: IMU ve teker de sensor_model ile bozulur (GPS her zaman NORTK varsayilanli)'),
+        DeclareLaunchArgument('gps_schedule', default_value='0:NORTK',
+                              description='GPS durum tablosu "t:NORTK|FIX|FLOAT|SINGLE|NONE,..." '
+                                          '(varsayilan 0:NORTK; FIX/RTK aracimizda YOK, yalniz karsilastirma)'),
         DeclareLaunchArgument('seed', default_value='1',
                               description='sensor_model rastgele tohumu: farkli kosu = farkli hata yonu'),
         sim, OpaqueFunction(function=nodes), *evals])

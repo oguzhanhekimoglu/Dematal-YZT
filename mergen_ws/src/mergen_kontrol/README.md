@@ -94,7 +94,7 @@ ros2 launch mergen_davranis davranis_agaci.launch.py sim:=carla
 source ~/Desktop/Dematal-YZT/mergen_ws/install/setup.bash
 ros2 launch cart_sim cart_sim.launch.py world:=$(ros2 pkg prefix cart_sim)/share/cart_sim/worlds/flat.world x:=0 y:=0 z:=0.3 yaw:=0 publish_gt_tf:=false publish_map_tf:=false
 
-# Terminal 2: Lokalizasyon (EKF)
+# Terminal 2: Lokalizasyon (EKF; realistic:=false yalnız IMU/tekeri kusursuz tutar, GPS varsayılanı yine RTK'sız 0:NORTK)
 ros2 launch mergen_localization gazebo_lokalizasyon.launch.py gps:=true realistic:=false
 
 # Terminal 3: Ortak planlama + kontrol (planlayici [duz] + gazebo_adaptor + yol_takip)

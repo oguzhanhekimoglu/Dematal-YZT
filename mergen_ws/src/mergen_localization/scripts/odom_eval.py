@@ -11,27 +11,16 @@ Cikti: <out_dir>/gt_<label>.tum ve <out_dir>/<label>.tum (varsayilan mergen_ws/r
 """
 import math
 import os
+import sys
 import time
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from nav_msgs.msg import Odometry
 
-
-def workspace_results_dir():
-    """<workspace>/results: paketin kurulu oldugu workspace'ten hesaplanir.
-    Repo hangi klasore klonlanirsa klonlansin dogru yere yazar (sabit yol yok)."""
-    try:
-        from ament_index_python.packages import get_package_prefix
-        # <ws>/install/mergen_localization  ->  <ws>
-        ws = os.path.dirname(os.path.dirname(get_package_prefix('mergen_localization')))
-        return os.path.join(ws, 'results')
-    except Exception:  # noqa: BLE001
-        return os.path.join(os.getcwd(), 'results')
-
-
-def yaw_of(q):
-    return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from geo_utils import results_dir, yaw_of  # noqa: E402
 
 
 def wrap(a):
@@ -54,7 +43,7 @@ class OdomEval(Node):
         self.declare_parameter('gt_topic', '/base_pose_ground_truth')
         self.declare_parameter('label', 'est')   # loglarda ve dosya adinda kullanilir
         self.declare_parameter('out_dir', os.path.join(
-            workspace_results_dir(), time.strftime('eval_%Y%m%d_%H%M')))
+            results_dir(), time.strftime('eval_%Y%m%d_%H%M')))
         est_topic = self.get_parameter('estimate_topic').value
         self.label = self.get_parameter('label').value
         self.out_dir = self.get_parameter('out_dir').value
@@ -121,10 +110,15 @@ def main():
     n = OdomEval()
     try:
         rclpy.spin(n)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        n.destroy_node()
+        try:
+            n.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == '__main__':
