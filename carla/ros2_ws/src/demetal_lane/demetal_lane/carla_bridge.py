@@ -26,17 +26,55 @@ import carla
 import cv2
 import numpy as np
 import rclpy
-from geometry_msgs.msg import Point, TransformStamped
+from ackermann_msgs.msg import AckermannDriveStamped
+from geometry_msgs.msg import Point, PoseStamped, TransformStamped
 from builtin_interfaces.msg import Time as TimeMsg
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import Odometry, Path
 from rosgraph_msgs.msg import Clock
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 from std_msgs.msg import Bool, ColorRGBA, Empty, Float32, Float32MultiArray, String
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 from visualization_msgs.msg import Marker, MarkerArray
+
+try:
+    from mergen_kontrol.hiz_pid import HizPID, aci_to_steer as _aci_to_steer
+    _ORTAK_PID_YEDEK = False
+except ImportError:
+    _ORTAK_PID_YEDEK = True
+
+    def _aci_to_steer(aci_rad, max_steer_rad, ters_isaret=False):
+        if max_steer_rad <= 0.0:
+            return 0.0
+        oran = float(aci_rad) / float(max_steer_rad)
+        if ters_isaret:
+            oran = -oran
+        return max(-1.0, min(1.0, oran))
+
+    class HizPID:  # noqa: D101 - mergen_ws source edilmemisse yerlesik PI yedegi
+        def __init__(self, kp=0.25, ki=0.05, kd=0.0, max_throttle=0.6,
+                     max_brake=1.0, integral_sinir=5.0, fren_esigi=0.0):
+            self.kp = float(kp)
+            self.ki = float(ki)
+            self.max_throttle = float(max_throttle)
+            self.max_brake = float(max_brake)
+            self.integral_sinir = float(integral_sinir)
+            self.integral = 0.0
+
+        def sifirla(self):
+            self.integral = 0.0
+
+        def hesapla(self, hedef_hiz, mevcut_hiz, dt):
+            if dt <= 0.0:
+                return 0.0, 0.0
+            hata = float(hedef_hiz) - float(mevcut_hiz)
+            self.integral = max(-self.integral_sinir, min(self.integral_sinir, self.integral + hata * dt))
+            u = self.kp * hata + self.ki * self.integral
+            if u >= 0.0:
+                return min(u, self.max_throttle), 0.0
+            return 0.0, min(-u, self.max_brake)
 
 
 def quat_rpy(roll, pitch, yaw):
@@ -49,7 +87,7 @@ def quat_rpy(roll, pitch, yaw):
 
 
 
-MODLAR = ('dur', 'klavye', 'kumanda', 'waypoint', 'serit', 'hibrit', 'harici')
+MODLAR = ('dur', 'klavye', 'kumanda', 'waypoint', 'serit', 'hibrit', 'harici', 'ortak')
 
 class CarlaBridge(Node):
     def __init__(self):
@@ -71,6 +109,7 @@ class CarlaBridge(Node):
             'steer_smoothing': 0.5,               # 0 = filtre yok
             'speed_kp': 0.25, 'speed_ki': 0.05, 'max_throttle': 0.6,
             'cmd_timeout': 0.7,                   # sn; aşılırsa fren
+            'ortak_cmd_timeout': 0.5,             # sn; /arac/komut gelmezse fren
             'follow_spectator': True,
             'hud': True,                          # sim penceresinin sağ üstüne durum yazısı (follow_spectator ile)
             # senkron/kilit adım: sim dt adımlarla ilerler; her adımdan sonra şerit düğümünün
@@ -107,6 +146,7 @@ class CarlaBridge(Node):
             'pedal_throttle_max': 0.7,            # pedal 120 -> bu gaz
             # RViz
             'rviz': True, 'publish_raw': True, 'map_frame': 'map',
+            'plan_yayinla': False,                # /plan yayini artik mergen_planlama'da; gerekirse true yapilabilir
             # [Demetal-YZT] sim_saati: /clock yayinla, mesajlari SIM saatiyle damgala (duvar saati sim hizi
             # gercek zamandan farkliyken hiz*dt'yi bozar: 0.91x'te %10 fazla yol olculdu). publish_tf: false ->
             # kusursuz map->base_link TF'i yayinlanmaz (bizim EKF yayinlarken: her donusumun tek yayincisi).
@@ -141,6 +181,20 @@ class CarlaBridge(Node):
         self.eski_ayar = None
         self.steer = 0.0
         self.integral = 0.0
+        self.ortak_aci = 0.0
+        self.ortak_hiz = 0.0
+        self.ortak_ivme = 0.0
+        self.ortak_cmd_t = -1e9
+        self.hiz_pid = HizPID(
+            kp=float(self.P['speed_kp']),
+            ki=float(self.P['speed_ki']),
+            max_throttle=float(self.P['max_throttle']),
+        )
+        if _ORTAK_PID_YEDEK:
+            self.get_logger().warn(
+                'mergen_kontrol.hiz_pid import edilemedi — kopru yerlesik PI yedegine dusuyor '
+                '(mergen_ws/install source edilmis mi?)'
+            )
         self.lock = threading.Lock()
         self.actors = []
         self.sensorler = None
@@ -183,7 +237,14 @@ class CarlaBridge(Node):
         self._durum_say = 0
         self.create_subscription(Float32, '/demetal/serit/guven', self.on_guven, 10)
         self.create_subscription(String, '/demetal/surus_ayar', self.on_ayar, 10)
+        self.create_subscription(AckermannDriveStamped, '/arac/komut', self.on_arac_komut, 10)
         self.surus_durum_pub = self.create_publisher(String, '/demetal/surus_durum', 10)
+        self.plan_pub = self.create_publisher(
+            Path,
+            '/plan',
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
+                       reliability=ReliabilityPolicy.RELIABLE),
+        )
         self._mod_yayinla()
         # Şerit kamerasının gerçek iç/dış kalibrasyonu (detector:=osm 3B zemin projeksiyonu için)
         self.kalib_pub = self.create_publisher(
@@ -205,7 +266,7 @@ class CarlaBridge(Node):
 
         try:
             self._baglan()
-            if self.mod in ('waypoint', 'hibrit'):
+            if self.mod in ('waypoint', 'hibrit') or (self.mod == 'ortak' and self.P['plan_yayinla']):
                 self._waypoint_kur()
         except Exception:
             self.temizle()   # senkron mod açıldıysa geri al, oluşan aktörleri sil
@@ -433,8 +494,33 @@ class CarlaBridge(Node):
             time.time() - t0))
         for u in self.wp.uyarilar:
             self.get_logger().warn('WAYPOINT rota: ' + u)
+        self._plan_yayinla()
         if self.P['rviz']:
             self._rota_yayinla()
+
+    def _plan_yayinla(self):
+        """waypoint rotasini CARLA -> ROS (x, -y, -yaw) donusumuyle /plan olarak yayinlar."""
+        if not self.P['plan_yayinla'] or self.wp is None:
+            return
+        now = self.zaman_msg()
+        frame = self.P['map_frame']
+        path = Path()
+        path.header.frame_id = frame
+        path.header.stamp = now
+        for (x, y), yaw_deg in zip(self.wp.xy, self.wp.yaw):
+            ps = PoseStamped()
+            ps.header.frame_id = frame
+            ps.header.stamp = now
+            ps.pose.position.x = float(x)
+            ps.pose.position.y = -float(y)
+            ps.pose.position.z = 0.0
+            qx, qy, qz, qw = quat_rpy(0.0, 0.0, math.radians(-float(yaw_deg)))
+            ps.pose.orientation.x = qx
+            ps.pose.orientation.y = qy
+            ps.pose.orientation.z = qz
+            ps.pose.orientation.w = qw
+            path.poses.append(ps)
+        self.plan_pub.publish(path)
 
     def _waypoint_kontrol(self, hiz):
         """-> (direksiyon derece, hedef hız m/s)"""
@@ -542,6 +628,13 @@ class CarlaBridge(Node):
             self.hedef_aci = float(msg.data)
             self.son_cmd = self.sim_t
 
+    def on_arac_komut(self, msg):
+        with self.lock:
+            self.ortak_aci = float(msg.drive.steering_angle)
+            self.ortak_hiz = max(0.0, float(msg.drive.speed))
+            self.ortak_ivme = float(msg.drive.acceleration)
+            self.ortak_cmd_t = self.sim_t
+
     def on_frame_done(self, msg):
         self.cevap = True
 
@@ -614,6 +707,7 @@ class CarlaBridge(Node):
 
         with self.lock:
             aci_serit, yas = self.hedef_aci, self.sim_t - self.son_cmd
+            ortak_aci, ortak_hiz, ortak_yas = self.ortak_aci, self.ortak_hiz, self.sim_t - self.ortak_cmd_t
         ctrl = carla.VehicleControl()
         v_hedef = None
         aci = aci_serit
@@ -632,6 +726,7 @@ class CarlaBridge(Node):
 
         def fren(guc=1.0):
             self.integral = 0.0
+            self.hiz_pid.sifirla()
             ctrl.throttle, ctrl.brake, ctrl.hand_brake = 0.0, guc, guc >= 1.0 and hiz < 0.1
             ctrl.steer = self.steer
 
@@ -654,6 +749,31 @@ class CarlaBridge(Node):
             kaynak = 'klavye'
         elif mod == 'harici':
             kaynak = 'dış yazılım'
+        elif mod == 'ortak':
+            if ortak_yas > float(P['ortak_cmd_timeout']):
+                fren(1.0)
+                kaynak = 'ortak komutu yok -> fren'
+            else:
+                max_steer_rad = math.radians(float(P['max_steer_deg']))
+                # CARLA steer + sag, REP-103 /arac/komut + sol -> isaret cevir
+                hedef = _aci_to_steer(ortak_aci, max_steer_rad, ters_isaret=True)
+                adim = float(P['max_steer_rate']) * dt
+                self.steer += max(-adim, min(adim, hedef - self.steer))
+                ctrl.steer = self.steer
+                aci = -math.degrees(ortak_aci)
+                v_hedef = max(0.0, float(ortak_hiz))
+                if v_hedef <= 0.0:
+                    self.hiz_pid.sifirla()
+                    ctrl.throttle = 0.0
+                    ctrl.brake = 1.0
+                    ctrl.hand_brake = hiz < 0.1
+                    kaynak = 'ortak (dur)'
+                else:
+                    thr, brk = self.hiz_pid.hesapla(v_hedef, hiz, dt)
+                    ctrl.throttle = thr
+                    ctrl.brake = brk
+                    ctrl.hand_brake = False
+                    kaynak = 'ortak (/arac/komut)'
         elif yas > float(P['cmd_timeout']):
             fren(0.5)
             kaynak = 'şerit komutu yok → fren'
@@ -728,6 +848,11 @@ class CarlaBridge(Node):
                      carla.Color(255, 220, 0) if self.wp.bitti else carla.Color(60, 255, 60))
         elif mod == 'harici':
             durum = ('HARICI (CAN / dis dugum)', carla.Color(80, 200, 255))
+        elif mod == 'ortak':
+            if self.sim_t - self.ortak_cmd_t > float(P['ortak_cmd_timeout']):
+                durum = ('ORTAK  /arac/komut YOK -> fren', carla.Color(255, 160, 0))
+            else:
+                durum = ('ORTAK  /arac/komut (hedef %.1f m/s)' % float(self.ortak_hiz), carla.Color(60, 255, 60))
         elif yas > float(P['cmd_timeout']):
             durum = ('OTONOM  serit komutu YOK -> fren', carla.Color(255, 160, 0))
         else:
@@ -894,6 +1019,12 @@ class CarlaBridge(Node):
         if mod not in MODLAR:
             self.get_logger().warn('bilinmeyen mod istegi: %s' % istek)
             return
+        wp_icin = mod in ('waypoint', 'hibrit') or (mod == 'ortak' and self.P['plan_yayinla'])
+        rota_gerek = wp_icin and (self.wp is None or self.wp.bitti)
+        if mod == self.mod and (not rota or rota == self.P['rota']) and not rota_gerek:
+            # Ayni mod tekrar istendi (davranis agaci 1 Hz tazeler): hicbir sey sifirlama. Yoksa her saniye
+            # PID/komut zamani sifirlanir ve rota yeniden yayinlanir (CARLA testi 06.12: arac rotadan sapti).
+            return
         self.son_hata = ''
         if mod == 'kumanda':
             try:
@@ -902,7 +1033,7 @@ class CarlaBridge(Node):
                 self.son_hata = 'Oyun kumandası bulunamadı: %s' % e
                 self.get_logger().error(self.son_hata)
                 mod = 'dur'
-        if mod in ('waypoint', 'hibrit'):
+        if wp_icin:
             if rota and rota != self.P['rota']:
                 self.P['rota'] = rota
                 self.wp = None
@@ -913,7 +1044,11 @@ class CarlaBridge(Node):
                     self.son_hata = 'Rota kurulamadı: %s' % e
                     self.get_logger().error(self.son_hata)
                     mod = 'dur'
+            elif mod == 'ortak':
+                self._plan_yayinla()
         self.integral = 0.0
+        self.hiz_pid.sifirla()
+        self.ortak_cmd_t = -1e9
         self.son_cmd = -1e9                       # serit modunda eski komutla kalkmasin
         self.mod = mod
         self._mod_yayinla()
@@ -965,6 +1100,8 @@ class CarlaBridge(Node):
         self.vehicle.set_target_angular_velocity(carla.Vector3D())
         self.vehicle.set_transform(self.spawn_tf)
         self.steer = 0.0
+        self.hiz_pid.sifirla()
+        self.ortak_cmd_t = -1e9
         self._mod_yayinla()
         self.get_logger().info('Arac baslangica alindi, mod DUR')
 

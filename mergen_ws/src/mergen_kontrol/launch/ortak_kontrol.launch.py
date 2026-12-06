@@ -1,0 +1,187 @@
+"""Ortak planlama, yol takip ve adaptor baslaticisi (CARLA veya Gazebo).
+
+Ornekler:
+  ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=carla
+  ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=carla geojson:=/yol/rota.geojson
+  ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=gazebo
+"""
+import os
+
+from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def _varsayilan_geojson(sim: str) -> str:
+    if sim == 'gazebo':
+        try:
+            return os.path.join(
+                get_package_share_directory('mergen_localization'),
+                'config',
+                'test_goals_flat.geojson',
+            )
+        except PackageNotFoundError:
+            return ''
+    try:
+        return os.path.join(
+            get_package_share_directory('demetal_lane'),
+            'rotalar',
+            'ucuncutur.geojson',
+        )
+    except PackageNotFoundError:
+        return ''
+
+
+def _varsayilan_graf(sim: str) -> str:
+    if sim != 'carla':
+        return ''
+    try:
+        return os.path.join(
+            get_package_share_directory('mergen_planlama'),
+            'haritalar',
+            'gebze_yol_grafi.json',
+        )
+    except PackageNotFoundError:
+        return ''
+
+
+def _dugum_olustur(context):
+    sim = LaunchConfiguration('sim').perform(context).strip().lower()
+    if sim not in ('carla', 'gazebo'):
+        raise RuntimeError(f"Gecersiz sim argumani: {sim!r} (beklenen: carla | gazebo)")
+
+    use_sim_time = LaunchConfiguration('use_sim_time').perform(context).lower() in ('true', '1')
+    konum_topic = LaunchConfiguration('konum_topic').perform(context).strip()
+    if konum_topic in ('', 'auto'):
+        konum_topic = '/odometry/global'
+
+    dingil_ham = LaunchConfiguration('dingil_m').perform(context).strip()
+    if dingil_ham in ('', 'auto'):
+        dingil_param = 'auto' if sim == 'carla' else 1.60
+    else:
+        dingil_param = float(dingil_ham)
+
+    geojson = LaunchConfiguration('geojson').perform(context).strip()
+    if geojson in ('', 'auto'):
+        geojson = _varsayilan_geojson(sim)
+
+    harita_grafi = LaunchConfiguration('harita_grafi').perform(context).strip()
+    if harita_grafi == 'auto':
+        harita_grafi = _varsayilan_graf(sim)
+
+    uzatma_m = float(LaunchConfiguration('uzatma_m').perform(context))
+    aralik_m = float(LaunchConfiguration('aralik_m').perform(context))
+    varsayilan_hiz = float(LaunchConfiguration('varsayilan_hiz').perform(context))
+    max_steer_rad = float(LaunchConfiguration('max_steer_rad').perform(context))
+    gazebo_hiz_topic = LaunchConfiguration('gazebo_hiz_topic').perform(context).strip()
+
+    dugumler = [
+        Node(
+            package='mergen_planlama',
+            executable='planlayici.py',
+            name='planlayici',
+            output='screen',
+            parameters=[{
+                'use_sim_time': use_sim_time,
+                'geojson': geojson,
+                'harita_grafi': harita_grafi,
+                'uzatma_m': uzatma_m,
+                'aralik_m': aralik_m,
+                'konum_topic': konum_topic,
+            }],
+        ),
+    ]
+
+    if sim == 'gazebo':
+        dugumler.append(
+            Node(
+                package='mergen_kontrol',
+                executable='gazebo_adaptor.py',
+                name='gazebo_adaptor',
+                output='screen',
+                parameters=[{
+                    'use_sim_time': use_sim_time,
+                    'max_steer_rad': max_steer_rad,
+                    'odom_topic': gazebo_hiz_topic,
+                }],
+            )
+        )
+
+    dugumler.append(
+        Node(
+            package='mergen_kontrol',
+            executable='yol_takip.py',
+            name='yol_takip',
+            output='screen',
+            parameters=[{
+                'use_sim_time': use_sim_time,
+                'konum_topic': konum_topic,
+                'dingil_m': dingil_param,
+                'varsayilan_hiz': varsayilan_hiz,
+            }],
+        )
+    )
+    return dugumler
+
+
+def generate_launch_description():
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'sim',
+            default_value='carla',
+            description='Simulator secimi: carla | gazebo',
+        ),
+        DeclareLaunchArgument(
+            'use_sim_time',
+            default_value='true',
+            description='Sim saati (/clock) kullanimi',
+        ),
+        DeclareLaunchArgument(
+            'konum_topic',
+            default_value='/odometry/global',
+            description='Konum Odometry topic (varsayilan her iki simde ve gercek aracta /odometry/global)',
+        ),
+        DeclareLaunchArgument(
+            'dingil_m',
+            default_value='auto',
+            description='Dingil mesafesi m (auto: carla /demetal/arac_olculeri, gazebo 1.60; gercek arac 1.15)',
+        ),
+        DeclareLaunchArgument(
+            'geojson',
+            default_value='auto',
+            description='GEOJSON gorev dosyasi (auto: sim secimine gore varsayilan)',
+        ),
+        DeclareLaunchArgument(
+            'harita_grafi',
+            default_value='auto',
+            description='Yol grafi JSON yolu (auto: carla gebze_yol_grafi.json, gazebo ""; "" = duz planlayici)',
+        ),
+        DeclareLaunchArgument(
+            'uzatma_m',
+            default_value='3.0',
+            description='Planin son hedefin otesine uzatilacagi mesafe (m)',
+        ),
+        DeclareLaunchArgument(
+            'aralik_m',
+            default_value='0.5',
+            description='Duz cizgi siklastirma araligi (m)',
+        ),
+        DeclareLaunchArgument(
+            'varsayilan_hiz',
+            default_value='3.0',
+            description='/karar/komut gelmediginde hedef hiz (m/s)',
+        ),
+        DeclareLaunchArgument(
+            'max_steer_rad',
+            default_value='0.6458',
+            description='Gazebo golf azami on teker acisi (rad)',
+        ),
+        DeclareLaunchArgument(
+            'gazebo_hiz_topic',
+            default_value='/odometry/local',
+            description='gazebo_adaptor hiz olcum topic',
+        ),
+        OpaqueFunction(function=_dugum_olustur),
+    ])

@@ -1,0 +1,95 @@
+# `mergen_planlama` — Simülatör Bağımsız Küresel Yol Planlama Paketi
+
+**Kutu:** Planlama (Küresel rota planlama, ROS 2 Humble).  
+**Amaç:** Küresel planlamayı (`planlayici.py`) CARLA API'sinden ve kontrol katmanından ayırarak çalışma anında CARLA'ya bağlanmadan, hem CARLA yol ağı grafında (`graf`) hem de haritasız/Gazebo ortamlarında (`duz`) EKF'nin `map` çerçevesinde `/plan` (`nav_msgs/Path`) üretmek.
+
+---
+
+## Neden CARLA'sız Çalışıyor?
+
+- Eski yapıda `carla_bridge.py` başlarken veya mod değişirken CARLA sunucusundan `generate_waypoints()` çekip `rota.py` (`networkx` + `carla.Map`) ile `/plan` üretiyordu. Bu, planlamayı CARLA sunucusuna bağımlı yapıyordu ve `/plan` ile EKF'nin `map` çerçevesi birbirinden farklı kalabiliyordu.
+- Yeni yapıda CARLA yol ağı **tek seferde** `araclar/carla_graf_aktar.py` ile düz JSON'a (`haritalar/gebze_yol_grafi.json`) aktarılır.
+- Çalışma anında `planlayici.py` ne CARLA PythonAPI'ye ne de `networkx`'e ihtiyaç duyar; saf Python `heapq` Dijkstra (`graf_planlayici.py`) ile graf dosyasını veya düz çizgi birleştirmeyi (`duz_planlayici.py`) çalıştırır.
+
+---
+
+## Yol Grafını Dışa Aktarma (`carla_graf_aktar.py`)
+
+CARLA sunucusu **açıkken** ve köprü (`carla_bridge`) **kapalıyken** bir kez çalıştırılır:
+
+```bash
+# Terminal 1: CARLA sunucusu (gebze haritası hazır olana kadar bekle)
+~/.venvs/carla/bin/python carla/sim/sim_baslat.py
+
+# Terminal 2: Yol grafını JSON'a aktar (< 10 MB düz JSON)
+~/.venvs/carla/bin/python mergen_ws/src/mergen_planlama/araclar/carla_graf_aktar.py
+```
+
+İsteğe bağlı argümanlar: `--host`, `--port`, `--map gebze`, `--aralik 1.0`, `--xodr <gebze.xodr>`, `--cikti <dosya.json>`.
+
+### Çıktı Biçimi (`gebze_yol_grafi.json`)
+
+| Alan | Tip | Açıklama |
+|---|---|---|
+| `surum` | `int` | Biçim sürümü (`1`) |
+| `harita` | `str` | CARLA harita adı (`gebze`) |
+| `cerceve` | `str` | `"enu"` (CARLA sol-el `y, yaw` dışa aktarımda `x=Doğu, y=Kuzey, yaw=CCW deg` olarak çevrilir) |
+| `aralik_m` | `float` | `generate_waypoints(aralik)` örnekleme aralığı (varsayılan `1.0` m) |
+| `georeference` | `str` | `gebze.xodr` başlığındaki PROJ metni (`+proj=tmerc +lat_0=40.7903314 +lon_0=29.50896659 ...`) |
+| `datum` | `object` | `{"lat": 40.7903314, "lon": 29.50896659}` |
+| `topoloji` | `[[u, v], ...]` | `map.get_topology()` segment başlangıç-bitiş düğüm indeks çiftleri |
+| `dugumler` | `list[dict]` | `id, x, y, yaw, road_id, section_id, lane_id, s, lane_change, is_junction, lane_width, sonraki` |
+
+- `sonraki`: `w.next(aralik)` ile aynı şeritte/kavşakta ulaşılan komşu düğüm indeksleri.
+- Eksik kısa kavşak uçları (`kopru_m = 2.0`, `kopru_yaw = 60°`) ve gerçek harita kopuklukları (`_atlamali`: `atlama_m = 15.0`, `atlama_yaw = 45°`) çalışma anında `GrafPlanlayici` tarafından graf düğümlerinin `x, y, yaw` ve `sonraki` bilgisiyle kurulur.
+
+---
+
+## Çerçeveler ve Koordinat Dönüşümü
+
+```text
+  GEOJSON [boylam, enlem] ──► ll_to_xy (tmerc/ENU) ──┐
+  /odometry/global (map)  ──► map_to_ll -> ll_to_xy ─┼─► GrafPlanlayici.rota() (+uzatma_m)
+  gebze_yol_grafi.json    ──► (x, y, yaw ENU) ───────┘         │
+                                                               ▼
+  /fromLL (tek seferde 3 nokta: datum, +100m D, +100m K) ─► MapDonusumu (ENU -> map) ─► /plan (map)
+```
+
+1. **Ters `tmerc` / ENU eşdeğeri (`geo_donusum.py`):** Harita ~150 m yarıçapında olduğu için `gebze.xodr` içindeki `tmerc` projeksiyonu WGS84 meridyen/dikey eğrilik yarıçapları `(M, N)` ile datum merkezli doğrusal ENU'ya (`mergen_localization/scripts/geo_utils.py` ile aynı formülasyon) milimetre düzeyinde eşdeğerdir ve gidiş-dönüş hatası `< 1e-7 m` (`< 1 cm`) düzeyindedir.
+2. **`navsat_transform` `map` yönü ve `/fromLL` kalibrasyonu:** `dual_ekf.yaml` içinde `yaw_offset: 0.0` tanımlı olsa bile `gps_heading.py` (`mode:=datum`) `/datum` servisine aracın başlangıç ENU yönünü (`theta0`: Gazebo'da `~180°`, CARLA'da `~-139°`) gönderir. Bu nedenle `navsat_transform`'un `map` `+x` ekseni Doğu ile değil, aracın başlangıç yönü `theta0` ile hizalıdır (`map != ENU`). `planlayici.py` her nokta için ayrı servis çağrısı yapmak yerine datum kurulunca (`/odometry/gps` gelince) yalnızca **3 kez** `/fromLL` çağırarak (`datum`, `+100 m Doğu`, `+100 m Kuzey`) 2B `MapDonusumu` matrisini kalibre eder; böylece `theta0` dönüşü, UTM meridyen yakınsaması ve ölçek tek seferde kapsanır.
+3. **`on_uc_ofset_m` yok, `uzatma_m = 3.0` var:** `/plan` noktaları aracın ön ucunu değil yolun izini temsil eder; ön uç ölçümünü davranış ağacı (`mergen_davranis`) yapar. Kontrol katmanı hedefe varılmadan erken durmasın diye plan son hedefin `uzatma_m` (varsayılan `3.0 m`) ötesine uzatılır; durma kararını davranış ağacı verir.
+
+---
+
+## Düğüm Arayüzü (`planlayici.py`)
+
+### Parametreler
+| Parametre | Varsayılan | Açıklama |
+|---|---|---|
+| `geojson` | `""` | GEOJSON görev dosyası (`[boylam, enlem]`; `datum`/`start` hariç tutulur) |
+| `harita_grafi` | `""` | Yol grafı JSON yolu; `""` ise `duz` mod (0,5 m aralıklı düz çizgi) |
+| `uzatma_m` | `3.0` | Planı son hedefin ötesine uzatma mesafesi (m) |
+| `aralik_m` | `0.5` | `duz` mod sıklaştırma ve düz kuyruk uzatma adımı (m) |
+| `konum_topic` | `"/odometry/global"` | Aracın `map` çerçevesindeki güncel konumu |
+
+### Topic ve Servisler
+| Ad | Tip | Yön | Açıklama |
+|---|---|---|---|
+| `/odometry/gps` | `nav_msgs/Odometry` | Girdi | Datum hazır sinyali (gelene kadar bekler ve loglar) |
+| `/odometry/global` | `nav_msgs/Odometry` | Girdi | Başlangıç konumu ve yeniden plan başlangıcı |
+| `/karar/durum` | `std_msgs/String` | Girdi | `gorev_indeksi` yalnız yeniden planlama istendiğinde kullanılır |
+| `/fromLL` | `robot_localization/srv/FromLL` | İstemci | Tek seferlik 3 nokta ENU→`map` kalibrasyonu |
+| `/plan` | `nav_msgs/Path` (`transient_local`) | Çıktı | `map` çerçevesinde küresel rota |
+| `/planlama/durum` | `std_msgs/String` (`transient_local`) | Çıktı | JSON: `kaynak` (`graf`\|`duz`), `uzunluk`, `hedef_sayisi`, `uyarilar` |
+| `/planlama/yeniden_planla` | `std_srvs/Trigger` | Servis | Aracın o anki konumundan kalan hedeflere yeniden plan üretir |
+
+---
+
+## Derleme ve Test
+
+```bash
+cd ~/Desktop/Dematal-YZT/mergen_ws
+source /opt/ros/humble/setup.bash
+colcon build --symlink-install --packages-select mergen_planlama mergen_kontrol mergen_davranis
+python3 -m pytest src/mergen_planlama/test
+```

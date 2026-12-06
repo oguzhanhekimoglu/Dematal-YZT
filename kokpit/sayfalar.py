@@ -54,6 +54,7 @@ SURUS_MODLARI = [
      '(ör. drive_pattern.py, cart_teleop_key.py, CAN emülatörü, kendi kontrolcün) sürer.', ()),
 ]
 MOD_AD = {m[0]: m[1] for m in SURUS_MODLARI}
+MOD_AD['ortak'] = 'Ortak (/arac/komut)'
 CARLA_MOD_IPUCU = {
     'kumanda': 'yalnız CARLA: Beemobs kumanda sürücüsü CARLA köprüsüne bağlıdır.',
     'waypoint': 'yalnız CARLA: Pure Pursuit rota denetleyicisi CARLA köprüsüne bağlıdır.',
@@ -1441,7 +1442,9 @@ class SurusSayfasi(Sayfa):
             self.mod_uzun.setText('Önce Gazebo simülatörünü aç ("Başlarken" sayfası, adım 1).' if gz
                                   else 'Önce aracı aç ("Başlarken" sayfası, adım 2).')
         elif mod:
-            uzun = [m[3] for m in SURUS_MODLARI if m[0] == mod][0]
+            uzun = next((m[3] for m in SURUS_MODLARI if m[0] == mod), '')
+            if not uzun and mod == 'ortak':
+                uzun = 'Ortak kontrol arayüzü (/arac/komut): dış kontrol düğümü (yol_takip) sürer.'
             self.mod_uzun.setText(uzun.replace('\n', '<br>'))
         hata = (k.veri.surus or {}).get('hata') if (kopru and not gz) else ''
         # takildi mi? otonom modda hedef hiz var ama arac 4 s'dir yerinde (ornek: serit algoritmasi

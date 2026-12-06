@@ -58,6 +58,12 @@ Argümanlar: `gui:=false rviz:=false use_lidar:=true use_depth:=false use_front_
 ## Karar ve davranış ağacı (`mergen_davranis` paketi)
 BehaviorTree.CPP v4 tabanlı yarışma karar düğümü (`davranis_agaci`, 10 Hz, Groot2 port 1667) ve sahte algı aracı (`sahte_algi.py`). Ayrıntılar: [`src/mergen_davranis/README.md`](src/mergen_davranis/README.md).
 
+## Ortak kontrol (`mergen_kontrol` paketi)
+Simülatör bağımsız Pure Pursuit (`yol_takip.py`), ortak `HizPID` ve Gazebo adaptörü (`gazebo_adaptor.py`) ile `/odometry/global` üzerinden `/arac/komut` (`ackermann_msgs/AckermannDriveStamped`) sürüşü sağlar; ayrıntılar: [`src/mergen_kontrol/README.md`](src/mergen_kontrol/README.md).
+
+## Küresel planlama (`mergen_planlama` paketi)
+CARLA'dan dışa aktarılan yol grafı (`carla_graf_aktar.py` → `gebze_yol_grafi.json`) veya düz çizgi modu (`duz`) ile çalışma anında CARLA'sız çalışan `planlayici.py`, `/fromLL` kalibrasyonu ile EKF `map` çerçevesinde `/plan` yayınlar; ayrıntılar: [`src/mergen_planlama/README.md`](src/mergen_planlama/README.md).
+
 ## Lokalizasyon (`mergen_localization` paketi)
 | Dosya | Ne yapar |
 |---|---|

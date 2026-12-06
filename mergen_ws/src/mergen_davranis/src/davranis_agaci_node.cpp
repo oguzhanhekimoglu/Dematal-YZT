@@ -73,6 +73,7 @@ int main(int argc, char** argv) {
   dugum->declare_parameter<double>("yaklasma_m", 4.0);
   dugum->declare_parameter<double>("gecme_payi_m", 0.3);
   dugum->declare_parameter<std::string>("surus_modu", "waypoint");
+  dugum->declare_parameter<std::string>("uygulayici", "kopru");
   dugum->declare_parameter<std::string>("rota_adi", "");
   dugum->declare_parameter<std::string>("gorev_turleri", "");
   dugum->declare_parameter<std::string>("varsayilan_gorev_turu", "yolcu");
@@ -81,6 +82,14 @@ int main(int argc, char** argv) {
   dugum->declare_parameter<int>("groot_port", 1667);
 
   std::string agac_dosyasi = dugum->get_parameter("agac_dosyasi").as_string();
+  std::string uygulayici = dugum->get_parameter("uygulayici").as_string();
+  if (uygulayici != "kopru" && uygulayici != "ortak") {
+    RCLCPP_ERROR(dugum->get_logger(),
+                 "Gecersiz uygulayici parametresi: '%s' (beklenen: kopru | ortak)",
+                 uygulayici.c_str());
+    rclcpp::shutdown();
+    return 1;
+  }
   double tick_hz = std::max(1.0, dugum->get_parameter("tick_hz").as_double());
   bool groot_etkin = dugum->get_parameter("groot_etkin").as_bool();
   int groot_port = dugum->get_parameter("groot_port").as_int();
@@ -163,9 +172,9 @@ int main(int argc, char** argv) {
   }
 
   RCLCPP_INFO(dugum->get_logger(),
-              "davranis_agaci hazir: XML=%s | surus_modu=%s | rota_adi=%s | gorev_turleri=%s | "
+              "davranis_agaci hazir: XML=%s | uygulayici=%s | surus_modu=%s | rota_adi=%s | gorev_turleri=%s | "
               "varsayilan_tur=%s | on_uc=%s | baslangic_bekleme=%.1f s | gps_kullan=%s | %.1f Hz",
-              agac_dosyasi.c_str(), dunya_ayarlari.surus_modu.c_str(),
+              agac_dosyasi.c_str(), uygulayici.c_str(), dunya_ayarlari.surus_modu.c_str(),
               dunya_ayarlari.rota_adi.empty() ? "(yok)" : dunya_ayarlari.rota_adi.c_str(),
               dunya_ayarlari.gorev_turleri.empty() ? "(yok)" : dunya_ayarlari.gorev_turleri.c_str(),
               dunya_ayarlari.varsayilan_gorev_turu.c_str(),
@@ -178,6 +187,8 @@ int main(int argc, char** argv) {
   std::thread ros_thread([&yurutucu]() { yurutucu.spin(); });
 
   bool komut_gonderildi = false;
+  bool ortak_mod_gonderildi = false;
+  double son_mod_tazele_s = -1.0;
   std::string son_mod;
   double son_hiz = -1.0;
   std::string son_neden;
@@ -213,24 +224,39 @@ int main(int argc, char** argv) {
     kara_tahta->get(mergen_davranis::anahtar::KOMUT_HIZ, hiz);
     kara_tahta->get(mergen_davranis::anahtar::KOMUT_NEDEN, neden);
 
+    if (uygulayici == "ortak") {
+      bool mod_tazele = !ortak_mod_gonderildi ||
+                        (zaman_s - son_mod_tazele_s) >= 1.0 ||
+                        (zaman_s < son_mod_tazele_s);
+      if (mod_tazele) {
+        std_msgs::msg::String mod_msg;
+        mod_msg.data = "ortak";
+        pub_mod->publish(mod_msg);
+        ortak_mod_gonderildi = true;
+        son_mod_tazele_s = zaman_s;
+      }
+    }
+
     bool degisti = !komut_gonderildi || (mod != son_mod) ||
                    (std::abs(hiz - son_hiz) > 0.05) || (neden != son_neden);
     bool tazele = (zaman_s - son_komut_zamani_s) >= 1.0 || (zaman_s < son_komut_zamani_s);
 
     if (degisti || tazele) {
-      std::string istek_mod = mod;
-      if (!dunya_ayarlari.rota_adi.empty() && (mod == "waypoint" || mod == "hibrit")) {
-        istek_mod += ":" + dunya_ayarlari.rota_adi;
-      }
-      std_msgs::msg::String mod_msg;
-      mod_msg.data = istek_mod;
-      pub_mod->publish(mod_msg);
+      if (uygulayici == "kopru") {
+        std::string istek_mod = mod;
+        if (!dunya_ayarlari.rota_adi.empty() && (mod == "waypoint" || mod == "hibrit")) {
+          istek_mod += ":" + dunya_ayarlari.rota_adi;
+        }
+        std_msgs::msg::String mod_msg;
+        mod_msg.data = istek_mod;
+        pub_mod->publish(mod_msg);
 
-      std::ostringstream ayar_oss;
-      ayar_oss << "{\"hedef_hiz\":" << std::fixed << std::setprecision(2) << hiz << "}";
-      std_msgs::msg::String ayar_msg;
-      ayar_msg.data = ayar_oss.str();
-      pub_ayar->publish(ayar_msg);
+        std::ostringstream ayar_oss;
+        ayar_oss << "{\"hedef_hiz\":" << std::fixed << std::setprecision(2) << hiz << "}";
+        std_msgs::msg::String ayar_msg;
+        ayar_msg.data = ayar_oss.str();
+        pub_ayar->publish(ayar_msg);
+      }
 
       std::ostringstream komut_oss;
       komut_oss << "{\"mod\":\"" << mergen_davranis::jsonMetinKacis(mod)

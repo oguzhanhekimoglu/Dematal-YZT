@@ -53,6 +53,9 @@ def _dugum_olustur(context):
     groot = LaunchConfiguration('groot').perform(context).lower() in ('true', '1')
     groot_port = int(LaunchConfiguration('groot_port').perform(context))
     surus_modu = LaunchConfiguration('surus_modu').perform(context).strip()
+    uygulayici = LaunchConfiguration('uygulayici').perform(context).strip().lower()
+    if uygulayici not in ('kopru', 'ortak'):
+        raise RuntimeError(f"Gecersiz uygulayici argumani: {uygulayici!r} (beklenen: kopru | ortak)")
     rota_adi = LaunchConfiguration('rota_adi').perform(context).strip()
     if rota_adi == 'auto':
         if sim == 'carla' and geojson.endswith('.geojson'):
@@ -77,6 +80,7 @@ def _dugum_olustur(context):
                 'geojson': geojson,
                 'on_uc_ofset_m': on_uc,
                 'surus_modu': surus_modu,
+                'uygulayici': uygulayici,
                 'rota_adi': rota_adi,
                 'gorev_turleri': gorev_turleri,
                 'varsayilan_gorev_turu': varsayilan_gorev_turu,
@@ -113,6 +117,11 @@ def generate_launch_description():
             'surus_modu',
             default_value='waypoint',
             description='Aktif surus modu: waypoint | hibrit',
+        ),
+        DeclareLaunchArgument(
+            'uygulayici',
+            default_value='kopru',
+            description='Komut uygulayicisi: kopru (varsayilan) | ortak (/arac/komut)',
         ),
         DeclareLaunchArgument(
             'rota_adi',

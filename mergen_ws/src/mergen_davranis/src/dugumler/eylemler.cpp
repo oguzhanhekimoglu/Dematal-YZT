@@ -204,10 +204,11 @@ BT::NodeStatus SonucuKaydet::tick() {
   double d_min = karaTahtadanAl(bb, anahtar::HEDEF_EN_YAKIN_M, -1.0);
   double ileri_m = karaTahtadanAl(bb, anahtar::HEDEF_ILERI_MESAFE_M, sonsuzMesafe());
   double durus_mesafe_m = (std::isfinite(son_d) && son_d >= 0.0) ? son_d : d_min;
-  bool tolerans_icinde = std::isfinite(ileri_m)
-                             ? (std::abs(ileri_m) <= tolerans_m)
-                             : (std::isfinite(durus_mesafe_m) && durus_mesafe_m >= 0.0 &&
-                                durus_mesafe_m <= tolerans_m);
+  // Toplam (oklid) mesafe esas: yalniz ileri-geri bakmak yanal sapmayi gizler (CARLA 06.12: 16 m yanda "tolerans icinde"
+  // denmisti). Sartname "1 m gerisinde veya ilerisinde" diyor; yanal belirsiz -> temkinli olan toplam mesafe.
+  bool tolerans_icinde = (std::isfinite(durus_mesafe_m) && durus_mesafe_m >= 0.0)
+                             ? (durus_mesafe_m <= tolerans_m)
+                             : (std::isfinite(ileri_m) && std::abs(ileri_m) <= tolerans_m);
 
   int sayac = karaTahtadanAl(bb, anahtar::SON_GOREV_KAYIT_SAYACI, 0);
   bb->set(anahtar::SON_GOREV_VAR, true);

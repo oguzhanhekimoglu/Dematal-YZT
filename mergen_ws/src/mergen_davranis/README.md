@@ -117,6 +117,7 @@ $$d_{\text{fren}} = \frac{v^2}{2a} + \text{pay}$$
 
 | Parametre | Varsayılan | Açıklama |
 |---|---|---|
+| `uygulayici` | `"kopru"` | `"kopru"`: `/demetal/surus_modu_istek` + `/demetal/surus_ayar` gönderir; `"ortak"`: köprüye yalnız `"ortak"` modu (ilk + 1 Hz) ister, hız/dur kararını `/karar/komut` üzerinden `mergen_kontrol` yürütür. |
 | `gorev_turleri` | `""` | Nokta başına tür eşlemesi (ör. `"gorev_1:yolcu,gorev_2:gecis"`). Verilen noktada en yüksek önceliklidir. |
 | `varsayilan_gorev_turu` | `"yolcu"` | `gorev_turleri` içinde olmayan ve ad/açıklama kuralına uymayan noktaların varsayılan türü (`yolcu` \| `gecis`). |
 | `rota_adi` | `""` (launch `auto`: CARLA'da `ucuncutur`) | Doluysa `/demetal/surus_modu_istek` konusuna `waypoint:<rota>` / `hibrit:<rota>` yazar; boşsa yalnız mod adı gönderilir. |

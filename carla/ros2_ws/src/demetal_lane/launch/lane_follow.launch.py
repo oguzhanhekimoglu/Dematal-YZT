@@ -33,6 +33,8 @@ def generate_launch_description():
         DeclareLaunchArgument('joy_dev', default_value='auto', description='auto | /dev/input/eventN'),
         # [Demetal-YZT] false: kusursuz map->base_link TF yayinlanmaz (bizim EKF calisirken)
         DeclareLaunchArgument('publish_tf', default_value='true'),
+        DeclareLaunchArgument('plan_yayinla', default_value='false',
+                              description='true: koprunun /plan yayinini ac (varsayilan false: mergen_planlama yayinlar)'),
         DeclareLaunchArgument('baslangic_bekleme_s', default_value='0.0', description='waypoint: start bekleme (sim s)'),
         # [Demetal-YZT] Bee1 GNSS: varsayilan Xsens benzeri 1,5 m beyaz gurultu, 4 Hz. Bizim zincir hatayi
         # kendisi ekler (sensor_model NORTK) -> gnss_sigma:=0 gnss_hz:=10
@@ -45,7 +47,8 @@ def generate_launch_description():
         'sensors': L('sensors'), 'lane_camera': L('lane_camera'),
         'control': L('control'), 'joy_dev': L('joy_dev'), 'rota': L('rota'),
         'on_uc_ofset_m': L('on_uc_ofset_m'),
-        'publish_tf': L('publish_tf'), 'baslangic_bekleme_s': L('baslangic_bekleme_s'),
+        'publish_tf': L('publish_tf'), 'plan_yayinla': L('plan_yayinla'),
+        'baslangic_bekleme_s': L('baslangic_bekleme_s'),
         'gnss_sigma': L('gnss_sigma'), 'gnss_hz': L('gnss_hz')}])
     lane = Node(package='demetal_lane', executable='lane_follow', output='screen', parameters=[{
         'detector': L('detector'), 'kp': L('kp'), 'show': L('show'),

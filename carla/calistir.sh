@@ -11,6 +11,10 @@
 # Foxy surumundaki 'env -i' temiz ortamina gerek yok: bu makinede ROS 1 (Noetic) yok.
 BURASI="$(cd "$(dirname "$0")" && pwd)"
 source /opt/ros/humble/setup.bash
+MERGEN_SETUP="$(dirname "$BURASI")/mergen_ws/install/local_setup.bash"
+if [ -f "$MERGEN_SETUP" ]; then
+  source "$MERGEN_SETUP"
+fi
 source "$BURASI/ros2_ws/install/local_setup.bash" || { echo "once derle: cd $BURASI/ros2_ws && colcon build --symlink-install"; exit 1; }
 export PYTHONPATH="$HOME/.venvs/carla/lib/python3.10/site-packages:$PYTHONPATH" PYTHONUNBUFFERED=1
 export LC_NUMERIC=C    # Turkce yerel ayarda ondalik virgul OpenDRIVE ayristirmasini bozar (arkadasin KURULUM_NOTLARI'ndan)
