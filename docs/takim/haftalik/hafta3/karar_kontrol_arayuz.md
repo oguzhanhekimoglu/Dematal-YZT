@@ -30,6 +30,10 @@ Güvenlik kuralı: `/arac/komut` 0,5 s gelmezse adaptör **frenlemeli** (CARLA v
 Sütunlar: kim verir, topic, mesaj, en az sıklık. Zaman damgası (`header.stamp`) **zorunlu**: 1 s'den eski veri yok sayılır ve güvenli
 varsayılana düşülür (ışık "yok", engel "yok" ...).
 
+**Karar (Oğuz, 07.12.2026):** ışık algısı susarsa araç **devam eder** (ışık "yok" sayılır). Bilinen risk: kamera kavşağın önünde
+susarsa araç kırmızıda geçebilir. Neden kabul edildi: algı her takıldığında yolda durmak da puan kaybettirir ve arkadan gelen için
+tehlikelidir. Gerçek algı gelince yeniden bakılacak (seçenek: kavşağa yaklaşırken algı susarsa yavaşla/dur).
+
 ### Lokalizasyon & Global Path — Azra, Enes (Senaryo 1, 2, 5)
 | Topic | Mesaj | Sıklık | Not |
 |---|---|---|---|
@@ -59,9 +63,9 @@ Bugün karar düğümü basit topic'leri dinliyor (sahte algıyla test edildi):
 | `/algi/levha` | `std_msgs/String` | `dur` \| `yaya_gecidi` \| `hiz_sinir_20` \| `hiz_sinir_30` \| `park_yasak` \| `park` \| `durak` \| `girilmez` \| `sola_donulmez` \| `saga_donulmez` \| `yok` |
 | `/algi/levha_mesafe` | `std_msgs/Float32` | m |
 
-PDF "sınıf + güven + konum" istiyor. **Karar bekliyor (Oğuz):** (a) şimdilik bu basit topic'ler + güven eşiğini Bera uygular, ya da
-(b) standart `vision_msgs/Detection3DArray` (sınıf, skor, konum hepsi bir arada; `sudo apt install ros-humble-vision-msgs` gerekir)
-ve küçük bir çevirici düğüm. Öneri: **(b)**, çünkü engel tespiti de aynı mesajı kullanabilir ve bütün algı tek biçimde olur.
+PDF "sınıf + güven + konum" istiyor. **Karar (Oğuz, 07.12.2026): standart `vision_msgs/Detection3DArray`** (sınıf, skor,
+konum bir arada; `sudo apt install ros-humble-vision-msgs`). Neden: engel tespiti de aynı mesajı kullanır, bütün algı tek biçimde
+gelir; ROS 2 araçları (RViz vb.) bu mesajı tanır. Geçişte karar düğümünün önüne küçük bir çevirici düğüm konur.
 
 ### Engel tespiti (stereo) — Bera (Senaryo 1, 2, 4, 5)
 | Topic | Mesaj | Sıklık | Not |
