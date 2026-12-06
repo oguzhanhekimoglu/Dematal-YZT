@@ -83,10 +83,10 @@ Her aşamada tek bir soru cevaplanır; cevaplanmadan sonrakine geçilmez. Komutl
 
 | # | Aşama | Cevaplanan soru | Durum |
 |---|---|---|---|
-| 0 | Kavram | VSLAM ne alır, ne verir, nerede bozulur? (`lokalizasyon-rtabmap.md` okunur, 2 soru) | · |
-| 1 | Veri kontrolü | Sol/sağ aynı damgalı mı, `camera_info` doğru mu (sağda Tx = −fx·0,12 ≈ −31,4), TF var mı, karede kaç nokta var? | · |
+| 0 | Kavram | VSLAM ne alır, ne verir, nerede bozulur? (`lokalizasyon-rtabmap.md` okunur, 2 soru) | ◐ özet anlatıldı, 2 soru cevapsız |
+| 1 | Veri kontrolü | Sol/sağ aynı damgalı mı, `camera_info` doğru mu (sağda Tx = −fx·0,12 ≈ −31,4), TF var mı, karede kaç nokta var? | ✅ 06.12: Tx −31,39, damgalar birebir, TF 0,120 m, ~180 eşleşen nokta |
 | 2 | Kayıt | `ucuncutur`'u bir kez sürüp rosbag al (görüntü + IMU + teker + GNSS + kusursuz konum + TF). Bundan sonra her deneme aynı veriyle yapılır | · |
-| 3 | Yalnız görsel odometri | Kamera tek başına 149 m'de ne kadar kayıyor? Karşılaştırma: teker 16,8 m, yerel EKF 1,16 m. **İlk sim görünümü burada** (VSLAM penceresi + RViz yolları) | · |
+| 3 | Yalnız görsel odometri | Kamera tek başına 149 m'de ne kadar kayıyor? Karşılaştırma: teker 16,8 m, yerel EKF 1,16 m. **İlk sim görünümü burada** (VSLAM penceresi + RViz yolları) | ◐ 06.12 ilk deneme (82 m): son hata 0,13 m (%0,16). Tam tur kaydı ile tekrar |
 | 4 | Haritalama | Parkurun haritası çıkıyor mu, döngü kapanıyor mu? (`rtabmap.db` → arşiv) | · |
 | 5 | Lokalizasyon modu | İkinci turda araç kendini haritada kaç cm hatayla, zamanın yüzde kaçında buluyor? Sonra zorlaştır: farklı hava/saat | · |
 | 6 | EKF'e bağlama | Hedef tuttu mu (< 0,30 m)? `map → odom`'u tek düğüm yayınlar (RTAB-Map `publish_tf: false`) | · |
@@ -100,8 +100,14 @@ Her aşamada tek bir soru cevaplanır; cevaplanmadan sonrakine geçilmez. Komutl
 ## Bekleyen tahmin (Aşama 3)
 
 149 m'lik turda kamera tek başına (GPS'siz, tekersiz) sonunda ne kadar kayar?
-(a) tekerden kötü, > 17 m · (b) teker ile yerel EKF arası, 1–17 m · (c) yerel EKF'ten iyi, < 1 m. Cevap: (bekleniyor)
+(a) tekerden kötü, > 17 m · (b) teker ile yerel EKF arası, 1–17 m · (c) yerel EKF'ten iyi, < 1 m. Cevap: (kullanıcı cevaplamadı). Ölçüm 06.12: **(c)**, 82 m'de 0,13 m (CARLA kusursuz görüntü, iyimser)
 
 ## Günlük
 
 - **05.12.2026:** Plan yazıldı. Kararlar: CARLA, kayıtlar arşivde, şerit takibi gibi canlı pencereler, araç ekranı gereksinimi.
+- **06.12.2026: İlk VSLAM koşusu.** NVIDIA sürücü uyumsuzluğu (yeniden başlatıldı). Aşama 1 veri kontrolü geçti. RTAB-Map stereo (rtabmap_viz ekranı) + köprü `control:=waypoint sensors:=bee1 publish_tf:=false`, ucuncutur.
+  Görsel odometri 82 m'de **ort 0,18 / max 0,37 / son 0,13 m**, yön −0,41°, kayıp 0 kare, ~16 ms/kare. Döngü kapatma yok (rota kendini tekrar etmiyor; 2 aday doğru reddedildi).
+  **Hata ayıklama dersi:** karşılaştırma önce %90, sonra %28 hata gösterdi. VO hatalı değildi; iki yol aynı çerçeveye ve aynı başlangıç anına hizalanmamıştı. Araç: `tools/vslam/vo_karsilastir.py`.
+  Komut (RTAB-Map): `ros2 launch rtabmap_launch rtabmap.launch.py stereo:=true left_image_topic:=/zed2/zed_node/left/image_rect_gray right_image_topic:=/zed2/zed_node/right/image_rect_gray left_camera_info_topic:=/zed2/zed_node/left/camera_info right_camera_info_topic:=/zed2/zed_node/right/camera_info frame_id:=base_link approx_sync:=false use_sim_time:=true qos:=1 odom_topic:=/vo rtabmap_viz:=true rviz:=false database_path:=$HOME/Desktop/Dematal-YZT-arsiv/vslam/<ad>.db args:="-d"`.
+  Köprüyü yeniden başlatırken eski araç dünyada kalıyor (spawn hatası) → CARLA sunucusunu yeniden başlat.
+  Sıradaki: kendi VSLAM ekranı (kamera + noktalar + LOKALİZE/KAYIP + kuşbakışı yollar), tam tur kaydı (Aşama 2), haritalama/lokalizasyon (rota kendini tekrar etmeli ya da ikinci tur).
