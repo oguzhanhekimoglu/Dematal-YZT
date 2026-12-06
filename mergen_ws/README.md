@@ -162,7 +162,7 @@ Regresyon (GPS testi, yaw 2,0): global EKF hizalamalı ort 3,1 cm / max 0,10 m (
 - `[boylam, enlem]` sırası ters girilince `geojson_goals` hatayı yakalıyor ("araca 6251 km uzak → SIRA TERS olabilir").
 
 ### Yaklaşırken anlık sapma: kök neden (27.11.2026, `err_record.py` + `err_analyze.py`)
-Hata tam hızda kaydedilip gövde çerçevesinde zaman serisi olarak incelendi (`results/err_20261127/`).
+Hata tam hızda kaydedilip gövde çerçevesinde zaman serisi olarak incelendi (`results/err_20261127/`, 06.12'de silindi: RTK varsayımlı).
 
 1. **Gecikme değil.** Tahmin(t) en iyi GT(t + 0 ms) ile örtüşüyor; ileri/geri hata hızla orantılı değil. GPS fazına göre (son ölçümden beri geçen süre) hata değişmiyor.
 2. **Sim saati 10 Hz'di.** `gazebo_ros_init` `/clock`'u varsayılan 10 Hz yayınlıyor; EKF'in 50 Hz döngüsü dahil sim saatli tüm zamanlayıcılar 10 Hz'e kilitliydi. `cart_sim/config/gazebo_params.yaml` ile `publish_rate: 100` → EKF artık 50 Hz. (Konum hatasına etkisi küçük; ama kontrolcü testleri için önemli.)
@@ -183,7 +183,7 @@ Hata tam hızda kaydedilip gövde çerçevesinde zaman serisi olarak incelendi (
 
 ### evo ile 5 koşu (27.11.2026, son ayarlar: kd 5000, `/clock` 100 Hz, global yön Q 0,001)
 Koşu: `tools/run_err_test.sh evo_20261127/kosuN` (×5), rapor: `tools/evo_report.sh mergen_ws/results/evo_20261127`.
-Çıktı `results/evo_20261127/evo/`: `ozet.txt`, kosu başına tablolar (`tablo_*.csv`), evo sonuç zip'leri, grafikler (`yorunge_trajectories.png`, `ape_global_map.png`, …). `evo` ayrı virtualenv'de: `~/.venvs/evo` (kurulum `setup/install_ubuntu.sh`'de).
+Çıktı (06.12'de silindi, RTK varsayımlı; git: `b5c841f`) `results/evo_20261127/evo/`: `ozet.txt`, kosu başına tablolar (`tablo_*.csv`), evo sonuç zip'leri, grafikler (`yorunge_trajectories.png`, `ape_global_map.png`, …). `evo` ayrı virtualenv'de: `~/.venvs/evo` (kurulum `setup/install_ubuntu.sh`'de).
 
 | Kaynak | APE RMSE (5 koşu ort ± std) | APE max (en kötü koşu) | RPE 10 m RMSE |
 |---|---|---|---|
@@ -223,7 +223,7 @@ Gerçekçi mod iki gerçek sorunu ortaya çıkardı; ikisi için de gerçek ara�
 - Düzeltmeler kusursuz modda da zincirde (`imu_bias` sapmayı ~0 ölçüyor, gecikme 0); gerileme yok (kontrol koşusu: global APE 0,031 m).
 - Sadece teker gerçekçi modda 15 m: sol–sağ %0,3 yarıçap farkı düzde sahte dönüş üretiyor. Gerçek araçta teker yarıçapları ayrı ayrı kalibre edilmeli (100 m düz yol).
 - `goal_eval.py` hatası düzeltildi: tahmin bazen GT'den 1 ms önce geliyor ve koşunun tamamında eşleşme kayboluyordu ("veri yok"). Artık tahminler GT gelene kadar bekletiliyor.
-- Koşu: `tools/run_err_test.sh <etiket> realistic:=true [gps_schedule:=0:FIX,60:NONE,75:FIX]`. Sonuçlar `results/gercekci_20261127/`.
+- Koşu: `tools/run_err_test.sh <etiket> realistic:=true [gps_schedule:=0:FIX,60:NONE,75:FIX]`. Sonuçlar `results/gercekci_20261127/` (06.12'de silindi, RTK varsayımlı; git: `b5c841f`).
 
 ### CARLA'da lokalizasyon (03.12.2026, Bilişim Vadisi `ucuncutur`, 149 m, gerçekçi sensör)
 Zincir Gazebo ile aynı düğümler: `carla_lokalizasyon.launch.py` + köprü (`carla/calistir.sh ... sensors:=bee1 publish_tf:=false gnss_sigma:=0 gnss_hz:=10 baslangic_bekleme_s:=12`).

@@ -1,6 +1,0 @@
-hedef,gercek_min_m,o_an_tahmini_m,hata_ileri_m,hata_yanal_m,yakinda_max_hata_m,yakinda_max_ileri_m,yakinda_max_yanal_m,yakinda_max_mesafe_m,tahmin_min_m,tahmin_min_aninda_gercek_m
-hedef_1,0.142,0.162,0.047,0.026,0.084,0.064,0.055,0.969,0.143,0.144
-hedef_2,0.383,0.413,0.023,0.027,0.107,0.046,0.097,1.821,0.410,0.385
-hedef_3,0.243,0.264,-0.060,-0.036,0.071,-0.062,-0.035,0.257,0.249,0.244
-hedef_4,0.291,0.320,0.025,-0.027,0.088,-0.013,0.087,4.005,0.320,0.291
-hedef_5,0.216,0.260,0.001,-0.044,0.091,0.045,0.079,1.046,0.237,0.229

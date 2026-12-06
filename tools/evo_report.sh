@@ -1,6 +1,6 @@
 #!/bin/bash
 # evo raporu: <klasor>/kosu*/kayit.csv.gz -> TUM -> APE/RPE (her kosu) + kosular arasi tablo + grafikler.
-# Kullanim:  tools/evo_report.sh mergen_ws/results/evo_20261127
+# Kullanim:  tools/evo_report.sh mergen_ws/results/<klasor>   (ornek evo_20261127 06.12'de silindi)
 # evo ayri bir virtualenv'de (sistem numpy'ini bozmasin):  ~/.venvs/evo  (kurulum: setup/install_ubuntu.sh)
 #   APE  = mutlak konum hatasi (her an, GT'ye gore)
 #   RPE  = 10 m'lik parca basina goreli hata (kayma hizi)
