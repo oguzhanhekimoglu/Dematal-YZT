@@ -35,7 +35,8 @@ DunyaDurumu::DunyaDurumu(rclcpp::Node* dugum, const Ayarlar& ayarlar)
     : dugum_(dugum),
       ayarlar_(ayarlar),
       lok_takibi_(LokalizasyonTakibi::Ayarlar{ayarlar_.baslangic_bekleme_s, ayarlar_.gps_kullan}),
-      hedef_takibi_(HedefTakibi::Ayarlar{ayarlar_.yaklasma_m, ayarlar_.gecme_payi_m}),
+      hedef_takibi_(HedefTakibi::Ayarlar{ayarlar_.yaklasma_m, ayarlar_.gecme_payi_m,
+                                         ayarlar_.gecis_yanal_sinir_m, ayarlar_.kacirma_ileri_esigi_m}),
       gorev_turleri_haritasi_(gorevTurleriAyristir(ayarlar_.gorev_turleri)),
       varsayilan_gorev_turu_(gorevTuruNormallestir(ayarlar_.varsayilan_gorev_turu, "yolcu")) {
   const OnUcAyari on_uc = onUcParametreAyristir(ayarlar_.on_uc_ofset_m, ayarlar_.varsayilan_on_uc_ofset_m);
@@ -72,6 +73,19 @@ DunyaDurumu::DunyaDurumu(rclcpp::Node* dugum, const Ayarlar& ayarlar)
   sub_plan_ = dugum_->create_subscription<nav_msgs::msg::Path>(
       "/plan", goals_qos,
       [this](const nav_msgs::msg::Path::SharedPtr msg) { onPlan(msg); });
+
+  const std::string algi_onek = (kucukHarf(ayarlar_.algi_kaynagi) == "gt") ? "/algi/gt" : "/algi";
+  sub_isiklar_ = dugum_->create_subscription<vision_msgs::msg::Detection3DArray>(
+      algi_onek + "/isiklar", 10,
+      [this](const vision_msgs::msg::Detection3DArray::SharedPtr msg) { onIsiklar(msg); });
+
+  sub_levhalar_ = dugum_->create_subscription<vision_msgs::msg::Detection3DArray>(
+      algi_onek + "/levhalar", 10,
+      [this](const vision_msgs::msg::Detection3DArray::SharedPtr msg) { onLevhalar(msg); });
+
+  sub_engeller_ = dugum_->create_subscription<vision_msgs::msg::Detection3DArray>(
+      algi_onek + "/engeller", 10,
+      [this](const vision_msgs::msg::Detection3DArray::SharedPtr msg) { onEngeller(msg); });
 
   sub_levha_ = dugum_->create_subscription<std_msgs::msg::String>(
       "/algi/levha", 10,
@@ -306,6 +320,36 @@ void DunyaDurumu::onPlan(const nav_msgs::msg::Path::SharedPtr msg) {
               plan_surum_, plan_noktalari_.size());
 }
 
+void DunyaDurumu::onIsiklar(const vision_msgs::msg::Detection3DArray::SharedPtr msg) {
+  if (mesajDamgaSaniye(msg->header) < 0.0) {
+    RCLCPP_WARN_THROTTLE(dugum_->get_logger(), *dugum_->get_clock(), 5000,
+                         "isiklar Detection3DArray header.stamp bos (0); yok sayiliyor");
+    return;
+  }
+  std::lock_guard<std::mutex> kilit(mutex_);
+  son_isiklar_msg_ = msg;
+}
+
+void DunyaDurumu::onLevhalar(const vision_msgs::msg::Detection3DArray::SharedPtr msg) {
+  if (mesajDamgaSaniye(msg->header) < 0.0) {
+    RCLCPP_WARN_THROTTLE(dugum_->get_logger(), *dugum_->get_clock(), 5000,
+                         "levhalar Detection3DArray header.stamp bos (0); yok sayiliyor");
+    return;
+  }
+  std::lock_guard<std::mutex> kilit(mutex_);
+  son_levhalar_msg_ = msg;
+}
+
+void DunyaDurumu::onEngeller(const vision_msgs::msg::Detection3DArray::SharedPtr msg) {
+  if (mesajDamgaSaniye(msg->header) < 0.0) {
+    RCLCPP_WARN_THROTTLE(dugum_->get_logger(), *dugum_->get_clock(), 5000,
+                         "engeller Detection3DArray header.stamp bos (0); yok sayiliyor");
+    return;
+  }
+  std::lock_guard<std::mutex> kilit(mutex_);
+  son_engeller_msg_ = msg;
+}
+
 void DunyaDurumu::onLevha(const std_msgs::msg::String::SharedPtr msg) {
   double t = dugum_->now().seconds();
   std::lock_guard<std::mutex> kilit(mutex_);
@@ -525,7 +569,14 @@ void DunyaDurumu::karaTahtayiGuncelle(const BT::Blackboard::Ptr& kara_tahta, dou
   kara_tahta->set(anahtar::HIZ_MS, hiz);
   kara_tahta->set(anahtar::KOPRU_MOD, kopru_taze ? kopru_mod_ : std::string("yok"));
 
-  // 2) Algi (zaman asimi kontrolu ile)
+  // 2) Algi (vision_msgs oncelikli, zaman asimi kontrolu ile; eski basit topicler yedek)
+  AlgiEsikAyarlari algi_ayar;
+  algi_ayar.min_score = ayarlar_.algi_min_score;
+  algi_ayar.isik_yanal_sinir_m = ayarlar_.algi_yanal_sinir_m;
+  algi_ayar.levha_yanal_sinir_m = ayarlar_.levha_yanal_sinir_m;
+  algi_ayar.engel_yanal_sinir_m = ayarlar_.algi_yanal_sinir_m;
+  algi_ayar.zaman_asimi_s = ayarlar_.algi_zaman_asimi_s;
+
   bool levha_taze = tazeMi(levha_alindi_, levha_zamani_s_, ayarlar_.algi_zaman_asimi_s, sim_zaman_s);
   bool levha_m_taze = tazeMi(levha_mesafe_alindi_, levha_mesafe_zamani_s_,
                              ayarlar_.algi_zaman_asimi_s, sim_zaman_s);
@@ -533,11 +584,55 @@ void DunyaDurumu::karaTahtayiGuncelle(const BT::Blackboard::Ptr& kara_tahta, dou
   bool engel_taze = tazeMi(engel_alindi_, engel_zamani_s_, ayarlar_.algi_zaman_asimi_s, sim_zaman_s);
   bool yaya_taze = tazeMi(yaya_alindi_, yaya_zamani_s_, ayarlar_.algi_zaman_asimi_s, sim_zaman_s);
 
-  kara_tahta->set(anahtar::LEVHA, levha_taze ? levha_ : std::string("yok"));
-  kara_tahta->set(anahtar::LEVHA_MESAFE_M, (levha_taze && levha_m_taze) ? levha_mesafe_m_ : sonsuzMesafe());
-  kara_tahta->set(anahtar::ISIK, isik_taze ? isik_ : std::string("yok"));
-  kara_tahta->set(anahtar::ENGEL_MESAFE_M, engel_taze ? engel_mesafe_m_ : sonsuzMesafe());
-  kara_tahta->set(anahtar::YAYA_VAR, yaya_taze ? yaya_var_ : false);
+  std::string aktif_levha = levha_taze ? levha_ : std::string("yok");
+  double aktif_levha_mesafe = (levha_taze && levha_m_taze) ? levha_mesafe_m_ : sonsuzMesafe();
+  if (son_levhalar_msg_) {
+    const auto lv = levhaTespitiSec(*son_levhalar_msg_, aktif_on_uc_m_, algi_ayar, sim_zaman_s);
+    if (lv.taze) {
+      aktif_levha = lv.gecerli ? lv.levha : std::string("yok");
+      aktif_levha_mesafe = lv.gecerli ? lv.mesafe_m : sonsuzMesafe();
+    }
+  }
+
+  std::string aktif_isik = isik_taze ? isik_ : std::string("yok");
+  double aktif_isik_mesafe = sonsuzMesafe();
+  if (son_isiklar_msg_) {
+    const auto is = isikTespitiSec(*son_isiklar_msg_, aktif_on_uc_m_, algi_ayar, sim_zaman_s);
+    if (is.taze) {
+      aktif_isik = is.gecerli ? is.isik : std::string("yok");
+      aktif_isik_mesafe = is.gecerli ? is.mesafe_m : sonsuzMesafe();
+    }
+  }
+
+  double aktif_engel_mesafe = engel_taze ? engel_mesafe_m_ : sonsuzMesafe();
+  double aktif_statik_mesafe = aktif_engel_mesafe;
+  bool aktif_dinamik_var = false;
+  std::string aktif_dinamik_tur = "yok";
+  double aktif_dinamik_mesafe = sonsuzMesafe();
+  bool aktif_yaya_var = yaya_taze ? yaya_var_ : false;
+  if (son_engeller_msg_) {
+    const auto en = engelTespitiSec(*son_engeller_msg_, aktif_on_uc_m_, algi_ayar, sim_zaman_s);
+    if (en.taze) {
+      aktif_engel_mesafe = en.en_yakin_mesafe_m;
+      aktif_statik_mesafe = en.statik_mesafe_m;
+      aktif_dinamik_var = en.dinamik_var;
+      aktif_dinamik_tur = en.dinamik_tur;
+      aktif_dinamik_mesafe = en.dinamik_mesafe_m;
+      aktif_yaya_var = false;
+    }
+  }
+
+  kara_tahta->set(anahtar::LEVHA, aktif_levha);
+  kara_tahta->set(anahtar::LEVHA_MESAFE_M, aktif_levha_mesafe);
+  kara_tahta->set(anahtar::ISIK, aktif_isik);
+  kara_tahta->set(anahtar::ISIK_MESAFE_M, aktif_isik_mesafe);
+  kara_tahta->set(anahtar::ENGEL_MESAFE_M, aktif_engel_mesafe);
+  kara_tahta->set(anahtar::STATIK_ENGEL_MESAFE_M, aktif_statik_mesafe);
+  kara_tahta->set(anahtar::DINAMIK_ENGEL_VAR, aktif_dinamik_var);
+  kara_tahta->set(anahtar::DINAMIK_ENGEL_TUR, aktif_dinamik_tur);
+  kara_tahta->set(anahtar::DINAMIK_ENGEL_MESAFE_M, aktif_dinamik_mesafe);
+  kara_tahta->set(anahtar::YAYA_VAR, aktif_yaya_var);
+  kara_tahta->set(anahtar::SON_YESIL_KALKIS_S, yesil_olcer_.sonKalkisS());
 
   // 3) Gorevler ve front_tip mesafeleri
   int gorev_idx = 0;
@@ -584,8 +679,9 @@ void DunyaDurumu::karaTahtayiGuncelle(const BT::Blackboard::Ptr& kara_tahta, dou
 
   const bool izlenebilir =
       (lok.lok_asama == "hazir") && hedefler_hazir && konum_taze && takip_konum_hazir;
+  const bool kacirma_etkin = hedefler_hazir && (gorev_idx < toplam);
   auto iz = hedef_takibi_.guncelle(takip_indeksi, takip_adi, izlenebilir,
-                                   on_x, on_y, aktif_odom.yaw, takip_x, takip_y);
+                                   on_x, on_y, aktif_odom.yaw, takip_x, takip_y, kacirma_etkin);
 
   std::vector<GorevBilgisi> tum_hedefler = gorev_listesi_;
   if (park_var_) tum_hedefler.push_back(park_noktasi_);
@@ -600,8 +696,12 @@ void DunyaDurumu::karaTahtayiGuncelle(const BT::Blackboard::Ptr& kara_tahta, dou
   kara_tahta->set(anahtar::PARK_MESAFE_M, park_mesafe);
   kara_tahta->set(anahtar::GOREV_NOKTALARI, tum_hedefler);
   kara_tahta->set(anahtar::HEDEF_GECILDI, iz.gecildi);
+  kara_tahta->set(anahtar::HEDEF_KACIRILDI, iz.kacirildi);
   kara_tahta->set(anahtar::HEDEF_EN_YAKIN_M, iz.en_yakin_m);
   kara_tahta->set(anahtar::HEDEF_ILERI_MESAFE_M, iz.ileri_mesafe_m);
+  kara_tahta->set(anahtar::HEDEF_YANAL_MESAFE_M, iz.yanal_mesafe_m);
+  kara_tahta->set(anahtar::YANAL_SINIR_M, ayarlar_.yanal_sinir_m);
+  kara_tahta->set(anahtar::GECIS_YANAL_SINIR_M, ayarlar_.gecis_yanal_sinir_m);
 
   // 4) Plan ve yeniden planlama durumlari
   kara_tahta->set(anahtar::PLAN_HAZIR, plan_hazir_);
@@ -621,6 +721,34 @@ void DunyaDurumu::karaTahtayiGuncelle(const BT::Blackboard::Ptr& kara_tahta, dou
   kara_tahta->set(anahtar::SON_YENIDEN_PLAN_MESAJ, son_yeniden_plan_mesaj_);
 }
 
+void DunyaDurumu::yesilKalkisGuncelle(const BT::Blackboard::Ptr& kara_tahta, double sim_zaman_s) {
+  if (!kara_tahta) return;
+  std::string isik = "yok";
+  std::string mod = "dur";
+  double komut_hiz = 0.0;
+  std::string neden;
+  double hiz = 0.0;
+  kara_tahta->get(anahtar::ISIK, isik);
+  kara_tahta->get(anahtar::KOMUT_MOD, mod);
+  kara_tahta->get(anahtar::KOMUT_HIZ, komut_hiz);
+  kara_tahta->get(anahtar::KOMUT_NEDEN, neden);
+  kara_tahta->get(anahtar::HIZ_MS, hiz);
+
+  const auto durum = yesil_olcer_.guncelle(sim_zaman_s, isik, mod, komut_hiz, neden, hiz);
+  kara_tahta->set(anahtar::SON_YESIL_KALKIS_S, durum.son_kalkis_s);
+  if (durum.olcum_tamam) {
+    if (durum.son_kalkis_s <= 5.0) {
+      RCLCPP_INFO(dugum_->get_logger(),
+                  "Yesil isikta kalkis suresi: komut=%.2f s | hareket=%.2f s (<= 5.0 s hedefi saglandi)",
+                  durum.son_komut_gecikme_s, durum.son_kalkis_s);
+    } else {
+      RCLCPP_WARN(dugum_->get_logger(),
+                  "Yesil isikta kalkis suresi YAVAS: komut=%.2f s | hareket=%.2f s (> 5.0 s)",
+                  durum.son_komut_gecikme_s, durum.son_kalkis_s);
+    }
+  }
+}
+
 void DunyaDurumu::sonGorevGunlugeYaz(const BT::Blackboard::Ptr& kara_tahta) {
   if (!kara_tahta) return;
   int sayac = 0;
@@ -629,20 +757,34 @@ void DunyaDurumu::sonGorevGunlugeYaz(const BT::Blackboard::Ptr& kara_tahta) {
   son_kaydedilen_gorev_sayaci_ = sayac;
 
   std::string ad = "yok";
+  std::string durum = "tamamlandi";
   double durus_m = -1.0;
   double ileri_m = sonsuzMesafe();
+  double yanal_m = 0.0;
   bool tolerans_icinde = false;
   double en_yakin_m = -1.0;
+  int puan = 0;
   static_cast<void>(kara_tahta->get(anahtar::SON_GOREV_ADI, ad));
+  static_cast<void>(kara_tahta->get(anahtar::SON_GOREV_DURUM, durum));
   static_cast<void>(kara_tahta->get(anahtar::SON_GOREV_DURUS_MESAFE_M, durus_m));
   static_cast<void>(kara_tahta->get(anahtar::SON_GOREV_ILERI_MESAFE_M, ileri_m));
+  static_cast<void>(kara_tahta->get(anahtar::SON_GOREV_YANAL_MESAFE_M, yanal_m));
   static_cast<void>(kara_tahta->get(anahtar::SON_GOREV_TOLERANS_ICINDE, tolerans_icinde));
   static_cast<void>(kara_tahta->get(anahtar::HEDEF_EN_YAKIN_M, en_yakin_m));
+  static_cast<void>(kara_tahta->get(anahtar::SON_GOREV_PUAN, puan));
 
-  RCLCPP_INFO(dugum_->get_logger(),
-              "Gorev tamamlandi: ad=%s | durus_mesafe=%.2f m | ileri_mesafe_m=%.2f m | "
-              "en_yakin=%.2f m | tolerans_icinde=%s",
-              ad.c_str(), durus_m, ileri_m, en_yakin_m, tolerans_icinde ? "true" : "false");
+  if (durum == "kacirildi") {
+    RCLCPP_WARN(dugum_->get_logger(),
+                "Gorev kacirildi (yandan gecildi, atlandi, puan=0): ad=%s | mesafe=%.2f m | "
+                "ileri=%.2f m | yanal=%.2f m",
+                ad.c_str(), durus_m, ileri_m, yanal_m);
+  } else {
+    RCLCPP_INFO(dugum_->get_logger(),
+                "Gorev tamamlandi: ad=%s | durus_mesafe=%.2f m | ileri=%.2f m | yanal=%.2f m | "
+                "en_yakin=%.2f m | tolerans_icinde=%s | puan=%d",
+                ad.c_str(), durus_m, ileri_m, yanal_m, en_yakin_m,
+                tolerans_icinde ? "true" : "false", puan);
+  }
 }
 
 std::string DunyaDurumu::ozetJsonOlustur(const BT::Blackboard::Ptr& kara_tahta,
@@ -716,13 +858,21 @@ std::string DunyaDurumu::ozetJsonOlustur(const BT::Blackboard::Ptr& kara_tahta,
   oss << ",\"mevcut_gorev\":\"" << jsonMetinKacis(metinAl(anahtar::MEVCUT_GOREV_ADI, "yok")) << "\"";
   oss << ",\"hedef_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::MEVCUT_GOREV_MESAFE_M, -1.0));
   oss << ",\"hedef_gecildi\":" << (mantikAl(anahtar::HEDEF_GECILDI, false) ? "true" : "false");
+  oss << ",\"hedef_kacirildi\":" << (mantikAl(anahtar::HEDEF_KACIRILDI, false) ? "true" : "false");
   oss << ",\"hedef_en_yakin_m\":"; jsonSayi(oss, sayiAl(anahtar::HEDEF_EN_YAKIN_M, -1.0));
   oss << ",\"hedef_ileri_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::HEDEF_ILERI_MESAFE_M, sonsuzMesafe()));
+  oss << ",\"hedef_yanal_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::HEDEF_YANAL_MESAFE_M, sonsuzMesafe()));
   oss << ",\"park_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::PARK_MESAFE_M, -1.0));
   oss << ",\"levha\":\"" << jsonMetinKacis(metinAl(anahtar::LEVHA, "yok")) << "\"";
   oss << ",\"levha_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::LEVHA_MESAFE_M, sonsuzMesafe()));
   oss << ",\"isik\":\"" << jsonMetinKacis(metinAl(anahtar::ISIK, "yok")) << "\"";
+  oss << ",\"isik_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::ISIK_MESAFE_M, sonsuzMesafe()));
+  oss << ",\"son_yesil_kalkis_s\":"; jsonSayi(oss, sayiAl(anahtar::SON_YESIL_KALKIS_S, -1.0));
   oss << ",\"engel_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::ENGEL_MESAFE_M, sonsuzMesafe()));
+  oss << ",\"dinamik_engel_var\":" << (mantikAl(anahtar::DINAMIK_ENGEL_VAR, false) ? "true" : "false");
+  oss << ",\"dinamik_engel_tur\":\"" << jsonMetinKacis(metinAl(anahtar::DINAMIK_ENGEL_TUR, "yok")) << "\"";
+  oss << ",\"dinamik_engel_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::DINAMIK_ENGEL_MESAFE_M, sonsuzMesafe()));
+  oss << ",\"statik_engel_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::STATIK_ENGEL_MESAFE_M, sonsuzMesafe()));
   oss << ",\"yaya_var\":" << (mantikAl(anahtar::YAYA_VAR, false) ? "true" : "false");
   oss << ",\"kopru_mod\":\"" << jsonMetinKacis(metinAl(anahtar::KOPRU_MOD, "yok")) << "\"";
   oss << ",\"plan_yanal_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::PLAN_YANAL_MESAFE_M, -1.0));
@@ -746,10 +896,13 @@ std::string DunyaDurumu::ozetJsonOlustur(const BT::Blackboard::Ptr& kara_tahta,
   oss << ",\"son_gorev_sonucu\":";
   if (mantikAl(anahtar::SON_GOREV_VAR, false)) {
     oss << "{\"ad\":\"" << jsonMetinKacis(metinAl(anahtar::SON_GOREV_ADI, "yok")) << "\"";
+    oss << ",\"durum\":\"" << jsonMetinKacis(metinAl(anahtar::SON_GOREV_DURUM, "tamamlandi")) << "\"";
     oss << ",\"durus_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::SON_GOREV_DURUS_MESAFE_M, -1.0));
     oss << ",\"ileri_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::SON_GOREV_ILERI_MESAFE_M, sonsuzMesafe()));
+    oss << ",\"yanal_mesafe_m\":"; jsonSayi(oss, sayiAl(anahtar::SON_GOREV_YANAL_MESAFE_M, 0.0));
     oss << ",\"tolerans_icinde\":"
-        << (mantikAl(anahtar::SON_GOREV_TOLERANS_ICINDE, false) ? "true" : "false") << "}";
+        << (mantikAl(anahtar::SON_GOREV_TOLERANS_ICINDE, false) ? "true" : "false");
+    oss << ",\"puan\":" << tamAl(anahtar::SON_GOREV_PUAN, 0) << "}";
   } else {
     oss << "null";
   }

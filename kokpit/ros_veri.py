@@ -21,9 +21,15 @@ from nav_msgs.msg import Odometry, Path
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
+from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import CompressedImage, Image
-from std_msgs.msg import Bool, Empty, Float32, Float32MultiArray, String
+from std_msgs.msg import Empty, Float32, Float32MultiArray, String
 from visualization_msgs.msg import Marker, MarkerArray
+
+try:
+    from vision_msgs.msg import Detection3D, Detection3DArray, ObjectHypothesisWithPose
+except ImportError:
+    Detection3D = Detection3DArray = ObjectHypothesisWithPose = None
 
 try:
     from cart_sim_msgs.msg import CartControl
@@ -131,10 +137,17 @@ class Veri:
         self.karar = {}                     # /karar/durum JSON ozeti
         self.sahte_algi = {
             'isik': 'yok',
+            'isik_mesafe': 12.0,
+            'isik_y': 0.0,
             'levha': 'yok',
-            'levha_mesafe': math.inf,
+            'levha_mesafe': 5.0,
+            'levha_y': 0.0,
+            'engel_tur': 'statik',
             'engel_mesafe': math.inf,
+            'engel_y': 0.0,
             'yaya': False,
+            'yaya_mesafe': 4.0,
+            'yaya_y': 0.0,
         }
         self.sahte_algi_etkin = False
 
@@ -218,6 +231,11 @@ class KokpitDugumu(Node):
             S(OdomInfo, '/rtabmap/odom_info', self.on_odom_info, 10)
             S(Info, '/rtabmap/info', self.on_info, 10)
         S(String, '/karar/durum', self.on_karar, 10)
+        S(String, '/demetal/arac_olculeri', self.on_arac_olculeri, kalici)
+        S(Clock, '/clock', self.on_clock, hizli)
+        self._on_uc_m = 2.10
+        self._son_clock_msg = None
+        self._son_clock_wall = 0.0
         self.mod_pub = self.create_publisher(String, '/demetal/surus_modu_istek', 10)
         self.klavye_pub = self.create_publisher(Float32MultiArray, '/demetal/klavye', 10)
         self.sifirla_pub = self.create_publisher(Empty, '/demetal/arac_sifirla', 10)
@@ -225,11 +243,12 @@ class KokpitDugumu(Node):
         self.kontrol_kaynak_pub = self.create_publisher(String, '/kontrol/kaynak', 10)
         self.kontrol_ayar_pub = self.create_publisher(String, '/kontrol/ayar', 10)
         self.cart_pub = self.create_publisher(CartControl, '/cart', 10) if CartControl is not None else None
-        self.algi_isik_pub = self.create_publisher(String, '/algi/isik', 10)
-        self.algi_levha_pub = self.create_publisher(String, '/algi/levha', 10)
-        self.algi_levha_m_pub = self.create_publisher(Float32, '/algi/levha_mesafe', 10)
-        self.algi_engel_pub = self.create_publisher(Float32, '/algi/engel_mesafe', 10)
-        self.algi_yaya_pub = self.create_publisher(Bool, '/algi/yaya', 10)
+        if Detection3DArray is not None:
+            self.algi_isiklar_pub = self.create_publisher(Detection3DArray, '/algi/isiklar', 10)
+            self.algi_levhalar_pub = self.create_publisher(Detection3DArray, '/algi/levhalar', 10)
+            self.algi_engeller_pub = self.create_publisher(Detection3DArray, '/algi/engeller', 10)
+        else:
+            self.algi_isiklar_pub = self.algi_levhalar_pub = self.algi_engeller_pub = None
         self._algi_timer = self.create_timer(0.2, self._algi_dongusu)
         self.tf = None
         if tf2_ros is not None:
@@ -268,13 +287,75 @@ class KokpitDugumu(Node):
         m.shift_gears = CartControl.REVERSE if geri else CartControl.FORWARD
         self.cart_pub.publish(m)
 
+    def _algi_damga(self):
+        if self._son_clock_msg is not None and (time.time() - self._son_clock_wall) < 2.0:
+            return self._son_clock_msg
+        return self.get_clock().now().to_msg()
+
+    @staticmethod
+    def _det3d(class_id, x, y, z, boyut, stamp, det_id):
+        det = Detection3D()
+        det.header.frame_id = 'base_link'
+        det.header.stamp = stamp
+        det.id = str(det_id)
+        hyp = ObjectHypothesisWithPose()
+        hyp.hypothesis.class_id = str(class_id)
+        hyp.hypothesis.score = 1.0
+        hyp.pose.pose.position.x = float(x)
+        hyp.pose.pose.position.y = float(y)
+        hyp.pose.pose.position.z = float(z)
+        hyp.pose.pose.orientation.w = 1.0
+        det.results.append(hyp)
+        det.bbox.center.position.x = float(x)
+        det.bbox.center.position.y = float(y)
+        det.bbox.center.position.z = float(z)
+        det.bbox.center.orientation.w = 1.0
+        det.bbox.size.x = float(boyut[0])
+        det.bbox.size.y = float(boyut[1])
+        det.bbox.size.z = float(boyut[2])
+        return det
+
     def _algi_gonder(self, d):
-        self.algi_isik_pub.publish(String(data=str(d['isik'])))
-        self.algi_levha_pub.publish(String(data=str(d['levha'])))
-        lm = math.inf if d['levha'] == 'yok' else float(d['levha_mesafe'])
-        self.algi_levha_m_pub.publish(Float32(data=lm))
-        self.algi_engel_pub.publish(Float32(data=float(d['engel_mesafe'])))
-        self.algi_yaya_pub.publish(Bool(data=bool(d['yaya'])))
+        if Detection3DArray is None or self.algi_isiklar_pub is None:
+            return
+        stamp = self._algi_damga()
+        on_uc = self._on_uc_m
+
+        isik_arr = Detection3DArray()
+        isik_arr.header.frame_id = 'base_link'
+        isik_arr.header.stamp = stamp
+        if d['isik'] != 'yok' and math.isfinite(float(d.get('isik_mesafe', 12.0))):
+            ix = on_uc + float(d.get('isik_mesafe', 12.0))
+            iy = float(d.get('isik_y', 0.0))
+            isik_arr.detections.append(self._det3d(d['isik'], ix, iy, 0.5, (0.4, 0.4, 0.8), stamp, 'kokpit_isik'))
+        self.algi_isiklar_pub.publish(isik_arr)
+
+        levha_arr = Detection3DArray()
+        levha_arr.header.frame_id = 'base_link'
+        levha_arr.header.stamp = stamp
+        if d['levha'] != 'yok' and math.isfinite(float(d.get('levha_mesafe', math.inf))):
+            lx = on_uc + float(d['levha_mesafe'])
+            ly = float(d.get('levha_y', 0.0))
+            levha_arr.detections.append(self._det3d(d['levha'], lx, ly, 1.2, (0.6, 0.1, 0.8), stamp, 'kokpit_levha'))
+        self.algi_levhalar_pub.publish(levha_arr)
+
+        engel_arr = Detection3DArray()
+        engel_arr.header.frame_id = 'base_link'
+        engel_arr.header.stamp = stamp
+        boyut_map = {'statik': (0.8, 0.8, 1.0), 'arac': (4.0, 1.8, 1.5),
+                     'yaya': (0.6, 0.6, 1.7), 'bilinmeyen': (1.0, 1.0, 1.0)}
+        if math.isfinite(float(d.get('engel_mesafe', math.inf))):
+            etur = str(d.get('engel_tur', 'statik'))
+            eb = boyut_map.get(etur, (0.8, 0.8, 1.0))
+            ex = on_uc + float(d['engel_mesafe']) + 0.5 * eb[0]
+            ey = float(d.get('engel_y', 0.0))
+            engel_arr.detections.append(self._det3d(etur, ex, ey, 0.5 * eb[2], eb, stamp, 'kokpit_engel'))
+        if d.get('yaya'):
+            yb = boyut_map['yaya']
+            yx = on_uc + float(d.get('yaya_mesafe', 4.0)) + 0.5 * yb[0]
+            yy = float(d.get('yaya_y', 0.0))
+            engel_arr.detections.append(self._det3d('yaya', yx, yy, 0.5 * yb[2], yb, stamp, 'kokpit_yaya'))
+        self.algi_engeller_pub.publish(engel_arr)
 
     def _algi_dongusu(self):
         with self.v.lock:
@@ -301,10 +382,17 @@ class KokpitDugumu(Node):
         with self.v.lock:
             self.v.sahte_algi.update({
                 'isik': 'yok',
+                'isik_mesafe': 12.0,
+                'isik_y': 0.0,
                 'levha': 'yok',
-                'levha_mesafe': math.inf,
+                'levha_mesafe': 5.0,
+                'levha_y': 0.0,
+                'engel_tur': 'statik',
                 'engel_mesafe': math.inf,
+                'engel_y': 0.0,
                 'yaya': False,
+                'yaya_mesafe': 4.0,
+                'yaya_y': 0.0,
             })
             self.v.sahte_algi_etkin = False
             d = dict(self.v.sahte_algi)
@@ -313,6 +401,20 @@ class KokpitDugumu(Node):
     # ------------------------------------------------------------ geri cagirimlar
     def _isaret(self, k):
         self.v.son[k] = time.time()
+
+    def on_clock(self, m):
+        if m.clock.sec > 0 or m.clock.nanosec > 0:
+            self._son_clock_msg = m.clock
+            self._son_clock_wall = time.time()
+
+    def on_arac_olculeri(self, m):
+        try:
+            d = json.loads(m.data)
+            val = float(d.get('on_uc_m', 0.0))
+            if val > 0.0:
+                self._on_uc_m = val
+        except (ValueError, TypeError):
+            pass
 
     def on_karar(self, m):
         try:

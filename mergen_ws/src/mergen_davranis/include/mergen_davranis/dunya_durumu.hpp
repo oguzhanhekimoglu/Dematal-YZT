@@ -9,12 +9,14 @@
 #include <std_msgs/msg/float32.hpp>
 #include <std_msgs/msg/string.hpp>
 #include <std_srvs/srv/trigger.hpp>
+#include <vision_msgs/msg/detection3_d_array.hpp>
 
 #include <map>
 #include <mutex>
 #include <string>
 #include <vector>
 
+#include "mergen_davranis/algi_isleyici.hpp"
 #include "mergen_davranis/arac_olculeri.hpp"
 #include "mergen_davranis/gorev_turu.hpp"
 #include "mergen_davranis/hedef_takibi.hpp"
@@ -42,6 +44,13 @@ class DunyaDurumu {
     bool gps_kullan = true;
     double yaklasma_m = 4.0;
     double gecme_payi_m = 0.3;
+    double yanal_sinir_m = 1.75;
+    double gecis_yanal_sinir_m = 5.0;
+    double kacirma_ileri_esigi_m = 2.0;
+    std::string algi_kaynagi = "gercek";  // "gercek" (/algi/*) | "gt" (/algi/gt/*)
+    double algi_min_score = 0.5;
+    double algi_yanal_sinir_m = 1.75;
+    double levha_yanal_sinir_m = 3.5;
   };
 
   DunyaDurumu(rclcpp::Node* dugum, const Ayarlar& ayarlar);
@@ -49,6 +58,9 @@ class DunyaDurumu {
   // Ana dongude her tick oncesi cagrilir; taze verileri ve hesaplanan
   // front_tip/hedef mesafelerini kara tahtaya aktarir.
   void karaTahtayiGuncelle(const BT::Blackboard::Ptr& kara_tahta, double sim_zaman_s);
+
+  // Tick sonrasinda yesil isik kalkis suresini olcer ve loglar.
+  void yesilKalkisGuncelle(const BT::Blackboard::Ptr& kara_tahta, double sim_zaman_s);
 
   // Asenkron /planlama/yeniden_planla ve /planlama/yasak geri cagrilarini kara tahtaya yazar.
   void karaTahtayaGeriCagrilariYaz(const BT::Blackboard::Ptr& kara_tahta);
@@ -73,6 +85,9 @@ class DunyaDurumu {
   void onOdomGps(const nav_msgs::msg::Odometry::SharedPtr msg);
   void onGoals(const geometry_msgs::msg::PoseArray::SharedPtr msg);
   void onPlan(const nav_msgs::msg::Path::SharedPtr msg);
+  void onIsiklar(const vision_msgs::msg::Detection3DArray::SharedPtr msg);
+  void onLevhalar(const vision_msgs::msg::Detection3DArray::SharedPtr msg);
+  void onEngeller(const vision_msgs::msg::Detection3DArray::SharedPtr msg);
   void onLevha(const std_msgs::msg::String::SharedPtr msg);
   void onLevhaMesafe(const std_msgs::msg::Float32::SharedPtr msg);
   void onIsik(const std_msgs::msg::String::SharedPtr msg);
@@ -106,7 +121,12 @@ class DunyaDurumu {
   bool park_var_ = false;
   bool goals_alindi_ = false;
 
-  // Algi durumlari
+  // Algi durumlari (vision_msgs oncelikli, eski basit topicler geriye donuk uyum icin)
+  vision_msgs::msg::Detection3DArray::SharedPtr son_isiklar_msg_;
+  vision_msgs::msg::Detection3DArray::SharedPtr son_levhalar_msg_;
+  vision_msgs::msg::Detection3DArray::SharedPtr son_engeller_msg_;
+  YesilKalkisOlcer yesil_olcer_;
+
   bool levha_alindi_ = false;
   double levha_zamani_s_ = -1.0;
   std::string levha_ = "yok";
@@ -155,6 +175,9 @@ class DunyaDurumu {
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_gps_;
   rclcpp::Subscription<geometry_msgs::msg::PoseArray>::SharedPtr sub_goals_;
   rclcpp::Subscription<nav_msgs::msg::Path>::SharedPtr sub_plan_;
+  rclcpp::Subscription<vision_msgs::msg::Detection3DArray>::SharedPtr sub_isiklar_;
+  rclcpp::Subscription<vision_msgs::msg::Detection3DArray>::SharedPtr sub_levhalar_;
+  rclcpp::Subscription<vision_msgs::msg::Detection3DArray>::SharedPtr sub_engeller_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_levha_;
   rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr sub_levha_mesafe_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_isik_;

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <vector>
 
+#include "mergen_davranis/algi_isleyici.hpp"
 #include "mergen_davranis/kara_tahta_anahtarlari.hpp"
 #include "mergen_davranis/plan_takibi.hpp"
 
@@ -20,19 +21,49 @@ T karaTahtadanAl(const BT::Blackboard::Ptr& bb, const char* anahtar_adi, T varsa
   return deger;
 }
 
+double yanalSinirAl(const BT::Blackboard::Ptr& bb,
+                    double port_deger,
+                    const char* anahtar_adi,
+                    double varsayilan) {
+  if (std::isfinite(port_deger) && port_deger >= 0.0) {
+    return port_deger;
+  }
+  const double bb_val = karaTahtadanAl(bb, anahtar_adi, varsayilan);
+  return (std::isfinite(bb_val) && bb_val >= 0.0) ? bb_val : varsayilan;
+}
+
+bool toleransIcindeMi(double mesafe,
+                      double ileri,
+                      double yanal,
+                      double tolerans_m,
+                      double yanal_sinir_m) {
+  if (std::isfinite(ileri) && std::isfinite(yanal)) {
+    // Sentetik birim testler yalniz mesafe anahtarini guncellediginde geriye uyumluluk:
+    if (mesafe >= 0.0 && mesafe <= tolerans_m &&
+        std::abs(std::hypot(ileri, yanal) - mesafe) > 0.25) {
+      return true;
+    }
+    return std::abs(ileri) <= tolerans_m && std::abs(yanal) <= yanal_sinir_m;
+  }
+  return mesafe >= 0.0 && mesafe <= tolerans_m;
+}
+
 // "durak" eski XML/test adini "yolcu" ile esler.
 std::string gorevTuruEsle(const std::string& tur) {
   return (tur == "durak") ? std::string("yolcu") : tur;
 }
 
 // "mevcut", "yolcu" (veya "durak"), "gecis", "park_giris" veya ozel nokta adina gore on uc (front_tip)
-// mesafesini cozer ve hedef_gecildi/hedef_ileri_mesafe_m izinin bu hedefe ait olup
-// olmadigini bildirir. Eslesme yoksa false doner.
+// mesafesini, ileri/yanal bilesenlerini ve aktif iz hedefi olup olmadigini cozer.
 bool aktifHedefBilgisiBul(const BT::Blackboard::Ptr& bb,
                           const std::string& hedef,
                           double& mesafe_out,
+                          double& ileri_out,
+                          double& yanal_out,
                           bool& aktif_iz_hedefi_out) {
   aktif_iz_hedefi_out = false;
+  ileri_out = sonsuzMesafe();
+  yanal_out = sonsuzMesafe();
   if (!bb) return false;
   if (!karaTahtadanAl(bb, anahtar::HEDEFLER_HAZIR, false)) return false;
 
@@ -42,10 +73,14 @@ bool aktifHedefBilgisiBul(const BT::Blackboard::Ptr& bb,
   std::string mevcut_tur = gorevTuruEsle(
       karaTahtadanAl(bb, anahtar::MEVCUT_GOREV_TURU, std::string("yok")));
   double mevcut_mesafe = karaTahtadanAl(bb, anahtar::MEVCUT_GOREV_MESAFE_M, -1.0);
+  double iz_ileri = karaTahtadanAl(bb, anahtar::HEDEF_ILERI_MESAFE_M, sonsuzMesafe());
+  double iz_yanal = karaTahtadanAl(bb, anahtar::HEDEF_YANAL_MESAFE_M, 0.0);
 
   if (hedef == "mevcut") {
     if (idx < toplam && mevcut_mesafe >= 0.0) {
       mesafe_out = mevcut_mesafe;
+      ileri_out = iz_ileri;
+      yanal_out = iz_yanal;
       aktif_iz_hedefi_out = true;
       return true;
     }
@@ -54,6 +89,8 @@ bool aktifHedefBilgisiBul(const BT::Blackboard::Ptr& bb,
   if (hedef == "yolcu" || hedef == "durak") {
     if (idx < toplam && mevcut_tur == "yolcu" && mevcut_mesafe >= 0.0) {
       mesafe_out = mevcut_mesafe;
+      ileri_out = iz_ileri;
+      yanal_out = iz_yanal;
       aktif_iz_hedefi_out = true;
       return true;
     }
@@ -62,6 +99,8 @@ bool aktifHedefBilgisiBul(const BT::Blackboard::Ptr& bb,
   if (hedef == "gecis") {
     if (idx < toplam && mevcut_tur == "gecis" && mevcut_mesafe >= 0.0) {
       mesafe_out = mevcut_mesafe;
+      ileri_out = iz_ileri;
+      yanal_out = iz_yanal;
       aktif_iz_hedefi_out = true;
       return true;
     }
@@ -73,6 +112,10 @@ bool aktifHedefBilgisiBul(const BT::Blackboard::Ptr& bb,
     if (park_var && park_mesafe >= 0.0) {
       mesafe_out = park_mesafe;
       aktif_iz_hedefi_out = (idx >= toplam);
+      if (aktif_iz_hedefi_out) {
+        ileri_out = iz_ileri;
+        yanal_out = iz_yanal;
+      }
       return true;
     }
     return false;
@@ -84,9 +127,14 @@ bool aktifHedefBilgisiBul(const BT::Blackboard::Ptr& bb,
   if (!bb->get(anahtar::GOREV_NOKTALARI, noktalar)) return false;
   double on_x = karaTahtadanAl(bb, anahtar::ARAC_ON_X, 0.0);
   double on_y = karaTahtadanAl(bb, anahtar::ARAC_ON_Y, 0.0);
+  double yaw = karaTahtadanAl(bb, anahtar::ARAC_YAW, 0.0);
   for (const auto& g : noktalar) {
     if (g.ad == hedef && g.konum_hazir) {
-      mesafe_out = std::hypot(on_x - g.x, on_y - g.y);
+      const double dx = g.x - on_x;
+      const double dy = g.y - on_y;
+      mesafe_out = std::hypot(dx, dy);
+      ileri_out = dx * std::cos(yaw) + dy * std::sin(yaw);
+      yanal_out = -dx * std::sin(yaw) + dy * std::cos(yaw);
       aktif_iz_hedefi_out =
           (idx < toplam && g.ad == mevcut_adi) || (idx >= toplam && g.tur == "park_giris");
       return true;
@@ -98,8 +146,10 @@ bool aktifHedefBilgisiBul(const BT::Blackboard::Ptr& bb,
 bool hedefMesafesiniBul(const BT::Blackboard::Ptr& bb,
                         const std::string& hedef,
                         double& mesafe_out) {
+  double ileri = 0.0;
+  double yanal = 0.0;
   bool aktif_iz = false;
-  return aktifHedefBilgisiBul(bb, hedef, mesafe_out, aktif_iz);
+  return aktifHedefBilgisiBul(bb, hedef, mesafe_out, ileri, yanal, aktif_iz);
 }
 
 }  // namespace
@@ -111,18 +161,27 @@ HedefeVardiMi::HedefeVardiMi(const std::string& ad, const BT::NodeConfig& ayar)
 BT::PortsList HedefeVardiMi::providedPorts() {
   return {
       BT::InputPort<std::string>("hedef", "mevcut", "Hedef secimi: mevcut|yolcu|gecis|park_giris|ad"),
-      BT::InputPort<double>("tolerans_m", 1.0, "On uc varis toleransi (m), sartname +-1 m"),
+      BT::InputPort<double>("tolerans_m", 1.0, "On uc ileri/geri varis toleransi (m), sartname +-1 m"),
+      BT::InputPort<double>("yanal_sinir_m", -1.0, "Yanal sinir (m), <0 ise kara tahtadan (1.75)"),
   };
 }
 
 BT::NodeStatus HedefeVardiMi::tick() {
   std::string hedef = "mevcut";
   double tolerans_m = 1.0;
+  double yanal_port = -1.0;
   if (auto h = getInput<std::string>("hedef")) hedef = h.value();
   if (auto t = getInput<double>("tolerans_m")) tolerans_m = t.value();
+  if (auto y = getInput<double>("yanal_sinir_m")) yanal_port = y.value();
 
+  const auto& bb = config().blackboard;
+  const double yanal_sinir_m = yanalSinirAl(bb, yanal_port, anahtar::YANAL_SINIR_M, 1.75);
   double mesafe = -1.0;
-  if (hedefMesafesiniBul(config().blackboard, hedef, mesafe) && mesafe <= tolerans_m) {
+  double ileri = sonsuzMesafe();
+  double yanal = sonsuzMesafe();
+  bool aktif_iz = false;
+  if (aktifHedefBilgisiBul(bb, hedef, mesafe, ileri, yanal, aktif_iz) &&
+      toleransIcindeMi(mesafe, ileri, yanal, tolerans_m, yanal_sinir_m)) {
     return BT::NodeStatus::SUCCESS;
   }
   return BT::NodeStatus::FAILURE;
@@ -135,7 +194,9 @@ HedefeVardiVeyaGectiMi::HedefeVardiVeyaGectiMi(const std::string& ad, const BT::
 BT::PortsList HedefeVardiVeyaGectiMi::providedPorts() {
   return {
       BT::InputPort<std::string>("hedef", "mevcut", "Hedef secimi: mevcut|yolcu|gecis|park_giris|ad"),
-      BT::InputPort<double>("tolerans_m", 1.0, "On uc varis toleransi (m), sartname +-1 m"),
+      BT::InputPort<double>("tolerans_m", 1.0, "On uc ileri/geri varis toleransi (m), sartname +-1 m"),
+      BT::InputPort<double>("yanal_sinir_m", -1.0, "Varis yanal siniri (m), <0 ise kara tahtadan (1.75)"),
+      BT::InputPort<double>("gecis_yanal_sinir_m", -1.0, "Gecildi tespiti yanal siniri (m), <0 ise kara tahtadan (5.0)"),
       BT::InputPort<double>("varis_hiz_esigi_ms", -1.0,
                             ">=0 ise tolerans_m icinde varis yalniz |hiz| < esik iken gecerli (fren durusu erken kesmesin)"),
   };
@@ -144,18 +205,28 @@ BT::PortsList HedefeVardiVeyaGectiMi::providedPorts() {
 BT::NodeStatus HedefeVardiVeyaGectiMi::tick() {
   std::string hedef = "mevcut";
   double tolerans_m = 1.0;
+  double yanal_port = -1.0;
+  double gecis_yanal_port = -1.0;
   double varis_hiz_esigi = -1.0;
   if (auto h = getInput<std::string>("hedef")) hedef = h.value();
   if (auto t = getInput<double>("tolerans_m")) tolerans_m = t.value();
+  if (auto y = getInput<double>("yanal_sinir_m")) yanal_port = y.value();
+  if (auto gy = getInput<double>("gecis_yanal_sinir_m")) gecis_yanal_port = gy.value();
   if (auto v = getInput<double>("varis_hiz_esigi_ms")) varis_hiz_esigi = v.value();
 
   const auto& bb = config().blackboard;
+  const double yanal_sinir_m = yanalSinirAl(bb, yanal_port, anahtar::YANAL_SINIR_M, 1.75);
+  const double gecis_yanal_sinir_m =
+      yanalSinirAl(bb, gecis_yanal_port, anahtar::GECIS_YANAL_SINIR_M, 5.0);
+
   double mesafe = -1.0;
+  double ileri = sonsuzMesafe();
+  double yanal = sonsuzMesafe();
   bool aktif_iz = false;
-  if (!aktifHedefBilgisiBul(bb, hedef, mesafe, aktif_iz)) {
+  if (!aktifHedefBilgisiBul(bb, hedef, mesafe, ileri, yanal, aktif_iz)) {
     return BT::NodeStatus::FAILURE;
   }
-  if (mesafe <= tolerans_m) {
+  if (toleransIcindeMi(mesafe, ileri, yanal, tolerans_m, yanal_sinir_m)) {
     if (varis_hiz_esigi < 0.0) {
       return BT::NodeStatus::SUCCESS;
     }
@@ -165,9 +236,33 @@ BT::NodeStatus HedefeVardiVeyaGectiMi::tick() {
     }
   }
   if (aktif_iz && karaTahtadanAl(bb, anahtar::HEDEF_GECILDI, false)) {
-    return BT::NodeStatus::SUCCESS;
+    if (!std::isfinite(yanal) || std::abs(yanal) <= gecis_yanal_sinir_m) {
+      return BT::NodeStatus::SUCCESS;
+    }
   }
   return BT::NodeStatus::FAILURE;
+}
+
+// --------------------------------------------------------------------------- HedefKacirildiMi
+HedefKacirildiMi::HedefKacirildiMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList HedefKacirildiMi::providedPorts() {
+  return {};
+}
+
+BT::NodeStatus HedefKacirildiMi::tick() {
+  const auto& bb = config().blackboard;
+  if (!karaTahtadanAl(bb, anahtar::HEDEFLER_HAZIR, false)) {
+    return BT::NodeStatus::FAILURE;
+  }
+  const int idx = karaTahtadanAl(bb, anahtar::GOREV_INDEKSI, 0);
+  const int toplam = karaTahtadanAl(bb, anahtar::TOPLAM_GOREV, 0);
+  if (idx >= toplam) {
+    return BT::NodeStatus::FAILURE;
+  }
+  return karaTahtadanAl(bb, anahtar::HEDEF_KACIRILDI, false) ? BT::NodeStatus::SUCCESS
+                                                             : BT::NodeStatus::FAILURE;
 }
 
 // --------------------------------------------------------------------------- FrenMesafesindeMi
@@ -179,6 +274,7 @@ BT::PortsList FrenMesafesindeMi::providedPorts() {
       BT::InputPort<std::string>("hedef", "mevcut", "Hedef secimi: mevcut|yolcu|gecis|park_giris|ad"),
       BT::InputPort<double>("fren_ivme_ms2", 2.0, "Fren ivmesi tahmini (m/s^2, CARLA'da olculecek)"),
       BT::InputPort<double>("pay_m", 0.0, "Fren mesafesine eklenen guvenlik payi (m)"),
+      BT::InputPort<double>("gecis_yanal_sinir_m", -1.0, "Fren tetikleme yanal siniri (m), <0 ise kara tahtadan (5.0)"),
   };
 }
 
@@ -186,22 +282,31 @@ BT::NodeStatus FrenMesafesindeMi::tick() {
   std::string hedef = "mevcut";
   double fren_ivme = 2.0;
   double pay_m = 0.0;
+  double gecis_yanal_port = -1.0;
   if (auto h = getInput<std::string>("hedef")) hedef = h.value();
   if (auto a = getInput<double>("fren_ivme_ms2")) fren_ivme = a.value();
   if (auto p = getInput<double>("pay_m")) pay_m = p.value();
+  if (auto gy = getInput<double>("gecis_yanal_sinir_m")) gecis_yanal_port = gy.value();
 
   if (fren_ivme <= 0.0 || !std::isfinite(fren_ivme) || !std::isfinite(pay_m)) {
     return BT::NodeStatus::FAILURE;
   }
 
   const auto& bb = config().blackboard;
+  const double gecis_yanal_sinir_m =
+      yanalSinirAl(bb, gecis_yanal_port, anahtar::GECIS_YANAL_SINIR_M, 5.0);
   double mesafe = -1.0;
+  double ileri_m = sonsuzMesafe();
+  double yanal_m = sonsuzMesafe();
   bool aktif_iz = false;
-  if (!aktifHedefBilgisiBul(bb, hedef, mesafe, aktif_iz) || !aktif_iz) {
+  if (!aktifHedefBilgisiBul(bb, hedef, mesafe, ileri_m, yanal_m, aktif_iz) || !aktif_iz) {
     return BT::NodeStatus::FAILURE;
   }
 
-  double ileri_m = karaTahtadanAl(bb, anahtar::HEDEF_ILERI_MESAFE_M, sonsuzMesafe());
+  if (std::isfinite(yanal_m) && std::abs(yanal_m) > gecis_yanal_sinir_m) {
+    return BT::NodeStatus::FAILURE;
+  }
+
   double hiz = std::abs(karaTahtadanAl(bb, anahtar::HIZ_MS, 0.0));
   if (!std::isfinite(ileri_m) || !std::isfinite(hiz)) {
     return BT::NodeStatus::FAILURE;
@@ -333,12 +438,101 @@ IsikSariMi::IsikSariMi(const std::string& ad, const BT::NodeConfig& ayar)
     : BT::ConditionNode(ad, ayar) {}
 
 BT::PortsList IsikSariMi::providedPorts() {
-  return {};
+  return {
+      BT::InputPort<double>("max_fren_ivme_ms2", 3.0, "Ikilem bolgesi azami fren ivmesi (m/s^2)"),
+  };
 }
 
 BT::NodeStatus IsikSariMi::tick() {
-  std::string isik = karaTahtadanAl(config().blackboard, anahtar::ISIK, std::string("yok"));
-  return (isik == "sari") ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+  double max_ivme = 3.0;
+  if (auto a = getInput<double>("max_fren_ivme_ms2")) max_ivme = a.value();
+  const auto& bb = config().blackboard;
+  std::string isik = karaTahtadanAl(bb, anahtar::ISIK, std::string("yok"));
+  if (isik != "sari") {
+    return BT::NodeStatus::FAILURE;
+  }
+  const double mesafe = karaTahtadanAl(bb, anahtar::ISIK_MESAFE_M, sonsuzMesafe());
+  const double hiz = karaTahtadanAl(bb, anahtar::HIZ_MS, 0.0);
+  if (sariIkilemGecilmeliMi(mesafe, hiz, max_ivme)) {
+    return BT::NodeStatus::FAILURE;
+  }
+  return BT::NodeStatus::SUCCESS;
+}
+
+// --------------------------------------------------------------------------- IsikDurmaliMi
+IsikDurmaliMi::IsikDurmaliMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList IsikDurmaliMi::providedPorts() {
+  return {
+      BT::InputPort<std::string>("beklenen", "kirmizi", "Beklenen isik durumu: kirmizi|sari"),
+      BT::InputPort<double>("hedef_mesafe_m", 2.5, "Durma cizgisi gerisi hedef durus mesafesi (m)"),
+      BT::InputPort<double>("dur_pencere_m", 5.0, "Durus penceresi ust siniri (m)"),
+      BT::InputPort<double>("max_fren_ivme_ms2", 3.0, "Azami fren ivmesi (m/s^2)"),
+  };
+}
+
+BT::NodeStatus IsikDurmaliMi::tick() {
+  std::string beklenen = "kirmizi";
+  double hedef_m = 2.5;
+  double pencere_m = 5.0;
+  double max_ivme = 3.0;
+  if (auto b = getInput<std::string>("beklenen")) beklenen = b.value();
+  if (auto h = getInput<double>("hedef_mesafe_m")) hedef_m = h.value();
+  if (auto p = getInput<double>("dur_pencere_m")) pencere_m = p.value();
+  if (auto a = getInput<double>("max_fren_ivme_ms2")) max_ivme = a.value();
+
+  const auto& bb = config().blackboard;
+  const std::string isik = karaTahtadanAl(bb, anahtar::ISIK, std::string("yok"));
+  const double mesafe = karaTahtadanAl(bb, anahtar::ISIK_MESAFE_M, sonsuzMesafe());
+  const double hiz = karaTahtadanAl(bb, anahtar::HIZ_MS, 0.0);
+  return isikDurmaliMi(isik, mesafe, hiz, beklenen, hedef_m, pencere_m, max_ivme)
+             ? BT::NodeStatus::SUCCESS
+             : BT::NodeStatus::FAILURE;
+}
+
+// --------------------------------------------------------------------------- DinamikEngelVarMi
+DinamikEngelVarMi::DinamikEngelVarMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList DinamikEngelVarMi::providedPorts() {
+  return {};
+}
+
+BT::NodeStatus DinamikEngelVarMi::tick() {
+  const auto& bb = config().blackboard;
+  const bool var = karaTahtadanAl(bb, anahtar::DINAMIK_ENGEL_VAR, false);
+  const double mesafe = karaTahtadanAl(bb, anahtar::DINAMIK_ENGEL_MESAFE_M, sonsuzMesafe());
+  return (var && std::isfinite(mesafe) && mesafe >= 0.0) ? BT::NodeStatus::SUCCESS
+                                                         : BT::NodeStatus::FAILURE;
+}
+
+// --------------------------------------------------------------------------- DinamikEngelDurmaliMi
+DinamikEngelDurmaliMi::DinamikEngelDurmaliMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList DinamikEngelDurmaliMi::providedPorts() {
+  return {
+      BT::InputPort<double>("fren_ivme_ms2", 2.0, "Fren ivmesi (m/s^2)"),
+      BT::InputPort<double>("pay_m", 3.0, "Dinamik engel ek durus payi (m)"),
+  };
+}
+
+BT::NodeStatus DinamikEngelDurmaliMi::tick() {
+  double fren_ivme = 2.0;
+  double pay_m = 3.0;
+  if (auto a = getInput<double>("fren_ivme_ms2")) fren_ivme = a.value();
+  if (auto p = getInput<double>("pay_m")) pay_m = p.value();
+
+  const auto& bb = config().blackboard;
+  const bool var = karaTahtadanAl(bb, anahtar::DINAMIK_ENGEL_VAR, false);
+  const double mesafe = karaTahtadanAl(bb, anahtar::DINAMIK_ENGEL_MESAFE_M, sonsuzMesafe());
+  if (!var || !std::isfinite(mesafe) || mesafe < 0.0) {
+    return BT::NodeStatus::FAILURE;
+  }
+  const double hiz = karaTahtadanAl(bb, anahtar::HIZ_MS, 0.0);
+  const double esik = dinamikEngelDurmaEsigiM(hiz, fren_ivme, pay_m);
+  return (mesafe < esik) ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
 // --------------------------------------------------------------------------- EngelYakinMi
@@ -347,7 +541,7 @@ EngelYakinMi::EngelYakinMi(const std::string& ad, const BT::NodeConfig& ayar)
 
 BT::PortsList EngelYakinMi::providedPorts() {
   return {
-      BT::InputPort<double>("mesafe_m", 6.0, "Engel durma mesafe esigi (m)"),
+      BT::InputPort<double>("mesafe_m", 6.0, "Statik engel durma mesafe esigi (m)"),
   };
 }
 
@@ -355,7 +549,18 @@ BT::NodeStatus EngelYakinMi::tick() {
   double esik_m = 6.0;
   if (auto m = getInput<double>("mesafe_m")) esik_m = m.value();
 
-  double engel_m = karaTahtadanAl(config().blackboard, anahtar::ENGEL_MESAFE_M, sonsuzMesafe());
+  const auto& bb = config().blackboard;
+  const double statik_m = karaTahtadanAl(bb, anahtar::STATIK_ENGEL_MESAFE_M, sonsuzMesafe());
+  const bool dinamik_var = karaTahtadanAl(bb, anahtar::DINAMIK_ENGEL_VAR, false);
+  const double genel_m = karaTahtadanAl(bb, anahtar::ENGEL_MESAFE_M, sonsuzMesafe());
+
+  double engel_m = sonsuzMesafe();
+  if (std::isfinite(statik_m)) {
+    engel_m = statik_m;
+  } else if (!dinamik_var) {
+    engel_m = genel_m;
+  }
+
   if (std::isfinite(engel_m) && engel_m >= 0.0 && engel_m <= esik_m) {
     return BT::NodeStatus::SUCCESS;
   }

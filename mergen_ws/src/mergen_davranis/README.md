@@ -11,14 +11,18 @@
 ? [ReactiveFallback] YarismaOncelikleri (her tick en ustten yeniden baslar)
 ├── [SubTree] 1. Guvenlik
 │     └── ? [Fallback] GuvenlikSecimi
-│           ├── → KonumGuvenligi:  !KonumGuvenilirMi  ──► AcilDur ("konum_guvenilmez")
-│           ├── → YayaGuvenligi:   YayaVarMi          ──► AcilDur ("yaya_algilandi")
-│           └── → EngelGuvenligi:  EngelYakinMi(6.0m) ──► Dur     ("engel_yakin")
+│           ├── → KonumGuvenligi:      !KonumGuvenilirMi          ──► AcilDur ("konum_guvenilmez")
+│           ├── → YayaGuvenligi:       YayaVarMi                  ──► AcilDur ("yaya_algilandi", eski /algi/yaya)
+│           ├── → DinamikEngelDur:     DinamikEngelDurmaliMi(f+3) ──► Dur     ("dinamik_engel")
+│           ├── → EngelGuvenligi:      EngelYakinMi(6.0m)         ──► Dur     ("engel_yakin", statik)
+│           └── ◇ ForceFailure → DinamikEngelYavaslama: DinamikEngelVarMi ─► DinamikEngelHizSinirla
 │
 ├── [SubTree] 2. TrafikIsigi
 │     └── ? [Fallback] IsikSecimi
-│           ├── → KirmiziIsik: IsikKirmiziMi ──► Dur ("kirmizi_isik")
-│           └── → SariIsik:    IsikSariMi    ──► Dur ("sari_isik")
+│           ├── → KirmiziIsik:  IsikDurmaliMi("kirmizi",2.5,5.0) ──► Dur ("kirmizi_isik")
+│           ├── ◇ ForceFailure → KirmiziYavasla: IsikKirmiziMi   ──► IsikHizSinirla(2.5m)
+│           ├── → SariIsik:     IsikDurmaliMi("sari",2.5,5.0)    ──► Dur ("sari_isik")
+│           └── ◇ ForceFailure → SariYavasla: IsikSariMi(3.0)    ──► IsikHizSinirla(2.5m)
 │
 ├── [SubTree] 3. Baslangic
 │     └── ? [Fallback] BaslangicSecimi
@@ -36,7 +40,7 @@
 │           └── ◇ ForceFailure → DurakLevha: LevhaVarMi("durak",15m)      ─► HizSinirla(2.0)
 │
 ├── [SubTree] 5. YenidenPlanlama
-│     └── → RotadanSapmaYonetimi: RotadanSaptiMi(3.0 m, 1.5 s | >90°) ─► YenidenPlanla(5.0 s) ─► RotaSur(1.0 m/s)
+│     └── → RotadanSapmaYonetimi: RotadanSaptiMi(3.0 m, 1.5 s | >90°) ─► YenidenPlanla(5.0 s) ─► RotaSur(1.5 m/s)
 │
 └── [SubTree] 6. Gorev
       └── ? [Fallback] GorevSecimi
@@ -47,9 +51,10 @@
             │           ├── → HedefeYakinMi("park_giris",8m) ──► RotaSur(1.5)
             │           ├──   RotaSur(3.0)
             │           └──   ParkEt (park_giris yoksa dur)
+            ├── → KacirilanGorevAtla: HedefKacirildiMi ─► KacirilanGoreviKaydet ─► SiradakiGorev (puan=0)
             ├── → DurakGorevi: HedefTuru("yolcu") ─► ?[HedefeVardiVeyaGectiMi, FrenMesafesindeMi] ─► Dur ─► TamDurBekle ─► Bekle(17s) ─► SonucuKaydet ─► SiradakiGorev
             ├── → GecisGorevi: HedefeVardiVeyaGectiMi("gecis",1m) ─► SiradakiGorev
-            ├── → HedefSonYaklasim: HedefeYakinMi("mevcut",3m) ──► RotaSur(1.0)
+            ├── → HedefSonYaklasim: HedefTuru("yolcu") ─► HedefeYakinMi("mevcut",3m) ──► RotaSur(1.0)
             ├── → HedefYaklasimi:   HedefeYakinMi("mevcut",8m) ──► RotaSur(1.8)
             └──   RotaSur(3.0)
 ```
@@ -136,16 +141,20 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 ### Koşullar (`src/dugumler/kosullar.cpp`)
 | Düğüm | Portlar | Ne yapar | Şartname dayanağı |
 |---|---|---|---|
-| `HedefeVardiMi` | `hedef`, `tolerans_m` (1.0) | Ön ucun (`front_tip`) hedefe `<= tolerans_m` uzaklıkta olup olmadığını ölçer | Görev/Yolcu noktaları `±1 m` (s.30) |
-| `HedefeVardiVeyaGectiMi` | `hedef`, `tolerans_m` (1.0), `varis_hiz_esigi_ms` (-1.0) | `d <= tolerans_m` (ve eşik `>= 0` ise `|v| < eşik`) veya `hedef_gecildi == true` ise `SUCCESS` döner (kilitlenme önleme) | Görev/Yolcu/Park noktaları (s.28, s.30) |
-| `FrenMesafesindeMi` | `hedef`, `fren_ivme_ms2` (2.0), `pay_m` (0.0) | Hedef öndeyken `hedef_ileri_mesafe_m <= v²/(2a) + pay_m` ise `SUCCESS` döner | Erken frenle `±1 m` duruş (`TAHMIN`) |
+| `HedefeVardiMi` | `hedef`, `tolerans_m` (1.0), `yanal_sinir_m` (1.75) | Ön ucun (`front_tip`) hedefe `\|ileri\| <= tolerans_m` VE `\|yanal\| <= yanal_sinir_m` içinde olup olmadığını ölçer | Görev/Yolcu noktaları `±1 m` ileri/geri (s.30) |
+| `HedefeVardiVeyaGectiMi` | `hedef`, `tolerans_m` (1.0), `yanal_sinir_m` (1.75), `gecis_yanal_sinir_m` (5.0), `varis_hiz_esigi_ms` (-1.0) | Tolerans içinde varış (hız eşiği sağlanırsa) veya `\|yanal\| <= gecis_yanal_sinir_m` içinde `hedef_gecildi == true` ise `SUCCESS` döner | Görev/Yolcu/Park noktaları (s.28, s.30) |
+| `HedefKacirildiMi` | — | Yandan geçilen (`\|yanal\| > gecis_yanal_sinir_m`) hedef `hedef_kacirildi == true` ise `SUCCESS` döner | Yanlış yerde durmayı önleme |
+| `FrenMesafesindeMi` | `hedef`, `fren_ivme_ms2` (2.0), `pay_m` (0.0), `gecis_yanal_sinir_m` (5.0) | `\|yanal\| <= gecis_yanal_sinir_m` ve hedef öndeyken `hedef_ileri_mesafe_m <= v²/(2a) + pay_m` ise `SUCCESS` döner | Erken frenle `±1 m` duruş (`TAHMIN`) |
 | `HedefTuru` | `tur` (`"yolcu"`) | Mevcut görevin türünün (`yolcu` / `gecis`; eski `durak` adı da `yolcu` ile eşlenir) beklenen türle eşleştiğini denetler | Yolcu durağı / geçiş ayrımı (s.30) |
 | `HedefeYakinMi` | `hedef`, `mesafe_m` (8.0) | Ön ucun hedefe yaklaşma bölgesine girdiğini denetler | Kontrollü duruş hazırlığı (`TAHMIN`) |
 | `LevhaVarMi` | `tur`, `mesafe_m`, `bekleme_sonrasi_yoksay_s`, `kilit_anahtari` | Algılanan levhanın türünü ve mesafesini denetler (`dur` kilidini tutar ve ayrı `son_dur_levhasi_bitis_s` anahtarıyla tekrar tetiklemeyi önler) | Trafik İşaretleri (s.20–22, s.30) |
-| `IsikKirmiziMi` | — | `/algi/isik == "kirmizi"` kontrolü | Işık Kuralları (s.27) |
-| `IsikSariMi` | — | `/algi/isik == "sari"` kontrolü | Işık Kuralları (s.27) |
-| `EngelYakinMi` | `mesafe_m` (6.0) | Radar engel mesafesi `<= mesafe_m` ise `SUCCESS` | Statik/Dinamik Engel (s.23–24, s.29) |
-| `YayaVarMi` | — | `/algi/yaya == true` kontrolü | Dinamik Engel / Yaya (s.24, s.29) |
+| `IsikKirmiziMi` | — | Aktif ışık `"kirmizi"` ise `SUCCESS` | Işık Kuralları (s.27) |
+| `IsikSariMi` | `max_fren_ivme_ms2` (3.0) | Işık `"sari"` iken ikilem bölgesi dışında (durma mesafesi yetiyorsa) `SUCCESS` | Sarı ışık ikilem bölgesi (s.27) |
+| `IsikDurmaliMi` | `beklenen`, `hedef_mesafe_m` (2.5), `dur_pencere_m` (5.0), `max_fren_ivme_ms2` (3.0) | Durma çizgisine `0–5 m` kala (hedef `2.5 m`) veya fren mesafesi sınırında `SUCCESS` (mesafe yoksa hemen) | Kırmızıda `0–5 m` duruş `+60 p` (s.27) |
+| `DinamikEngelVarMi` | — | Yolumuzda `yaya` veya `arac` sınıfı engel algılandıysa `SUCCESS` | Dinamik Engel (s.29) |
+| `DinamikEngelDurmaliMi` | `fren_ivme_ms2` (2.0), `pay_m` (3.0) | Dinamik engel mesafesi `< v²/(2a) + 3.0 m` ise `SUCCESS` | Dinamik Engele Çarpmamak (s.29) |
+| `EngelYakinMi` | `mesafe_m` (6.0) | Statik/genel engel mesafesi `<= mesafe_m` ise `SUCCESS` | Statik Engel (s.23–24, s.29) |
+| `YayaVarMi` | — | Eski `/algi/yaya == true` geriye dönük uyum kontrolü | Dinamik Engel / Yaya (s.24, s.29) |
 | `KonumGuvenilirMi` | `max_varyans_m2` (4.0), `max_yaw_varyans_rad2` (0.5) | Aktif konum kaynağının (`global`/`local`) taze ve kovaryansının makul olduğunu denetler (`yok`/bayat → `FAILURE`) | Genel Güvenlik + `±1 m` (s.9, s.30) |
 | `TumGorevlerBittiMi` | — | Hedefler hazır ve `gorev_indeksi >= toplam_gorev` mi | Yarışma Turları akışı (s.33–34) |
 | `LokalizasyonBekliyorMu` | — | `lok_asama == "bekleme"` ise `SUCCESS` | Başlangıç IMU bias / GPS ortalama beklemesi |
@@ -160,8 +169,11 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 | `Dur` | `neden` | `mod="dur"`, `hedef_hiz=0.0` yazar | Işık, durak, levha duruşları |
 | `TamDurBekle` | `hiz_esigi_ms` (0.05), `neden` | `StatefulActionNode`; `\|hiz_ms\| < hiz_esigi_ms` olana kadar `"dur"` komutuyla `RUNNING` bekler | Durak beklemesi öncesi tam duruş |
 | `Bekle` | `sure_s`, `neden`, `bitis_anahtari`, `kilit_anahtari` | `StatefulActionNode`; kara tahtadaki sim saati (`zaman_s`) ile `sure_s` bekler (`RUNNING` → `SUCCESS`) ve bitişte isteğe bağlı zaman/kilit anahtarını günceller | Yolcu alma/indirme 15–20 s (s.30) |
-| `SonucuKaydet` | `tolerans_m` (1.0) | Durunca kalan mesafeyi (`durus_mesafe_m`), işaretli `ileri_mesafe_m` (`+` önde, `-` geçti) ve `|ileri| <= tolerans_m` bilgisini kara tahtaya yazar | `±1 m` duruş ölçümü ve günlük |
+| `SonucuKaydet` | `tolerans_m` (1.0), `yanal_sinir_m` (1.75) | Durunca `durus_mesafe_m`, `ileri_mesafe_m`, `yanal_mesafe_m`, `\|ileri\| <= 1.0 && \|yanal\| <= 1.75` ve puanı yazar | `±1 m` duruş ölçümü ve günlük |
+| `KacirilanGoreviKaydet` | — | Yandan geçilen görevi `"kacirildi"` ve `puan=0` ile kaydeder | Yanlış durmayı engelleme |
 | `HizSinirla` | `v` | Kara tahtadaki `hiz_siniri_ms` üst sınırını düşürür | Hız sınırı / yaya geçidi (s.20, s.24) |
+| `IsikHizSinirla` | `hedef_mesafe_m` (2.5), `konfor_ivme_ms2` (1.5) | Işığın durma çizgisine `2.5 m` kala duracak `sqrt(2·a·d)` hız profili uygular | Kırmızı/sarı yumuşak fren (s.27) |
+| `DinamikEngelHizSinirla` | `pay_m` (3.0), `konfor_ivme_ms2` (1.0) | Dinamik engel mesafesine göre çarpmayacak yaklaşım hızı sınırı uygular | Dinamik engel hız ayarı (s.29) |
 | `SiradakiGorev` | — | `gorev_indeksi`'ni 1 ilerletir ve yaklaşma/geçme izini sıfırlar | Sıralı görev noktaları (s.33–34) |
 | `ParkEt` | `tolerans_m` (1.0), `yaklasim_hizi` (1.5) | **Yer tutucu:** `park_giris`'e yavaş yaklaşır ve varınca durur | Park Bölgesi (s.28) |
 | `AcilDur` | `neden` | `mod="dur"`, `hedef_hiz=0.0` ve `"acil: <neden>"` yazar | Genel Güvenlik / Engel (s.9, s.29) |
@@ -180,11 +192,14 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 | `/odometry/gps` | `nav_msgs/Odometry` | `navsat_transform` datum kurunca yayınlanır; ilk mesaj `lok_asama`'yı `hazir` yapar |
 | `/goals` | `geometry_msgs/PoseArray` | `map` çerçevesinde hedefler (`transient_local`, `geojson` ile ad eşlenir) |
 | `/plan` | `nav_msgs/Path` | `map` çerçevesinde aktif küresel rota (`transient_local`, sapma ve `girilmez` denetimi için) |
-| `/algi/levha` | `std_msgs/String` | `dur \| yaya_gecidi \| hiz_sinir_20 \| hiz_sinir_30 \| park_yasak \| park \| durak \| girilmez \| sola_donulmez \| saga_donulmez \| yok` |
-| `/algi/levha_mesafe` | `std_msgs/Float32` | Levhaya uzaklık (m) |
-| `/algi/isik` | `std_msgs/String` | `kirmizi \| sari \| yesil \| yok` |
-| `/algi/engel_mesafe` | `std_msgs/Float32` | Önümüzdeki en yakın engel mesafesi (m, yoksa `inf`) |
-| `/algi/yaya` | `std_msgs/Bool` | Yaya algılandı mı |
+| `/algi/isiklar` | `vision_msgs/Detection3DArray` | `base_link`, `header.stamp` zorunlu. `class_id`: `kirmizi \| sari \| yesil`, `score >= 0.5`, `pose`: durma çizgisi konumu (`algi_kaynagi:=gt` iken `/algi/gt/isiklar`) |
+| `/algi/levhalar` | `vision_msgs/Detection3DArray` | `base_link`, `header.stamp` zorunlu. `class_id`: `dur \| yaya_gecidi \| hiz_sinir_20 \| hiz_sinir_30 \| park_yasak \| park \| durak \| girilmez \| sola_donulmez \| saga_donulmez` (`gt`: `/algi/gt/levhalar`) |
+| `/algi/engeller` | `vision_msgs/Detection3DArray` | `base_link`, `header.stamp` zorunlu. `class_id`: `statik \| arac \| yaya \| bilinmeyen`, `bbox.size`, `pose` (`gt`: `/algi/gt/engeller`) |
+| `/algi/levha` *(eski)* | `std_msgs/String` | Geriye dönük uyum yedek topic (`vision_msgs` öncelikli) |
+| `/algi/levha_mesafe` *(eski)* | `std_msgs/Float32` | Levhaya uzaklık (m) |
+| `/algi/isik` *(eski)* | `std_msgs/String` | `kirmizi \| sari \| yesil \| yok` |
+| `/algi/engel_mesafe` *(eski)* | `std_msgs/Float32` | Önümüzdeki en yakın engel mesafesi (m, yoksa `inf`) |
+| `/algi/yaya` *(eski)* | `std_msgs/Bool` | Yaya algılandı mı |
 | `/demetal/surus_durum` | `std_msgs/String` | Köprü durumu (JSON: `hiz`, `mod`) |
 | `/demetal/arac_olculeri` | `std_msgs/String` | Köprü araç ölçüleri (`transient_local` JSON: `on_uc_m`, `dingil_m`, `uzunluk_m`; `on_uc_ofset_m:="auto"` iken okunur) |
 
@@ -206,7 +221,7 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 
 ### 1. Derleme ve test (Ubuntu / ROS 2 Humble)
 ```bash
-sudo apt install ros-humble-behaviortree-cpp
+sudo apt install ros-humble-behaviortree-cpp ros-humble-vision-msgs
 cd ~/Desktop/Dematal-YZT/mergen_ws
 source /opt/ros/humble/setup.bash
 colcon build --packages-select mergen_davranis --symlink-install
@@ -229,10 +244,14 @@ ros2 launch mergen_davranis davranis_agaci.launch.py sim:=carla geojson:=carla/r
 # Terminal 3: Sahte algı (etkileşimli tuş menüsü; 5 Hz yayınlar + canlı /karar/durum gösterir)
 ros2 run mergen_davranis sahte_algi.py --ros-args -p use_sim_time:=true
 
-# veya tek komutla:
-ros2 run mergen_davranis sahte_algi.py isik kirmizi --ros-args -p use_sim_time:=true
+# veya tek komutla (vision_msgs/Detection3DArray yayinlar):
+ros2 run mergen_davranis sahte_algi.py isik kirmizi 15.0 --ros-args -p use_sim_time:=true
 ros2 run mergen_davranis sahte_algi.py levha dur 4.5 --ros-args -p use_sim_time:=true
-ros2 run mergen_davranis sahte_algi.py engel 3.5 --ros-args -p use_sim_time:=true
+ros2 run mergen_davranis sahte_algi.py engel 6.0 0.0 --tur arac --ros-args -p use_sim_time:=true
+ros2 run mergen_davranis sahte_algi.py yaya true 4.5 --ros-args -p use_sim_time:=true
+
+# CARLA ideal algi (/algi/gt/*) ile calistirma:
+ros2 launch mergen_davranis davranis_agaci.launch.py sim:=carla algi_kaynagi:=gt
 ```
 
 ### 3. Kararı canlı izleme
@@ -257,7 +276,7 @@ ros2 topic echo /karar/komut
 
 ## Bilinen sınırlar
 
-- **Gerçek algı henüz yok:** Trafik ışığı, levha, radar engel ve yaya algısı şu an `/algi/*` topic'lerinden (`sahte_algi.py` ile) beslenir; algı ekibi bu topic adlarına yayınladığında karar düğümü doğrudan çalışır.
+- **Gerçek algı henüz yok:** Trafik ışığı, levha, engel ve yaya algısı şu an `/algi/*` (`vision_msgs/Detection3DArray`, `sahte_algi.py` veya kokpit paneli) ve CARLA testlerinde `ideal_algi:=true` ile `/algi/gt/*` (`algi_kaynagi:=gt`) topic'lerinden beslenir; algı ekibi `/algi/*` topic'lerine yayınladığında karar düğümü doğrudan çalışır.
 - **`ParkEt` yer tutucudur:** Gerçek park alanı tespiti (boş göz seçimi, paralel/dik park manevrası, park yasağı levhası) henüz olmadığı için `ParkEt` yalnızca `park_giris` noktasına yavaş yaklaşıp durur.
 - **Gazebo'da yürütme:** Gazebo'da (`cart_sim`) `mergen_kontrol/ortak_kontrol.launch.py sim:=gazebo` (`planlayici` + `yol_takip` + `gazebo_adaptor`) ile `/karar/komut` kararları `/arac/komut` → `/cart` olarak yürütülür.
 - **Sim saati:** `use_sim_time:=true` iken `/clock` yayınlanmıyorsa düğüm `/clock` gelene kadar bekler (`Bekle` düğümü sim saatine bağlıdır).

@@ -37,8 +37,10 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 from std_msgs.msg import ColorRGBA, Empty, Float32, Float32MultiArray, String
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
+from vision_msgs.msg import Detection3DArray
 from visualization_msgs.msg import Marker, MarkerArray
 
+from .ideal_algi import gt_mesajlari_olustur
 from .mod_esleme import KOPRU_MODLARI, mod_coz
 
 _RCL_HATALARI = tuple(e for e in (getattr(_rclpy, 'RCLError', None), InvalidHandle) if e is not None)
@@ -109,6 +111,7 @@ class CarlaBridge(Node):
             # gercek zamandan farkliyken hiz*dt'yi bozar: 0.91x'te %10 fazla yol olculdu). publish_tf: false ->
             # kusursuz map->base_link TF'i yayinlanmaz (bizim EKF yayinlarken: her donusumun tek yayincisi).
             'sim_saati': True, 'publish_tf': True,
+            'ideal_algi': False,
         }
         for k, v in p.items():
             if k == 'on_uc_ofset_m':
@@ -195,6 +198,13 @@ class CarlaBridge(Node):
             String, '/demetal/serit_kamera_kalib', QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.arac_olculeri_pub = self.create_publisher(
             String, '/demetal/arac_olculeri', QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self._gt_son_t = -1e9
+        if bool(self.P['ideal_algi']):
+            self.gt_isiklar_pub = self.create_publisher(Detection3DArray, '/algi/gt/isiklar', 10)
+            self.gt_levhalar_pub = self.create_publisher(Detection3DArray, '/algi/gt/levhalar', 10)
+            self.gt_engeller_pub = self.create_publisher(Detection3DArray, '/algi/gt/engeller', 10)
+        else:
+            self.gt_isiklar_pub = self.gt_levhalar_pub = self.gt_engeller_pub = None
         if self.P['rviz']:
             self.tf_pub = TransformBroadcaster(self)
             self.tf_statik = StaticTransformBroadcaster(self)
@@ -611,6 +621,11 @@ class CarlaBridge(Node):
         self.vehicle.apply_control(ctrl)
         if P['rviz']:
             self._konum_yayinla(hiz)
+        if self.gt_isiklar_pub is not None and (
+            self.sim_t - self._gt_son_t >= 0.1 - 1e-6 or self.sim_t < self._gt_son_t
+        ):
+            self._gt_son_t = self.sim_t
+            self._ideal_algi_yayinla()
 
         if P['follow_spectator']:
             t = self.vehicle.get_transform()
@@ -765,6 +780,22 @@ class CarlaBridge(Node):
         o.pose.pose.orientation.z, o.pose.pose.orientation.w = q[2], q[3]
         o.twist.twist.linear.x = -hiz if self.vehicle.get_control().reverse else hiz
         self.odom_pub.publish(o)
+
+    def _ideal_algi_yayinla(self):
+        """CARLA dunyasindan 50 m icindeki ideal algi (vision_msgs/Detection3DArray, base_link) yayinlar."""
+        if self.gt_isiklar_pub is None:
+            return
+        try:
+            isiklar, levhalar, engeller = gt_mesajlari_olustur(
+                self.world, self.vehicle, self.base, self.zaman_msg(), max_mesafe_m=50.0
+            )
+            self.gt_isiklar_pub.publish(isiklar)
+            self.gt_levhalar_pub.publish(levhalar)
+            self.gt_engeller_pub.publish(engeller)
+        except _RCL_HATALARI:
+            return
+        except Exception as exc:
+            self.get_logger().warn('ideal_algi yayin hatasi: %s' % exc, throttle_duration_sec=5.0)
 
     def _engelleri_yayinla(self):
         """Araç kutusu (base_link) + panelin koyduğu engeller (role_name=panel_engel)."""

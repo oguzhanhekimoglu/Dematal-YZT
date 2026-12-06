@@ -22,7 +22,7 @@ class PurePursuitKontrolcu:
         wp_lookahead_k: float = 0.8,
         wp_yanal_ivme: float = 1.5,
         wp_fren_ivme: float = 1.0,
-        wp_min_hiz: float = 0.8,
+        wp_min_hiz: float = 1.5,
         wp_bitis_m: float = 1.0,
     ):
         self.L = float(dingil_m)

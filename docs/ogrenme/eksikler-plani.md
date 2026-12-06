@@ -28,17 +28,17 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
 |---|---|---|---|---|---|
 | B1 | Levha kurallarını simde dene | DUR, hız sınırı 20/30, yaya geçidi, girilmez — sahte algıyla CARLA turu | **Kokpitten sen sürersin**, ekran kaydı (sprint videosu) | Her kural beklenen davranışı gösteriyor; hatalar listelendi ve düzeltildi | ○ |
-| B3 | Işıkta doğru yerde durma | Şartname: kırmızıda ışığa **0–5 m** kala dur (+60; erken durursa +20; geçerse −30). Şimdi ışığı görünce **olduğu yerde** duruyor (mesafe yok). Işık mesafesi (`vision_msgs` konumu) + yumuşak frenle 0–5 m penceresinde dur; yeşilde **5 s içinde** kalk (+40) | Fren mesafesi v²/2a hesabı | Simde 0–5 m içinde duruyor, yeşilde < 5 s kalkıyor | ○ |
-| B4 | Görev toleransı şartnameye göre | Şartname: ön uç noktanın **1 m gerisinde veya ilerisinde** (yalnız ileri-geri; açık soru çözüldü). Şimdi her yönde 1 m (fazla katı). Yeni: ileri-geri ≤ 1 m **ve** yanal ≤ şerit yarısı (başka şeridi saymamak için) | Yanal sınırı sen seç | gorev_2 (yanal 1,45 m, ileri 0,78 m) geçti sayılıyor; 16 m yandaki nokta sayılmıyor | ○ |
-| B5 | Minimum hız | Şartname: kalkış/yavaşlama dışında **yürüme hızından hızlı** (~1,4 m/s). Yavaş yaklaşma hızlarını (1,0 m/s) gözden geçir | Hangi durumlar "yavaşlama" sayılır? | Seyir hızları ≥ 1,5 m/s | ○ |
-| B2 | `vision_msgs` girdileri | Algı girdileri `vision_msgs/Detection3DArray`; sahte algı da bu mesajla yayınlar; eski basit topic'ler çeviriciyle bir süre kalır | Mesajın alanlarını sen doldur (bir örnek) | Ağaç yeni mesajla aynı testleri geçiyor | ○ |
+| B3 | Işıkta doğru yerde durma | Şartname: kırmızıda ışığa **0–5 m** kala dur (+60; erken durursa +20; geçerse −30). Şimdi ışığı görünce **olduğu yerde** duruyor (mesafe yok). Işık mesafesi (`vision_msgs` konumu) + yumuşak frenle 0–5 m penceresinde dur; yeşilde **5 s içinde** kalk (+40) | Fren mesafesi v²/2a hesabı | Simde 0–5 m içinde duruyor, yeşilde < 5 s kalkıyor | ● |
+| B4 | Görev toleransı şartnameye göre | Şartname: ön uç noktanın **1 m gerisinde veya ilerisinde** (yalnız ileri-geri; açık soru çözüldü). Şimdi her yönde 1 m (fazla katı). Yeni: ileri-geri ≤ 1 m **ve** yanal ≤ şerit yarısı (başka şeridi saymamak için) | Yanal sınırı sen seç | gorev_2 (yanal 1,45 m, ileri 0,78 m) geçti sayılıyor; 16 m yandaki nokta sayılmıyor | ● |
+| B5 | Minimum hız | Şartname: kalkış/yavaşlama dışında **yürüme hızından hızlı** (~1,4 m/s). Yavaş yaklaşma hızlarını (1,0 m/s) gözden geçir | Hangi durumlar "yavaşlama" sayılır? | Seyir hızları ≥ 1,5 m/s | ● |
+| B2 | `vision_msgs` girdileri | Algı girdileri `vision_msgs/Detection3DArray`; sahte algı da bu mesajla yayınlar; eski basit topic'ler çeviriciyle bir süre kalır | Mesajın alanlarını sen doldur (bir örnek) | Ağaç yeni mesajla aynı testleri geçiyor | ● |
 
 ## C. Engelden kaçma (yerel planlama)
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
 |---|---|---|---|---|---|
 | C1 | Ders: yöntem seçimi | DWA ile "şeridi kaydırma" (offset/lattice) karşılaştırması; yarışma engelleri sabit → önce basit kaydırma | Yöntemi sen seç, sprintte "neden" | Seçim ve gerekçe yazılı | ○ |
 | C2 | Simde engel + engel algısı | CARLA'ya sabit engel (senaryo düzenleyici); engel bilgisi önce CARLA'nın gerçek konumundan (sahte), `/algi/engeller` | Engeli senaryoda sen yerleştir | Engel `base_link`'te doğru konumda görünüyor | ○ |
-| C2b | Dinamik engel (yaya, araç) | Şartname: bekle **veya** hızını ayarla **veya** sakın (+50); çarpma = diskalifiye. Dinamik engel için kural: bekle, engel geçince devam | Statik ile dinamiği nasıl ayırırız? | Simde yaya geçerken bekleyip kalkıyor | ○ |
+| C2b | Dinamik engel (yaya, araç) | Şartname: bekle **veya** hızını ayarla **veya** sakın (+50); çarpma = diskalifiye. Dinamik engel için kural: bekle, engel geçince devam | Statik ile dinamiği nasıl ayırırız? | Simde yaya geçerken bekleyip kalkıyor | ● |
 | C3 | Kaçış yolu + karar | Yerel planlayıcı `/plan`'ı engelin yanından geçecek şekilde kaydırır; ağaçta "kaç" niyeti; yol kapalıysa dur | Kaçış mesafesini hesapla (araç genişliği + pay) | CARLA'da statik engelin yanından **sürtmeden** geçip şeride dönüyor (şartname: güvenli sakınma +50, sürterek −10, çarpma diskalifiye; çok erken başlanırsa sakınma sayılmayabilir) | ○ |
 
 ## D. Park
@@ -79,5 +79,6 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 - Dereceye girmek için en az 2 turda **ihlalsiz** park bölgesine giriş şart.
 
 ## Günlük
+- 07.12 gece: D15 (B2–B5, C2b, CARLA ideal algı). CARLA: ideal algıyla gerçek ışıklar ağaca geliyor; gorev_2 yeni tolerans kuralıyla geçti (ileri 0,02 / yanal 1,64 → +70); sahte sabit kırmızı ışıkta ön uç ışığa **1,50 m**'de durdu (0–5 m ✅), yeşilde **0,77 s**'de kalktı (≤ 5 s ✅). 37 ağaç + 55 pytest.
 - 07.12 gece: A2 + A3 kodlandı (D14; 29 ağaç + 50 pytest). CARLA: tam turda yanlış alarm yok (yeniden plan 0); sahte "sola dönülmez" levhası → ağaç yasak yayınladı → planlayıcı yeni rota (116 m) → yol_takip izledi → görevler tamam. Kaçırılan dönüş canlı denenemedi (klavyeyle düz sürüş araç kaldırıma dayandı → A4 takılma eksiği bulundu; ayrıca 16 m yandaki hedef "geçildi" sayıldı → D15'e eklendi).
 - 07.12: Plan yazıldı; şartname puan tablosuyla B3–B5, C2b, D2–D3, H1–H4 eklendi. A1 başladı: graf + Dijkstra el hesabı (A→B→D 7 m, A→C→D 8 m) doğru.

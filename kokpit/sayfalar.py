@@ -887,7 +887,27 @@ class SurusSayfasi(Sayfa):
                 % (vurgu, vurgu))
             return b
 
-        sal.addWidget(T.etiket('Trafik ışığı (/algi/isik)', 'aciklama'))
+        # Isik + mesafe / y
+        isik_ust = QtWidgets.QHBoxLayout()
+        isik_ust.addWidget(T.etiket('Trafik ışığı (/algi/isiklar)', 'aciklama'))
+        isik_ust.addStretch(1)
+        isik_ust.addWidget(T.etiket('Mesafe:', 'aciklama'))
+        self.sa_isik_mesafe = QtWidgets.QDoubleSpinBox()
+        self.sa_isik_mesafe.setRange(0.5, 50.0)
+        self.sa_isik_mesafe.setSingleStep(0.5)
+        self.sa_isik_mesafe.setValue(12.0)
+        self.sa_isik_mesafe.setSuffix(' m')
+        self.sa_isik_mesafe.valueChanged.connect(self._sa_isik_konum_degisti)
+        isik_ust.addWidget(self.sa_isik_mesafe)
+        isik_ust.addWidget(T.etiket('y:', 'aciklama'))
+        self.sa_isik_y = QtWidgets.QDoubleSpinBox()
+        self.sa_isik_y.setRange(-10.0, 10.0)
+        self.sa_isik_y.setSingleStep(0.25)
+        self.sa_isik_y.setValue(0.0)
+        self.sa_isik_y.setSuffix(' m')
+        self.sa_isik_y.valueChanged.connect(self._sa_isik_konum_degisti)
+        isik_ust.addWidget(self.sa_isik_y)
+        sal.addLayout(isik_ust)
         isik_s = QtWidgets.QHBoxLayout()
         isik_s.setSpacing(4)
         self.sa_isik_dugmeler = {}
@@ -905,9 +925,9 @@ class SurusSayfasi(Sayfa):
         self.sa_isik_dugmeler['yok'].setChecked(True)
         sal.addLayout(isik_s)
 
-        # Levha + mesafe
+        # Levha + mesafe / y
         lv_ust = QtWidgets.QHBoxLayout()
-        lv_ust.addWidget(T.etiket('Trafik levhası (/algi/levha)', 'aciklama'))
+        lv_ust.addWidget(T.etiket('Trafik levhası (/algi/levhalar)', 'aciklama'))
         lv_ust.addStretch(1)
         lv_ust.addWidget(T.etiket('Mesafe:', 'aciklama'))
         self.sa_levha_mesafe = QtWidgets.QDoubleSpinBox()
@@ -917,6 +937,14 @@ class SurusSayfasi(Sayfa):
         self.sa_levha_mesafe.setSuffix(' m')
         self.sa_levha_mesafe.valueChanged.connect(self._sa_levha_mesafe_degisti)
         lv_ust.addWidget(self.sa_levha_mesafe)
+        lv_ust.addWidget(T.etiket('y:', 'aciklama'))
+        self.sa_levha_y = QtWidgets.QDoubleSpinBox()
+        self.sa_levha_y.setRange(-10.0, 10.0)
+        self.sa_levha_y.setSingleStep(0.25)
+        self.sa_levha_y.setValue(0.0)
+        self.sa_levha_y.setSuffix(' m')
+        self.sa_levha_y.valueChanged.connect(self._sa_levha_mesafe_degisti)
+        lv_ust.addWidget(self.sa_levha_y)
         sal.addLayout(lv_ust)
         lv_grid = QtWidgets.QGridLayout()
         lv_grid.setSpacing(4)
@@ -925,7 +953,9 @@ class SurusSayfasi(Sayfa):
         levha_secenekler = (
             ('dur', 'Dur'), ('yaya_gecidi', 'Yaya geçidi'),
             ('hiz_sinir_20', 'Hız 20'), ('hiz_sinir_30', 'Hız 30'),
-            ('durak', 'Durak'), ('girilmez', 'Girilmez'), ('yok', 'Yok'),
+            ('durak', 'Durak'), ('girilmez', 'Girilmez'),
+            ('sola_donulmez', 'Sola dönülmez'), ('saga_donulmez', 'Sağa dönülmez'),
+            ('yok', 'Yok'),
         )
         for idx, (kod, ad) in enumerate(levha_secenekler):
             b = _sa_btn(ad, T.R['ikincil'] if kod == 'yok' else T.R['mavi'])
@@ -936,10 +966,17 @@ class SurusSayfasi(Sayfa):
         self.sa_levha_dugmeler['yok'].setChecked(True)
         sal.addLayout(lv_grid)
 
-        # Engel
+        # Engel (/algi/engeller)
         en_s = QtWidgets.QHBoxLayout()
-        en_s.setSpacing(6)
+        en_s.setSpacing(4)
         en_s.addWidget(T.etiket('Engel:', 'aciklama'))
+        self.sa_engel_tur = QtWidgets.QComboBox()
+        self.sa_engel_tur.addItem('statik', 'statik')
+        self.sa_engel_tur.addItem('arac', 'arac')
+        self.sa_engel_tur.addItem('yaya', 'yaya')
+        self.sa_engel_tur.addItem('bilinmeyen', 'bilinmeyen')
+        self.sa_engel_tur.currentIndexChanged.connect(self._sa_engel_mesafe_degisti)
+        en_s.addWidget(self.sa_engel_tur)
         self.sa_engel_mesafe = QtWidgets.QDoubleSpinBox()
         self.sa_engel_mesafe.setRange(0.5, 50.0)
         self.sa_engel_mesafe.setSingleStep(0.5)
@@ -947,9 +984,17 @@ class SurusSayfasi(Sayfa):
         self.sa_engel_mesafe.setSuffix(' m')
         self.sa_engel_mesafe.valueChanged.connect(self._sa_engel_mesafe_degisti)
         en_s.addWidget(self.sa_engel_mesafe)
+        en_s.addWidget(T.etiket('y:', 'aciklama'))
+        self.sa_engel_y = QtWidgets.QDoubleSpinBox()
+        self.sa_engel_y.setRange(-10.0, 10.0)
+        self.sa_engel_y.setSingleStep(0.25)
+        self.sa_engel_y.setValue(0.0)
+        self.sa_engel_y.setSuffix(' m')
+        self.sa_engel_y.valueChanged.connect(self._sa_engel_mesafe_degisti)
+        en_s.addWidget(self.sa_engel_y)
         self.sa_engel_var = _sa_btn('Engel var', T.R['kirmizi'])
         self.sa_engel_var.clicked.connect(lambda: self._sa_engel_tik(True))
-        self.sa_engel_yok = _sa_btn('Engel yok', T.R['ikincil'])
+        self.sa_engel_yok = _sa_btn('Yok', T.R['ikincil'])
         self.sa_engel_yok.setChecked(True)
         self.sa_engel_yok.clicked.connect(lambda: self._sa_engel_tik(False))
         eg = QtWidgets.QButtonGroup(self)
@@ -959,13 +1004,28 @@ class SurusSayfasi(Sayfa):
         en_s.addWidget(self.sa_engel_yok)
         sal.addLayout(en_s)
 
-        # Yaya
+        # Yaya (/algi/engeller class_id='yaya')
         yy_s = QtWidgets.QHBoxLayout()
-        yy_s.setSpacing(6)
-        yy_s.addWidget(T.etiket('Yaya (/algi/yaya):', 'aciklama'))
+        yy_s.setSpacing(4)
+        yy_s.addWidget(T.etiket('Yaya:', 'aciklama'))
+        self.sa_yaya_mesafe = QtWidgets.QDoubleSpinBox()
+        self.sa_yaya_mesafe.setRange(0.5, 50.0)
+        self.sa_yaya_mesafe.setSingleStep(0.5)
+        self.sa_yaya_mesafe.setValue(4.0)
+        self.sa_yaya_mesafe.setSuffix(' m')
+        self.sa_yaya_mesafe.valueChanged.connect(self._sa_yaya_konum_degisti)
+        yy_s.addWidget(self.sa_yaya_mesafe)
+        yy_s.addWidget(T.etiket('y:', 'aciklama'))
+        self.sa_yaya_y = QtWidgets.QDoubleSpinBox()
+        self.sa_yaya_y.setRange(-10.0, 10.0)
+        self.sa_yaya_y.setSingleStep(0.25)
+        self.sa_yaya_y.setValue(0.0)
+        self.sa_yaya_y.setSuffix(' m')
+        self.sa_yaya_y.valueChanged.connect(self._sa_yaya_konum_degisti)
+        yy_s.addWidget(self.sa_yaya_y)
         self.sa_yaya_var = _sa_btn('Yaya var', T.R['kirmizi'])
         self.sa_yaya_var.clicked.connect(lambda: self._sa_yaya_tik(True))
-        self.sa_yaya_yok = _sa_btn('Yaya yok', T.R['ikincil'])
+        self.sa_yaya_yok = _sa_btn('Yok', T.R['ikincil'])
         self.sa_yaya_yok.setChecked(True)
         self.sa_yaya_yok.clicked.connect(lambda: self._sa_yaya_tik(False))
         yg = QtWidgets.QButtonGroup(self)
@@ -1198,6 +1258,12 @@ class SurusSayfasi(Sayfa):
         except OSError as e:
             self.k.gunluk('Groot2 açılamadı (%s): %s (çalıştırılabilir değilse: chmod +x %s)' % (yol, e, yol))
 
+    def _sa_secili_isik(self):
+        for kod, b in self.sa_isik_dugmeler.items():
+            if b.isChecked():
+                return kod
+        return 'yok'
+
     def _sa_secili_levha(self):
         for kod, b in self.sa_levha_dugmeler.items():
             if b.isChecked():
@@ -1205,27 +1271,66 @@ class SurusSayfasi(Sayfa):
         return 'yok'
 
     def _sa_isik_tik(self, kod):
-        self.k.ros.dugum.sahte_algi_yayinla(isik=kod)
+        self.k.ros.dugum.sahte_algi_yayinla(
+            isik=kod,
+            isik_mesafe=float(self.sa_isik_mesafe.value()),
+            isik_y=float(self.sa_isik_y.value()),
+        )
+
+    def _sa_isik_konum_degisti(self, _v):
+        kod = self._sa_secili_isik()
+        if kod != 'yok':
+            self.k.ros.dugum.sahte_algi_yayinla(
+                isik=kod,
+                isik_mesafe=float(self.sa_isik_mesafe.value()),
+                isik_y=float(self.sa_isik_y.value()),
+            )
 
     def _sa_levha_tik(self, kod):
         m = math.inf if kod == 'yok' else float(self.sa_levha_mesafe.value())
-        self.k.ros.dugum.sahte_algi_yayinla(levha=kod, levha_mesafe=m)
+        self.k.ros.dugum.sahte_algi_yayinla(
+            levha=kod, levha_mesafe=m, levha_y=float(self.sa_levha_y.value())
+        )
 
-    def _sa_levha_mesafe_degisti(self, v):
+    def _sa_levha_mesafe_degisti(self, _v):
         kod = self._sa_secili_levha()
         if kod != 'yok':
-            self.k.ros.dugum.sahte_algi_yayinla(levha=kod, levha_mesafe=float(v))
+            self.k.ros.dugum.sahte_algi_yayinla(
+                levha=kod,
+                levha_mesafe=float(self.sa_levha_mesafe.value()),
+                levha_y=float(self.sa_levha_y.value()),
+            )
 
     def _sa_engel_tik(self, var):
         m = float(self.sa_engel_mesafe.value()) if var else math.inf
-        self.k.ros.dugum.sahte_algi_yayinla(engel_mesafe=m)
+        self.k.ros.dugum.sahte_algi_yayinla(
+            engel_tur=str(self.sa_engel_tur.currentData() or 'statik'),
+            engel_mesafe=m,
+            engel_y=float(self.sa_engel_y.value()),
+        )
 
-    def _sa_engel_mesafe_degisti(self, v):
+    def _sa_engel_mesafe_degisti(self, _v):
         if self.sa_engel_var.isChecked():
-            self.k.ros.dugum.sahte_algi_yayinla(engel_mesafe=float(v))
+            self.k.ros.dugum.sahte_algi_yayinla(
+                engel_tur=str(self.sa_engel_tur.currentData() or 'statik'),
+                engel_mesafe=float(self.sa_engel_mesafe.value()),
+                engel_y=float(self.sa_engel_y.value()),
+            )
 
     def _sa_yaya_tik(self, var):
-        self.k.ros.dugum.sahte_algi_yayinla(yaya=bool(var))
+        self.k.ros.dugum.sahte_algi_yayinla(
+            yaya=bool(var),
+            yaya_mesafe=float(self.sa_yaya_mesafe.value()),
+            yaya_y=float(self.sa_yaya_y.value()),
+        )
+
+    def _sa_yaya_konum_degisti(self, _v):
+        if self.sa_yaya_var.isChecked():
+            self.k.ros.dugum.sahte_algi_yayinla(
+                yaya=True,
+                yaya_mesafe=float(self.sa_yaya_mesafe.value()),
+                yaya_y=float(self.sa_yaya_y.value()),
+            )
 
     def _sa_temizle(self):
         self.sa_isik_dugmeler['yok'].setChecked(True)
@@ -1239,7 +1344,7 @@ class SurusSayfasi(Sayfa):
         y = yol or ''
         e = eylem or ''
         n = neden or ''
-        if 'Guvenlik' in y or 'AcilDur' in e or 'EngelDur' in y or n.startswith('acil:') or n == 'engel_yakin':
+        if 'Guvenlik' in y or 'AcilDur' in e or 'EngelDur' in y or n.startswith('acil:') or n in ('engel_yakin', 'dinamik_engel'):
             return 'Güvenlik', T.R['kirmizi'], T.R['kirmizi_acik']
         if 'TrafikIsigi' in y or 'Isik' in y or n in ('kirmizi_isik', 'sari_isik'):
             return 'Işık', T.R['turuncu'], T.R['turuncu_acik']
@@ -1336,25 +1441,38 @@ class SurusSayfasi(Sayfa):
         son_sonuc = d.get('son_gorev_sonucu')
         if isinstance(son_sonuc, dict):
             s_ad = son_sonuc.get('ad') or '—'
+            s_durum = son_sonuc.get('durum') or 'tamamlandi'
             s_m = son_sonuc.get('durus_mesafe_m')
             s_tol = son_sonuc.get('tolerans_icinde')
             s_m_yazi = '%.2f m' % s_m if isinstance(s_m, (int, float)) else '—'
-            s_tol_yazi = '✓ tolerans içi' if s_tol else '✗ tolerans dışı'
+            if s_durum == 'kacirildi':
+                s_tol_yazi = '✗ kaçırıldı (puan=0)'
+            else:
+                s_tol_yazi = '✓ tolerans içi' if s_tol else '✗ tolerans dışı'
             self.karar_alan['son_gorev'].setText('%s · %s · %s' % (s_ad, s_m_yazi, s_tol_yazi))
         else:
             self.karar_alan['son_gorev'].setText('—')
 
         isik = kt.get('isik') or 'yok'
+        im = kt.get('isik_mesafe_m')
+        isik_yazi = '%s (%.1f m)' % (isik, im) if isik != 'yok' and isinstance(im, (int, float)) else isik
         levha = kt.get('levha') or 'yok'
         lm = kt.get('levha_mesafe_m')
         levha_yazi = '%s (%.1f m)' % (levha, lm) if levha != 'yok' and isinstance(lm, (int, float)) else levha
         em = kt.get('engel_mesafe_m')
-        engel_yazi = '%.1f m' % em if isinstance(em, (int, float)) else 'yok'
+        dm = kt.get('dinamik_engel_mesafe_m')
+        dtur = kt.get('dinamik_engel_tur') or 'yok'
+        if kt.get('dinamik_engel_var') and isinstance(dm, (int, float)):
+            engel_yazi = '%s %.1f m' % (dtur, dm)
+        elif isinstance(em, (int, float)):
+            engel_yazi = '%.1f m' % em
+        else:
+            engel_yazi = 'yok'
         yaya_yazi = 'var' if kt.get('yaya_var') else 'yok'
         hs = kt.get('hiz_siniri_ms')
         hs_ek = ' · hız sınırı %.1f m/s' % hs if isinstance(hs, (int, float)) else ''
         self.karar_alan['algi'].setText(
-            'ışık: %s · levha: %s · engel: %s · yaya: %s%s' % (isik, levha_yazi, engel_yazi, yaya_yazi, hs_ek))
+            'ışık: %s · levha: %s · engel: %s · yaya: %s%s' % (isik_yazi, levha_yazi, engel_yazi, yaya_yazi, hs_ek))
         for k_ad, a in self.karar_alan.items():
             if k_ad == 'son_gorev' and isinstance(d.get('son_gorev_sonucu'), dict):
                 renk_s = T.R['yesil'] if d['son_gorev_sonucu'].get('tolerans_icinde') else T.R['turuncu']

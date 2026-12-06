@@ -44,6 +44,8 @@ def generate_launch_description():
         # kendisi ekler (sensor_model NORTK) -> gnss_sigma:=0.0 gnss_hz:=10.0
         DeclareLaunchArgument('gnss_sigma', default_value='1.5'),
         DeclareLaunchArgument('gnss_hz', default_value='4.0'),
+        DeclareLaunchArgument('ideal_algi', default_value='false',
+                              description='true -> CARLA dunyasindan /algi/gt/* (vision_msgs) yayinla'),
     ]
     bridge = Node(package='demetal_lane', executable='carla_bridge', output='screen', parameters=[{
         'host': ParameterValue(L('host'), value_type=str),
@@ -57,7 +59,8 @@ def generate_launch_description():
         'on_uc_ofset_m': ParameterValue(L('on_uc_ofset_m'), value_type=str),
         'publish_tf': ParameterValue(L('publish_tf'), value_type=bool),
         'gnss_sigma': ParameterValue(L('gnss_sigma'), value_type=float),
-        'gnss_hz': ParameterValue(L('gnss_hz'), value_type=float)}])
+        'gnss_hz': ParameterValue(L('gnss_hz'), value_type=float),
+        'ideal_algi': ParameterValue(L('ideal_algi'), value_type=bool)}])
     lane = Node(package='demetal_lane', executable='lane_follow', output='screen', parameters=[{
         'detector': ParameterValue(L('detector'), value_type=str),
         'kp': ParameterValue(L('kp'), value_type=float),

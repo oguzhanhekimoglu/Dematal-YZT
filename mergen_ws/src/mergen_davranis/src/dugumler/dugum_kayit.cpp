@@ -9,12 +9,16 @@ void dugumleriKaydet(BT::BehaviorTreeFactory& fabrika) {
   // Kosullar
   fabrika.registerNodeType<HedefeVardiMi>("HedefeVardiMi");
   fabrika.registerNodeType<HedefeVardiVeyaGectiMi>("HedefeVardiVeyaGectiMi");
+  fabrika.registerNodeType<HedefKacirildiMi>("HedefKacirildiMi");
   fabrika.registerNodeType<FrenMesafesindeMi>("FrenMesafesindeMi");
   fabrika.registerNodeType<HedefTuru>("HedefTuru");
   fabrika.registerNodeType<HedefeYakinMi>("HedefeYakinMi");
   fabrika.registerNodeType<LevhaVarMi>("LevhaVarMi");
   fabrika.registerNodeType<IsikKirmiziMi>("IsikKirmiziMi");
   fabrika.registerNodeType<IsikSariMi>("IsikSariMi");
+  fabrika.registerNodeType<IsikDurmaliMi>("IsikDurmaliMi");
+  fabrika.registerNodeType<DinamikEngelVarMi>("DinamikEngelVarMi");
+  fabrika.registerNodeType<DinamikEngelDurmaliMi>("DinamikEngelDurmaliMi");
   fabrika.registerNodeType<EngelYakinMi>("EngelYakinMi");
   fabrika.registerNodeType<YayaVarMi>("YayaVarMi");
   fabrika.registerNodeType<KonumGuvenilirMi>("KonumGuvenilirMi");
@@ -30,7 +34,10 @@ void dugumleriKaydet(BT::BehaviorTreeFactory& fabrika) {
   fabrika.registerNodeType<TamDurBekle>("TamDurBekle");
   fabrika.registerNodeType<Bekle>("Bekle");
   fabrika.registerNodeType<SonucuKaydet>("SonucuKaydet");
+  fabrika.registerNodeType<KacirilanGoreviKaydet>("KacirilanGoreviKaydet");
   fabrika.registerNodeType<HizSinirla>("HizSinirla");
+  fabrika.registerNodeType<IsikHizSinirla>("IsikHizSinirla");
+  fabrika.registerNodeType<DinamikEngelHizSinirla>("DinamikEngelHizSinirla");
   fabrika.registerNodeType<SiradakiGorev>("SiradakiGorev");
   fabrika.registerNodeType<ParkEt>("ParkEt");
   fabrika.registerNodeType<AcilDur>("AcilDur");

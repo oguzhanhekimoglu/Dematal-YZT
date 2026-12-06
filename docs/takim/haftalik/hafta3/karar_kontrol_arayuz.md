@@ -55,24 +55,21 @@ GPS'siz senaryoda konum kaynağı VSLAM olur. Aynı sözleşme: `nav_msgs/Odomet
 `guven` < 0,4 ise şerit kullanılmaz (rota devam eder; yalnız-şerit modunda araç durur).
 
 ### Levha + Işık — Bera (Senaryo 1, 3, 4, 5)
-Bugün karar düğümü basit topic'leri dinliyor (sahte algıyla test edildi):
+Standart arayüz `vision_msgs/Detection3DArray` (`base_link` çerçevesi, `header.stamp` zorunlu; `score < 0.5` ve `> 1 s` eski veri yok sayılır; yolumuzdaki `|y| < şerit yarısı + pay` en yakın tespit seçilir):
 
-| Topic | Mesaj | Değerler |
-|---|---|---|
-| `/algi/isik` | `std_msgs/String` | `kirmizi` \| `sari` \| `yesil` \| `yok` |
-| `/algi/levha` | `std_msgs/String` | `dur` \| `yaya_gecidi` \| `hiz_sinir_20` \| `hiz_sinir_30` \| `park_yasak` \| `park` \| `durak` \| `girilmez` \| `sola_donulmez` \| `saga_donulmez` \| `yok` |
-| `/algi/levha_mesafe` | `std_msgs/Float32` | m |
+| Topic | Mesaj | Sıklık | İçerik |
+|---|---|---|---|
+| `/algi/isiklar` | `vision_msgs/Detection3DArray` | ≥ 10 Hz | `results[0].hypothesis.class_id`: `kirmizi` \| `sari` \| `yesil`, `score`, `pose`: ışığın / durma çizgisinin konumu (`base_link`). (CARLA GT: `/algi/gt/isiklar`) |
+| `/algi/levhalar` | `vision_msgs/Detection3DArray` | ≥ 10 Hz | `class_id`: `dur` \| `yaya_gecidi` \| `hiz_sinir_20` \| `hiz_sinir_30` \| `park_yasak` \| `park` \| `durak` \| `girilmez` \| `sola_donulmez` \| `saga_donulmez`, `score`, `pose`: levha konumu (`base_link`). (CARLA GT: `/algi/gt/levhalar`) |
 
-PDF "sınıf + güven + konum" istiyor. **Karar (Oğuz, 07.12.2026): standart `vision_msgs/Detection3DArray`** (sınıf, skor,
-konum bir arada; `sudo apt install ros-humble-vision-msgs`). Neden: engel tespiti de aynı mesajı kullanır, bütün algı tek biçimde
-gelir; ROS 2 araçları (RViz vb.) bu mesajı tanır. Geçişte karar düğümünün önüne küçük bir çevirici düğüm konur.
+> Geriye dönük uyum: Eski `std_msgs/String` `/algi/isik`, `/algi/levha` ve `std_msgs/Float32` `/algi/levha_mesafe` topic'leri yedek olarak hâlâ dinlenir (`vision_msgs` öncelikli).
 
 ### Engel tespiti (stereo) — Bera (Senaryo 1, 2, 4, 5)
 | Topic | Mesaj | Sıklık | Not |
 |---|---|---|---|
-| `/algi/engel_mesafe` | `std_msgs/Float32` | ≥ 10 Hz | Yolumuzdaki en yakın engel (m), yoksa `inf` (bugün kullanılan) |
-| `/algi/yaya` | `std_msgs/Bool` | ≥ 10 Hz | Yaya var mı |
-| `/algi/engeller` (öneri) | `vision_msgs/Detection3DArray` | ≥ 10 Hz | `base_link` çerçevesinde konum + boyut + sınıf. Senaryo 2'nin (engelden kaçma, yeniden planlama) girdisi |
+| `/algi/engeller` | `vision_msgs/Detection3DArray` | ≥ 10 Hz | `base_link` çerçevesinde `class_id`: `statik` \| `arac` \| `yaya` \| `bilinmeyen`, `bbox.size`, `pose`, `score` (CARLA GT: `/algi/gt/engeller`). `yaya`/`arac` için fren mesafesi + 3 m kuralı uygulanır |
+| `/algi/engel_mesafe` *(eski)* | `std_msgs/Float32` | ≥ 10 Hz | Yedek basit konu (`inf` = yok) |
+| `/algi/yaya` *(eski)* | `std_msgs/Bool` | ≥ 10 Hz | Yedek basit konu |
 
 ### Araç (Elektronik ekip — Faruk CAN, Levent direksiyon feedback)
 | Topic | Mesaj | Not |

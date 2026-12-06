@@ -68,6 +68,11 @@ def _dugum_olustur(context):
     agac_dosyasi = LaunchConfiguration('agac_dosyasi').perform(context).strip()
     baslangic_bekleme_s = float(LaunchConfiguration('baslangic_bekleme_s').perform(context))
     gps_kullan = LaunchConfiguration('gps_kullan').perform(context).lower() in ('true', '1')
+    algi_kaynagi = LaunchConfiguration('algi_kaynagi').perform(context).strip().lower()
+    if algi_kaynagi not in ('gercek', 'gt'):
+        raise RuntimeError(f"Gecersiz algi_kaynagi argumani: {algi_kaynagi!r} (beklenen: gercek | gt)")
+    yanal_sinir_m = float(LaunchConfiguration('yanal_sinir_m').perform(context))
+    gecis_yanal_sinir_m = float(LaunchConfiguration('gecis_yanal_sinir_m').perform(context))
 
     return [
         Node(
@@ -88,6 +93,9 @@ def _dugum_olustur(context):
                 'tum_gorevler_gecis': tum_gorevler_gecis,
                 'baslangic_bekleme_s': baslangic_bekleme_s,
                 'gps_kullan': gps_kullan,
+                'algi_kaynagi': algi_kaynagi,
+                'yanal_sinir_m': yanal_sinir_m,
+                'gecis_yanal_sinir_m': gecis_yanal_sinir_m,
                 'groot_etkin': groot,
                 'groot_port': groot_port,
             }],
@@ -174,6 +182,21 @@ def generate_launch_description():
             'gps_kullan',
             default_value='true',
             description='true: bekleme sonrasi /odometry/gps gelene kadar yon_arama; false: dogrudan hazir',
+        ),
+        DeclareLaunchArgument(
+            'algi_kaynagi',
+            default_value='gercek',
+            description='Algi kaynagi: gercek (/algi/*) | gt (/algi/gt/*)',
+        ),
+        DeclareLaunchArgument(
+            'yanal_sinir_m',
+            default_value='1.75',
+            description='Gorev noktasi varis yanal tolerans siniri (m)',
+        ),
+        DeclareLaunchArgument(
+            'gecis_yanal_sinir_m',
+            default_value='5.0',
+            description='Gecildi/vardi tespiti yanal siniri (m); ustunde hedef kacirildi sayilir',
         ),
         OpaqueFunction(function=_dugum_olustur),
     ])

@@ -39,11 +39,19 @@ class TamDurBekle : public BT::StatefulActionNode {
   BT::NodeStatus kontrolEt();
 };
 
-// Durakta duruldugunda mevcut gorevin adini, gercek durus mesafesini ve +-1 m tolerans
+// Durakta duruldugunda mevcut gorevin adini, gercek durus mesafesini ve tolerans
 // icinde olup olmadigini kara tahtaya kaydeder (/karar/durum ve RCLCPP_INFO icin).
 class SonucuKaydet : public BT::SyncActionNode {
  public:
   SonucuKaydet(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Yandan gecilen (kacirilan) gorevi puan=0 ile kaydeder ve loglanmasini saglar.
+class KacirilanGoreviKaydet : public BT::SyncActionNode {
+ public:
+  KacirilanGoreviKaydet(const std::string& ad, const BT::NodeConfig& ayar);
   static BT::PortsList providedPorts();
   BT::NodeStatus tick() override;
 };
@@ -67,6 +75,22 @@ class Bekle : public BT::StatefulActionNode {
 class HizSinirla : public BT::SyncActionNode {
  public:
   HizSinirla(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Kirmizi/sari isikta durma noktasina (2.5 m) yumusak fren hiz profili uygular.
+class IsikHizSinirla : public BT::SyncActionNode {
+ public:
+  IsikHizSinirla(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Dinamik engele carpmayacak sekilde mesafeye gore ust hiz siniri uygular.
+class DinamikEngelHizSinirla : public BT::SyncActionNode {
+ public:
+  DinamikEngelHizSinirla(const std::string& ad, const BT::NodeConfig& ayar);
   static BT::PortsList providedPorts();
   BT::NodeStatus tick() override;
 };

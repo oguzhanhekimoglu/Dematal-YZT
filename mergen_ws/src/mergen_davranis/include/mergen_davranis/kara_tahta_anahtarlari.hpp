@@ -41,22 +41,35 @@ inline constexpr const char* GOREV_NOKTALARI = "gorev_noktalari";
 
 // Hedefe yaklasma ve gecme izi (DunyaDurumu gunceller, SiradakiGorev sifirlar)
 inline constexpr const char* HEDEF_GECILDI = "hedef_gecildi";
+inline constexpr const char* HEDEF_KACIRILDI = "hedef_kacirildi";
 inline constexpr const char* HEDEF_EN_YAKIN_M = "hedef_en_yakin_m";
 inline constexpr const char* HEDEF_ILERI_MESAFE_M = "hedef_ileri_mesafe_m";
+inline constexpr const char* HEDEF_YANAL_MESAFE_M = "hedef_yanal_mesafe_m";
+inline constexpr const char* YANAL_SINIR_M = "yanal_sinir_m";
+inline constexpr const char* GECIS_YANAL_SINIR_M = "gecis_yanal_sinir_m";
 
 // Son tamamlanan durak gorevi sonucu (SonucuKaydet yazar, /karar/durum yayinlar)
 inline constexpr const char* SON_GOREV_VAR = "son_gorev_var";
 inline constexpr const char* SON_GOREV_ADI = "son_gorev_adi";
 inline constexpr const char* SON_GOREV_DURUS_MESAFE_M = "son_gorev_durus_mesafe_m";
 inline constexpr const char* SON_GOREV_ILERI_MESAFE_M = "son_gorev_ileri_mesafe_m";
+inline constexpr const char* SON_GOREV_YANAL_MESAFE_M = "son_gorev_yanal_mesafe_m";
 inline constexpr const char* SON_GOREV_TOLERANS_ICINDE = "son_gorev_tolerans_icinde";
+inline constexpr const char* SON_GOREV_DURUM = "son_gorev_durum";  // "tamamlandi" | "kacirildi"
+inline constexpr const char* SON_GOREV_PUAN = "son_gorev_puan";
 inline constexpr const char* SON_GOREV_KAYIT_SAYACI = "son_gorev_kayit_sayaci";
 
 // Algi girdileri (zaman asimi uygulanmis)
 inline constexpr const char* LEVHA = "levha";
 inline constexpr const char* LEVHA_MESAFE_M = "levha_mesafe_m";
 inline constexpr const char* ISIK = "isik";
+inline constexpr const char* ISIK_MESAFE_M = "isik_mesafe_m";
+inline constexpr const char* SON_YESIL_KALKIS_S = "son_yesil_kalkis_s";
 inline constexpr const char* ENGEL_MESAFE_M = "engel_mesafe_m";
+inline constexpr const char* DINAMIK_ENGEL_VAR = "dinamik_engel_var";
+inline constexpr const char* DINAMIK_ENGEL_TUR = "dinamik_engel_tur";  // "yaya" | "arac" | "yok"
+inline constexpr const char* DINAMIK_ENGEL_MESAFE_M = "dinamik_engel_mesafe_m";
+inline constexpr const char* STATIK_ENGEL_MESAFE_M = "statik_engel_mesafe_m";
 inline constexpr const char* YAYA_VAR = "yaya_var";
 
 // Planlama, rotadan sapma ve yasak bildirimi

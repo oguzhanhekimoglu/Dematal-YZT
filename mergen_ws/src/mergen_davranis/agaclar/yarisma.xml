@@ -51,35 +51,60 @@
         <AcilDur name="KonumAcilDur" neden="konum_guvenilmez"/>
       </Sequence>
 
-      <!-- Sartname s.24, s.29 Dinamik Engele Carpmamak (carpma = Turdan Diskalifiye): yaya algilaninca hemen dur -->
+      <!-- Sartname s.24, s.29 Dinamik Engele Carpmamak (carpma = Turdan Diskalifiye): eski /algi/yaya uyumu -->
       <Sequence name="YayaGuvenligi">
         <YayaVarMi/>
         <AcilDur name="YayaAcilDur" neden="yaya_algilandi"/>
       </Sequence>
 
-      <!-- Sartname s.23-24, s.29 Statik/Dinamik Engelden Sakinmak: su an yerel DWA olmadigi icin guvenli mesafede dur -->
-      <!-- TAHMIN, sartnamede yok: engel durma esigi mesafe_m=6.0 (UMS-1 fren mesafesi < 2 m, 3 m/s icin guvenli pay) -->
+      <!-- C2b Dinamik engel (yaya/arac): mesafe < fren_mesafesi + 3 m ise dur ve bekle; engel cikinca devam -->
+      <Sequence name="DinamikEngelDurKurali">
+        <DinamikEngelDurmaliMi fren_ivme_ms2="2.0" pay_m="3.0"/>
+        <Dur name="DinamikEngelDur" neden="dinamik_engel"/>
+      </Sequence>
+
+      <!-- Sartname s.23-24, s.29 Statik Engelden Sakinmak: D16'da sakinma; bu adimda 6 m'de dur -->
       <Sequence name="EngelGuvenligi">
         <EngelYakinMi mesafe_m="6.0"/>
         <Dur name="EngelDur" neden="engel_yakin"/>
       </Sequence>
+
+      <!-- C2b Dinamik engel uzaktayken carpmayacak hiza dusur (ForceFailure ile RotaSur uzerinden uygular) -->
+      <ForceFailure name="DinamikEngelYavaslama">
+        <Sequence name="DinamikEngelYavaslaKurali">
+          <DinamikEngelVarMi/>
+          <DinamikEngelHizSinirla name="DinamikEngelSinir" pay_m="3.0" konfor_ivme_ms2="1.0"/>
+        </Sequence>
+      </ForceFailure>
     </Fallback>
   </BehaviorTree>
 
   <!-- 2. TRAFIK ISIGI ALT AGACI -->
   <BehaviorTree ID="TrafikIsigi">
     <Fallback name="IsikSecimi">
-      <!-- Sartname s.27 Isik Kurallarina Uyum: kirmizida 0-5 m icinde dur (+60 p), gecmek -30 p -->
+      <!-- Sartname s.27 Isik Kurallarina Uyum (B3): kirmizida durma cizgisine 0-5 m kala (hedef 2.5 m) dur (+60 p) -->
       <Sequence name="KirmiziIsikKurali">
-        <IsikKirmiziMi/>
+        <IsikDurmaliMi beklenen="kirmizi" hedef_mesafe_m="2.5" dur_pencere_m="5.0" max_fren_ivme_ms2="3.0"/>
         <Dur name="KirmiziIsikDur" neden="kirmizi_isik"/>
       </Sequence>
+      <ForceFailure name="KirmiziIsikYavaslama">
+        <Sequence name="KirmiziIsikYavaslaKurali">
+          <IsikKirmiziMi/>
+          <IsikHizSinirla name="KirmiziIsikSinir" hedef_mesafe_m="2.5" konfor_ivme_ms2="1.5"/>
+        </Sequence>
+      </ForceFailure>
 
-      <!-- Sartname s.27 Isik Kurallarina Uyum: sari isikta durarak kirmizi ihlalini onle; yesilde bu dal FAILURE doner ve arac 5 sn icinde kalkar (+40 p) -->
+      <!-- Sartname s.27 (B3): sarida durma mesafesi yetmiyorsa gec (ikilem bolgesi), yetiyorsa 0-5 m'de dur -->
       <Sequence name="SariIsikKurali">
-        <IsikSariMi/>
+        <IsikDurmaliMi beklenen="sari" hedef_mesafe_m="2.5" dur_pencere_m="5.0" max_fren_ivme_ms2="3.0"/>
         <Dur name="SariIsikDur" neden="sari_isik"/>
       </Sequence>
+      <ForceFailure name="SariIsikYavaslama">
+        <Sequence name="SariIsikYavaslaKurali">
+          <IsikSariMi max_fren_ivme_ms2="3.0"/>
+          <IsikHizSinirla name="SariIsikSinir" hedef_mesafe_m="2.5" konfor_ivme_ms2="1.5"/>
+        </Sequence>
+      </ForceFailure>
     </Fallback>
   </BehaviorTree>
 
@@ -170,7 +195,7 @@
     <Sequence name="RotadanSapmaYonetimi">
       <RotadanSaptiMi esik_m="3.0" sure_s="1.5" ters_yon_deg="90.0"/>
       <YenidenPlanla bekleme_s="5.0"/>
-      <RotaSur name="YenidenPlanlamaYavasla" hedef_hiz="1.0" neden="yeniden_planlama"/>
+      <RotaSur name="YenidenPlanlamaYavasla" hedef_hiz="1.5" neden="yeniden_planlama"/>
     </Sequence>
   </BehaviorTree>
 
@@ -202,6 +227,13 @@
         </Fallback>
       </Sequence>
 
+      <!-- Yandan gecilen (|yanal| > gecis_yanal_sinir_m) hedef kacirildi: durmadan/puan almadan atla -->
+      <Sequence name="KacirilanGorevAtla">
+        <HedefKacirildiMi/>
+        <KacirilanGoreviKaydet name="KacirilanKaydet"/>
+        <SiradakiGorev name="KacirilanSonrakiGorev"/>
+      </Sequence>
+
       <!-- Sartname s.30 Dogru Yolcu Alma/Indirme (+70 p): varis/gecme veya fren mesafesinde dur, tam durmayi bekle, 17 s bekle, sonucu kaydet, ilerle -->
       <Sequence name="DurakGorevi">
         <HedefTuru tur="yolcu"/>
@@ -222,8 +254,9 @@
         <SiradakiGorev name="SonrakiHedefeGec"/>
       </Sequence>
 
-      <!-- TAHMIN, sartnamede yok: son 3.0 m icinde 1.0 m/s'ye inerek fren mesafesini ~0.5 m'de tut -->
+      <!-- B5: Yalniz durulacak yolcu noktasina son 3.0 m yaklasimda 1.0 m/s; gecis noktalarinda seyir >= 1.5 m/s korunur -->
       <Sequence name="HedefSonYaklasim">
+        <HedefTuru tur="yolcu"/>
         <HedefeYakinMi hedef="mevcut" mesafe_m="3.0"/>
         <RotaSur name="HedefeCokYavasYaklas" hedef_hiz="1.0"/>
       </Sequence>
@@ -244,16 +277,21 @@
     <Condition ID="HedefeVardiMi">
       <input_port name="hedef" default="mevcut"/>
       <input_port name="tolerans_m" default="1.0"/>
+      <input_port name="yanal_sinir_m" default="-1.0"/>
     </Condition>
     <Condition ID="HedefeVardiVeyaGectiMi">
       <input_port name="hedef" default="mevcut"/>
       <input_port name="tolerans_m" default="1.0"/>
+      <input_port name="yanal_sinir_m" default="-1.0"/>
+      <input_port name="gecis_yanal_sinir_m" default="-1.0"/>
       <input_port name="varis_hiz_esigi_ms" default="-1.0"/>
     </Condition>
+    <Condition ID="HedefKacirildiMi"/>
     <Condition ID="FrenMesafesindeMi">
       <input_port name="hedef" default="mevcut"/>
       <input_port name="fren_ivme_ms2" default="2.0"/>
       <input_port name="pay_m" default="0.0"/>
+      <input_port name="gecis_yanal_sinir_m" default="-1.0"/>
     </Condition>
     <Condition ID="HedefTuru">
       <input_port name="tur" default="yolcu"/>
@@ -269,7 +307,20 @@
       <input_port name="kilit_anahtari" default=""/>
     </Condition>
     <Condition ID="IsikKirmiziMi"/>
-    <Condition ID="IsikSariMi"/>
+    <Condition ID="IsikSariMi">
+      <input_port name="max_fren_ivme_ms2" default="3.0"/>
+    </Condition>
+    <Condition ID="IsikDurmaliMi">
+      <input_port name="beklenen" default="kirmizi"/>
+      <input_port name="hedef_mesafe_m" default="2.5"/>
+      <input_port name="dur_pencere_m" default="5.0"/>
+      <input_port name="max_fren_ivme_ms2" default="3.0"/>
+    </Condition>
+    <Condition ID="DinamikEngelVarMi"/>
+    <Condition ID="DinamikEngelDurmaliMi">
+      <input_port name="fren_ivme_ms2" default="2.0"/>
+      <input_port name="pay_m" default="3.0"/>
+    </Condition>
     <Condition ID="EngelYakinMi">
       <input_port name="mesafe_m" default="6.0"/>
     </Condition>
@@ -309,9 +360,19 @@
     </Action>
     <Action ID="SonucuKaydet">
       <input_port name="tolerans_m" default="1.0"/>
+      <input_port name="yanal_sinir_m" default="-1.0"/>
     </Action>
+    <Action ID="KacirilanGoreviKaydet"/>
     <Action ID="HizSinirla">
       <input_port name="v" default="5.55"/>
+    </Action>
+    <Action ID="IsikHizSinirla">
+      <input_port name="hedef_mesafe_m" default="2.5"/>
+      <input_port name="konfor_ivme_ms2" default="1.5"/>
+    </Action>
+    <Action ID="DinamikEngelHizSinirla">
+      <input_port name="pay_m" default="3.0"/>
+      <input_port name="konfor_ivme_ms2" default="1.0"/>
     </Action>
     <Action ID="SiradakiGorev"/>
     <Action ID="ParkEt">

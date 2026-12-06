@@ -8,7 +8,7 @@
 namespace mergen_davranis {
 
 // Aracin on ucunun (front_tip) hedef noktaya tolerans_m icinde ulasip ulasmadigini denetler.
-// Sartname: "Gorev Noktalarina Ulasmak" ve "Dogru Yolcu Alma/Indirme" (+-1 m, on uc referansi).
+// Sartname: "Gorev Noktalarina Ulasmak" ve "Dogru Yolcu Alma/Indirme" (+-1 m ileri/geri, yanal sinir icinde).
 class HedefeVardiMi : public BT::ConditionNode {
  public:
   HedefeVardiMi(const std::string& ad, const BT::NodeConfig& ayar);
@@ -17,10 +17,18 @@ class HedefeVardiMi : public BT::ConditionNode {
 };
 
 // Aracin on ucunun (front_tip) hedef noktaya tolerans_m icinde ulasip ulasmadigini
-// veya yaklasma penceresine girdikten sonra hedefi gecip gecmedigini denetler.
+// veya yanal sinir icinde yaklasma penceresine girdikten sonra hedefi gecip gecmedigini denetler.
 class HedefeVardiVeyaGectiMi : public BT::ConditionNode {
  public:
   HedefeVardiVeyaGectiMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Yandan gecilen hedef "kacirildi" olarak isaretlendiyse SUCCESS doner.
+class HedefKacirildiMi : public BT::ConditionNode {
+ public:
+  HedefKacirildiMi(const std::string& ad, const BT::NodeConfig& ayar);
   static BT::PortsList providedPorts();
   BT::NodeStatus tick() override;
 };
@@ -69,11 +77,35 @@ class IsikKirmiziMi : public BT::ConditionNode {
   BT::NodeStatus tick() override;
 };
 
-// Trafik isiginin sari olup olmadigini denetler.
-// Sartname: "Isik Kurallarina Uyum" (sari isikta guvenli durus, kirmiziya geciste ihlal onleme).
+// Trafik isiginin sari olup olmadigini ve ikilem bolgesi disinda durulmasi gerekip gerekmedigini denetler.
+// Sartname: "Isik Kurallarina Uyum" (sari isikta guvenli durus, durma mesafesi yetmiyorsa gec).
 class IsikSariMi : public BT::ConditionNode {
  public:
   IsikSariMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Kirmizi/sari isikta durma penceresine (0-5 m, hedef 2.5 m) veya fren mesafesine girildiginde SUCCESS doner.
+class IsikDurmaliMi : public BT::ConditionNode {
+ public:
+  IsikDurmaliMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Yolumuzda dinamik engel (yaya/arac) algilandiginda SUCCESS doner.
+class DinamikEngelVarMi : public BT::ConditionNode {
+ public:
+  DinamikEngelVarMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Dinamik engel mesafesi < fren mesafesi + pay_m ise SUCCESS doner.
+class DinamikEngelDurmaliMi : public BT::ConditionNode {
+ public:
+  DinamikEngelDurmaliMi(const std::string& ad, const BT::NodeConfig& ayar);
   static BT::PortsList providedPorts();
   BT::NodeStatus tick() override;
 };

@@ -18,6 +18,7 @@ find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(vision_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
@@ -29,6 +30,7 @@ add_library(mergen_davranis_dugumler STATIC
   src/dugumler/kosullar.cpp
   src/dugumler/eylemler.cpp
   src/dugumler/dugum_kayit.cpp
+  src/algi_isleyici.cpp
   src/hedef_takibi.cpp
   src/gorev_turu.cpp
   src/lokalizasyon_asama.cpp
@@ -38,6 +40,7 @@ add_library(mergen_davranis_dugumler STATIC
 )
 ament_target_dependencies(mergen_davranis_dugumler
   behaviortree_cpp
+  vision_msgs
 )
 
 # Ana ROS 2 dugumu
@@ -55,6 +58,7 @@ ament_target_dependencies(davranis_agaci_node
   std_srvs
   nav_msgs
   geometry_msgs
+  vision_msgs
   tf2
   tf2_ros
   tf2_geometry_msgs
@@ -82,7 +86,7 @@ if(BUILD_TESTING)
   ament_add_gtest(test_agac test/test_agac.cpp)
   if(TARGET test_agac)
     target_link_libraries(test_agac mergen_davranis_dugumler)
-    ament_target_dependencies(test_agac behaviortree_cpp)
+    ament_target_dependencies(test_agac behaviortree_cpp vision_msgs)
     target_compile_definitions(test_agac PRIVATE
       YARISMA_XML_YOLU="${CMAKE_CURRENT_SOURCE_DIR}/agaclar/yarisma.xml"
     )

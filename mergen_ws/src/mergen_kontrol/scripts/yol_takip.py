@@ -52,7 +52,7 @@ class YolTakipDugumu(Node):
         self.declare_parameter('wp_lookahead_k', 0.8)
         self.declare_parameter('wp_yanal_ivme', 1.5)
         self.declare_parameter('wp_fren_ivme', 1.0)
-        self.declare_parameter('wp_min_hiz', 0.8)
+        self.declare_parameter('wp_min_hiz', 1.5)
         self.declare_parameter('wp_bitis_m', 0.0)  # durma karari agacta (hiz 0); plan sonu kesin hedef
         self.declare_parameter('kontrol_hz', 20.0)
         self.declare_parameter('odom_zaman_asimi_s', 1.0)
