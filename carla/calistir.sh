@@ -1,10 +1,13 @@
 #!/bin/bash
 # Arkadasin calistir.sh'sinin ROS 2 Humble surumu (Ubuntu 22.04). Kokpit (repo kokundeki kokpit.sh) bunu cagirir; elle de calisir.
 # CARLA sunucusu acikken:
-#   carla/calistir.sh                                          serit takibi (control:=otonom, lane_follow penceresi)
-#   carla/calistir.sh control:=waypoint rota:=ucuncutur        yalniz rota takibi (Pure Pursuit)
+#   carla/calistir.sh                                          kopru adaptoru (control:=ortak, lane:=false)
+#   carla/calistir.sh control:=dur sensors:=bee1 publish_tf:=false gnss_sigma:=0.0 gnss_hz:=10.0
+#   carla/calistir.sh lane:=true detector:=osm                 kopru + serit algilama (/serit/durum)
 #   carla/calistir.sh rviz                                     RViz2 (demetal.rviz)
-#   secenekler: host:= port:= vehicle:= spawn:=x,y,yaw target_speed:= lane:= detector:=osm|cv|yolo kp:= show:= control:= rota:=
+#   secenekler: host:= port:= vehicle:= spawn:=x,y,yaw lane:= detector:=osm|cv|yolo kp:= show:= control:=
+# Not: planlama (mergen_planlama) ve kontrol (mergen_kontrol) bu betikle OTOMATIK ACILMAZ;
+#      ayri olarak `ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=carla` ile baslatilir.
 # Kapatma: on planda TEK Ctrl-C (kopru senkron modu geri alir). Betikten: timeout --foreground -s INT <sn> ...
 #   Arka planda (&) baslatilirsa SIGINT yok sayilir; kill -9 ile oldurulurse sunucu senkron modda kalir.
 # carla Python paketi ~/.venvs/carla'da (sistem pip'ine kurulmaz: ROS 2 Humble'in numpy/opencv'ini bozar).

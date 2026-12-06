@@ -31,6 +31,7 @@ class DunyaDurumu {
     std::string rota_adi;
     std::string gorev_turleri;
     std::string varsayilan_gorev_turu = "yolcu";
+    bool tum_gorevler_gecis = false;
     std::string on_uc_ofset_m = "auto";
     double varsayilan_on_uc_ofset_m = 2.10;
     double algi_zaman_asimi_s = 1.0;

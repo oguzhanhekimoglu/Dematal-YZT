@@ -11,12 +11,13 @@
   [/plan (nav_msgs/Path)] <── mergen_planlama/planlayici.py (graf | duz, map)
          │
          ▼
-  [konum (/odometry/global)] ──► yol_takip.py ──► /arac/komut (AckermannDriveStamped)
-  [/karar/komut (JSON)] ──────┘                          │
-                                                         ├──► CARLA: carla_bridge.py (mod='ortak') -> VehicleControl
-                                                         ├──► Gazebo: gazebo_adaptor.py -> /cart (CartControl)
-                                                         └──► Gerçek araç: adaptör yazılacak:
-                                                              /arac/komut -> VESC (hız) + STM32 (direksiyon açısı, fren)
+  [konum (/odometry/global)] ─┐
+  [/serit/durum (JSON)] ──────┼─► yol_takip.py (/kontrol/kaynak: rota|serit|hibrit) ──► /arac/komut (AckermannDriveStamped)
+  [/karar/komut (JSON)] ──────┤   └── /kontrol/ayar (hedef_hiz, serit_agirlik)            │
+  [/kontrol/durum (JSON)] ◄───┘                                                            ├──► CARLA: carla_bridge.py (mod='ortak') -> VehicleControl
+                                                                                           ├──► Gazebo: gazebo_adaptor.py -> /cart (CartControl)
+                                                                                           └──► Gerçek araç: adaptör yazılacak:
+                                                                                                /arac/komut -> VESC (hız) + STM32 (direksiyon açısı, fren)
 ```
 
 ---
@@ -28,9 +29,12 @@
 | `/plan` | `nav_msgs/Path` (`transient_local`) | `mergen_planlama/planlayici.py` | `yol_takip.py` | Aracın izleyeceği rota (`map` çerçevesinde) |
 | `/odometry/global` | `nav_msgs/Odometry` | Global EKF (`robot_localization`) | `yol_takip.py`, `planlayici.py` | Varsayılan `konum_topic`: arka aks (`base_link`) konumu ve hızı (iki simde ve gerçek araçta aynı) |
 | `/karar/komut` | `std_msgs/String` (JSON) | `mergen_davranis` | `yol_takip.py` | `{"mod": ..., "hedef_hiz": v, "neden": ...}` (`mod=="dur"` anında `speed=0`) |
+| `/serit/durum` | `std_msgs/String` (JSON) | `lane_follow_node.py` | `yol_takip.py` | `{"aci_rad": +sol, "guven": 0..1, "kaynak": "osm"|"yolo"|"cv"}` |
+| `/kontrol/kaynak` | `std_msgs/String` | Kokpit / CLI | `yol_takip.py` | Çalışırken sürüş kaynağı seçimi: `rota` \| `serit` \| `hibrit` |
+| `/kontrol/ayar` | `std_msgs/String` (JSON) | Kokpit | `yol_takip.py` | Canlı ayar: `{"hedef_hiz": v, "serit_agirlik": w}` |
 | `/demetal/arac_olculeri` | `std_msgs/String` (`transient_local`) | `carla_bridge` | `yol_takip.py` | `dingil_m:="auto"` iken dingil mesafesi okunur |
 | `/arac/komut` | `ackermann_msgs/AckermannDriveStamped` | `yol_takip.py` (20 Hz) | `carla_bridge` / `gazebo_adaptor` | `steering_angle` (rad, + sol), `speed` (m/s ≥ 0) |
-| `/kontrol/durum` | `std_msgs/String` (JSON) | `yol_takip.py` (20 Hz) | İzleme / Kokpit | `kalan_m`, `bakma_noktasi`, `egrilik`, `hedef_hiz`, `bitti`, `durum` |
+| `/kontrol/durum` | `std_msgs/String` (JSON) | `yol_takip.py` (20 Hz) | İzleme / Kokpit | `surus_kaynagi`, `kaynak`, `kalan_m`, `hedef_hiz`, `aci_rad`, `aci_deg`, `serit_guven`, `bitti` |
 | `/cart` | `cart_sim_msgs/CartControl` | `gazebo_adaptor.py` (20 Hz) | Gazebo `CartPlugin` | `throttle`, `brake`, `steer` (+ sol), `shift_gears=FORWARD` |
 
 ---
@@ -70,8 +74,8 @@ python3 -m pytest src/mergen_kontrol/test
 
 ### CARLA'da deneme
 ```bash
-# Terminal 1: CARLA sunucusu + köprü (dur modunda, Bee1 sensörleri açık, TF ve /plan kapalı)
-carla/calistir.sh control:=dur lane:=false sensors:=bee1 publish_tf:=false plan_yayinla:=false gnss_sigma:=0.0 gnss_hz:=10.0
+# Terminal 1: CARLA sunucusu + köprü adaptörü (dur modunda, Bee1 sensörleri açık, TF kapalı)
+carla/calistir.sh control:=dur lane:=false sensors:=bee1 publish_tf:=false gnss_sigma:=0.0 gnss_hz:=10.0
 
 # Terminal 2: Dual-EKF lokalizasyon (/odometry/global, /odometry/gps, /fromLL)
 source ~/Desktop/Dematal-YZT/mergen_ws/install/setup.bash
@@ -80,8 +84,8 @@ ros2 launch mergen_localization carla_lokalizasyon.launch.py gps:=true gps_kalib
 # Terminal 3: Ortak planlama + kontrol (planlayici + yol_takip)
 ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=carla
 
-# Terminal 4: Davranış ağacı (ortak uygulayıcı ile köprüyü 'ortak' moda alır)
-ros2 launch mergen_davranis davranis_agaci.launch.py sim:=carla uygulayici:=ortak
+# Terminal 4: Davranış ağacı (ortak uygulayıcı varsayılan: köprüyü 'ortak' moda alır)
+ros2 launch mergen_davranis davranis_agaci.launch.py sim:=carla
 ```
 
 ### Gazebo'da deneme

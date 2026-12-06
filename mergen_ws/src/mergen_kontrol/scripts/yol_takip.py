@@ -1,29 +1,33 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Ortak Pure Pursuit yol takip dugumu (simulator ve arac bagimsiz).
+"""Ortak yol takip dugumu (Pure Pursuit + serit + hibrit, simulator ve arac bagimsiz).
 
 Girdiler:
   /plan                  (nav_msgs/Path, transient_local)
   <konum_topic>          (nav_msgs/Odometry, varsayilan /odometry/global; base_link pozu)
   /karar/komut           (std_msgs/String JSON: {mod, hedef_hiz, neden})
+  /serit/durum           (std_msgs/String JSON: {aci_rad, guven, kaynak})
+  /kontrol/kaynak        (std_msgs/String: 'rota' | 'serit' | 'hibrit')
+  /kontrol/ayar          (std_msgs/String JSON: {hedef_hiz, serit_agirlik})
   /demetal/arac_olculeri (std_msgs/String JSON: {dingil_m}, dingil_m=='auto' iken)
 
 Ciktilar (sim saatinde 20 Hz):
   /arac/komut            (ackermann_msgs/AckermannDriveStamped)
-  /kontrol/durum         (std_msgs/String JSON: kalan_m, bakma_noktasi, egrilik, hedef_hiz, bitti)
+  /kontrol/durum         (std_msgs/String JSON: surus_kaynagi, kaynak, kalan_m, hedef_hiz, ...)
 """
 import json
 import math
 
 from ackermann_msgs.msg import AckermannDriveStamped
 from nav_msgs.msg import Odometry, Path
-from rcl_interfaces.msg import ParameterDescriptor
+from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 from tf2_ros import Buffer, TransformException, TransformListener
 
+from mergen_kontrol.kaynak_secici import hibrit_karistir, kaynak_coz, serit_modu_komutu
 from mergen_kontrol.pure_pursuit import PurePursuitKontrolcu, plan_yok_komutu, pose_donustur, quat_to_yaw
 
 
@@ -35,7 +39,7 @@ LATCHED = QoSProfile(
 
 
 class YolTakipDugumu(Node):
-    """Standart /plan ve Odometry'den /arac/komut ureten kontrol dugumu."""
+    """Standart /plan, Odometry ve /serit/durum'dan /arac/komut ureten kontrol dugumu."""
 
     def __init__(self):
         super().__init__('yol_takip')
@@ -53,6 +57,11 @@ class YolTakipDugumu(Node):
         self.declare_parameter('kontrol_hz', 20.0)
         self.declare_parameter('odom_zaman_asimi_s', 1.0)
         self.declare_parameter('karar_zaman_asimi_s', 2.0)
+        self.declare_parameter('surus_kaynagi', 'rota')
+        self.declare_parameter('serit_agirlik', 0.6)
+        self.declare_parameter('serit_guven_esik', 0.4)
+        self.declare_parameter('serit_zaman_asimi_s', 0.5)
+        self.declare_parameter('hibrit_max_fark_deg', 12.0)
 
         p = lambda ad: self.get_parameter(ad).value
         self.konum_topic = str(p('konum_topic'))
@@ -60,12 +69,18 @@ class YolTakipDugumu(Node):
         self.odom_timeout = float(p('odom_zaman_asimi_s'))
         self.karar_timeout = float(p('karar_zaman_asimi_s'))
 
+        ilk_kaynak = kaynak_coz(p('surus_kaynagi'))
+        if ilk_kaynak is None:
+            raise RuntimeError("Gecersiz surus_kaynagi: %r (beklenen: rota | serit | hibrit)" % p('surus_kaynagi'))
+        self.surus_kaynagi = ilk_kaynak
+        self.serit_agirlik = max(0.0, min(1.0, float(p('serit_agirlik'))))
+        self.serit_guven_esik = max(0.0, min(1.0, float(p('serit_guven_esik'))))
+        self.serit_timeout = max(0.05, float(p('serit_zaman_asimi_s')))
+        self.hibrit_max_fark_deg = max(1.0, float(p('hibrit_max_fark_deg')))
+
         dingil_ham = p('dingil_m')
         self.dingil_oto = isinstance(dingil_ham, str) and dingil_ham.strip().lower() in ('', 'auto')
-        if self.dingil_oto:
-            dingil_val = 1.50
-        else:
-            dingil_val = float(dingil_ham)
+        dingil_val = 1.50 if self.dingil_oto else float(dingil_ham)
 
         self.pp = PurePursuitKontrolcu(
             dingil_m=dingil_val,
@@ -85,8 +100,15 @@ class YolTakipDugumu(Node):
 
         self.karar_alindi = False
         self.karar_mod = ''
+        self.karar_neden = ''
         self.karar_hiz = 0.0
         self.karar_t = -1.0
+
+        self.serit_alindi = False
+        self.serit_aci_rad = 0.0
+        self.serit_guven = 0.0
+        self.serit_kaynak = ''
+        self.serit_t = -1.0
 
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
@@ -97,14 +119,18 @@ class YolTakipDugumu(Node):
         self.create_subscription(Path, '/plan', self.on_plan, LATCHED)
         self.create_subscription(Odometry, self.konum_topic, self.on_odom, 20)
         self.create_subscription(String, '/karar/komut', self.on_karar, 10)
+        self.create_subscription(String, '/serit/durum', self.on_serit_durum, 10)
+        self.create_subscription(String, '/kontrol/kaynak', self.on_kaynak, 10)
+        self.create_subscription(String, '/kontrol/ayar', self.on_ayar, 10)
         if self.dingil_oto:
             self.create_subscription(String, '/demetal/arac_olculeri', self.on_olculer, LATCHED)
 
+        self.add_on_set_parameters_callback(self.on_params)
         self.create_timer(1.0 / self.kontrol_hz, self.tick)
         self.get_logger().info(
-            'yol_takip hazir: konum=%s, dingil=%s (%.2f m), varsayilan_hiz=%.2f m/s, %.1f Hz'
-            % (self.konum_topic, 'auto' if self.dingil_oto else 'sabit', self.pp.L,
-               self.pp.varsayilan_hiz, self.kontrol_hz)
+            'yol_takip hazir: kaynak=%s, konum=%s, dingil=%s (%.2f m), varsayilan_hiz=%.2f m/s, %.1f Hz'
+            % (self.surus_kaynagi, self.konum_topic, 'auto' if self.dingil_oto else 'sabit',
+               self.pp.L, self.pp.varsayilan_hiz, self.kontrol_hz)
         )
 
     def _sim_now_s(self) -> float:
@@ -175,6 +201,110 @@ class YolTakipDugumu(Node):
         if now_s > 0.0:
             self.karar_t = now_s
 
+    def on_serit_durum(self, msg: String):
+        try:
+            d = json.loads(msg.data)
+        except ValueError:
+            return
+        if not isinstance(d, dict):
+            return
+        try:
+            self.serit_aci_rad = float(d.get('aci_rad', 0.0))
+            self.serit_guven = max(0.0, min(1.0, float(d.get('guven', 0.0))))
+        except (TypeError, ValueError):
+            return
+        self.serit_kaynak = str(d.get('kaynak', '')).strip()
+        self.serit_alindi = True
+        now_s = self._sim_now_s()
+        if now_s > 0.0:
+            self.serit_t = now_s
+
+    def on_kaynak(self, msg: String):
+        yeni = kaynak_coz(msg.data)
+        if yeni is None:
+            self.get_logger().warn('Gecersiz /kontrol/kaynak istegi: %r' % msg.data)
+            return
+        if yeni != self.surus_kaynagi:
+            self.surus_kaynagi = yeni
+            self.get_logger().info('SURUS KAYNAGI: %s' % self.surus_kaynagi)
+
+    def on_ayar(self, msg: String):
+        try:
+            d = json.loads(msg.data)
+        except ValueError:
+            return
+        if not isinstance(d, dict):
+            return
+        if 'hedef_hiz' in d:
+            v = max(0.0, float(d['hedef_hiz']))
+            self.pp.varsayilan_hiz = v
+            self.get_logger().info('AYAR: hedef_hiz = %.2f m/s' % v)
+        if 'serit_agirlik' in d:
+            w = max(0.0, min(1.0, float(d['serit_agirlik'])))
+            self.serit_agirlik = w
+            self.get_logger().info('AYAR: serit_agirlik = %.2f' % w)
+
+    def on_params(self, params):
+        for param in params:
+            if param.name == 'surus_kaynagi':
+                yeni = kaynak_coz(param.value)
+                if yeni is None:
+                    return SetParametersResult(successful=False, reason='Gecersiz surus_kaynagi: %r' % param.value)
+                self.surus_kaynagi = yeni
+            elif param.name == 'varsayilan_hiz':
+                self.pp.varsayilan_hiz = max(0.0, float(param.value))
+            elif param.name == 'serit_agirlik':
+                self.serit_agirlik = max(0.0, min(1.0, float(param.value)))
+            elif param.name == 'serit_guven_esik':
+                self.serit_guven_esik = max(0.0, min(1.0, float(param.value)))
+            elif param.name == 'serit_zaman_asimi_s':
+                self.serit_timeout = max(0.05, float(param.value))
+            elif param.name == 'hibrit_max_fark_deg':
+                self.hibrit_max_fark_deg = max(1.0, float(param.value))
+        return SetParametersResult(successful=True)
+
+    def _serit_yas(self, now_s: float):
+        if not self.serit_alindi or self.serit_t < 0.0 or now_s < self.serit_t:
+            return False, float('inf')
+        return True, now_s - self.serit_t
+
+    def _karar_degerlendir(self, now_s: float):
+        """-> (dur: bool, hedef_hiz_ust: float | None)"""
+        if not self.karar_alindi:
+            return False, None
+        if self.karar_t > 0.0 and (now_s - self.karar_t) > self.karar_timeout:
+            self.get_logger().warn(
+                '/karar/komut zaman asimi (%.2f s) — arac durduruluyor' % (now_s - self.karar_t),
+                throttle_duration_sec=2.0,
+            )
+            return True, 0.0
+        if self.karar_mod == 'dur':
+            return True, 0.0
+        return False, self.karar_hiz
+
+    def _durum_olustur(self, now_s: float, kaynak: str, aci_rad: float, v_hedef: float, temel=None, w=None):
+        serit_gecerli, serit_yas = self._serit_yas(now_s)
+        serit_taze = serit_gecerli and serit_yas <= self.serit_timeout
+        t = temel or {}
+        durum = {
+            'surus_kaynagi': self.surus_kaynagi,
+            'kaynak': kaynak,
+            'aci_rad': round(float(aci_rad), 4),
+            'aci_deg': round(math.degrees(float(aci_rad)), 2),
+            'kalan_m': round(float(t.get('kalan_m', self.pp.kalan)), 2),
+            'yanal_hata_m': round(float(self.pp.yanal_hata), 2),
+            'bakma_noktasi': t.get('bakma_noktasi'),
+            'egrilik': t.get('egrilik', 0.0),
+            'hedef_hiz': round(float(v_hedef), 2),
+            'bitti': bool(t.get('bitti', self.pp.bitti)),
+            'serit_guven': round(float(self.serit_guven), 3) if serit_taze else None,
+            'serit_agirlik': None if w is None else round(float(w), 3),
+            'serit_kaynak': self.serit_kaynak if serit_taze else '',
+        }
+        if 'durum' in t:
+            durum['durum'] = t['durum']
+        return durum
+
     def _komut_yayinla(self, stamp_msg, aci_rad: float, hiz: float, durum: dict):
         cmd = AckermannDriveStamped()
         cmd.header.stamp = stamp_msg
@@ -192,44 +322,55 @@ class YolTakipDugumu(Node):
             return
         stamp_msg = now_ros.to_msg()
 
-        bos_durum = {
-            'kalan_m': round(float(self.pp.kalan), 2),
-            'bakma_noktasi': None,
-            'egrilik': 0.0,
-            'hedef_hiz': 0.0,
-            'bitti': bool(self.pp.bitti),
-        }
+        dur_karar, hedef_hiz_ust = self._karar_degerlendir(now_s)
+
+        if self.surus_kaynagi == 'serit':
+            serit_gecerli, serit_yas = self._serit_yas(now_s)
+            aci_rad, v_hedef, etiket = serit_modu_komutu(
+                serit_gecerli=serit_gecerli,
+                serit_yas_s=serit_yas,
+                serit_aci_rad=self.serit_aci_rad,
+                serit_guven=self.serit_guven,
+                hedef_hiz_karar=hedef_hiz_ust,
+                varsayilan_hiz=self.pp.varsayilan_hiz,
+                karar_dur=dur_karar,
+                zaman_asimi_s=self.serit_timeout,
+                guven_esik=self.serit_guven_esik,
+            )
+            durum = self._durum_olustur(now_s, etiket, aci_rad, v_hedef, w=1.0 if etiket == 'serit' else 0.0)
+            self._komut_yayinla(stamp_msg, aci_rad, v_hedef, durum)
+            return
 
         if self.odom_msg is not None and self.odom_t > 0.0 and (now_s - self.odom_t) > self.odom_timeout:
             self.get_logger().warn(
                 'Konum verisi bayat (%.2f s) — arac durduruluyor' % (now_s - self.odom_t),
                 throttle_duration_sec=2.0,
             )
-            self._komut_yayinla(stamp_msg, 0.0, 0.0, bos_durum)
+            self._komut_yayinla(stamp_msg, 0.0, 0.0, self._durum_olustur(now_s, 'dur (konum bayat)', 0.0, 0.0))
             return
 
         if self.plan_frame is None or len(self.pp.xy) == 0:
             # Plansiz duz ilerleme YALNIZ yon aramada (GPS yonu icin 15 m duz surus; datum yokken plan da yok).
-            # Baska durumda plan yoksa dur: CARLA testi 06.12'de planlayici coktu, arac plansiz 50 m duz gitti.
-            if getattr(self, 'karar_neden', '') != 'yon_arama':
+            if self.karar_neden != 'yon_arama':
                 self.get_logger().warn('/plan yok ve yon aramasi degil — arac durduruluyor', throttle_duration_sec=5.0)
-                self._komut_yayinla(stamp_msg, 0.0, 0.0, bos_durum)
+                self._komut_yayinla(stamp_msg, 0.0, 0.0, self._durum_olustur(now_s, 'dur (plan yok)', 0.0, 0.0))
                 return
             karar_bayat = self.karar_t > 0.0 and (now_s - self.karar_t) > self.karar_timeout
             aci_duz, v_duz, durum_etiket = plan_yok_komutu(
                 self.karar_alindi, karar_bayat, self.karar_mod, self.karar_hiz, max_hiz=2.0
             )
             if durum_etiket is not None:
-                duz_durum = dict(bos_durum)
-                duz_durum['hedef_hiz'] = round(v_duz, 2)
-                duz_durum['durum'] = durum_etiket
-                self._komut_yayinla(stamp_msg, aci_duz, v_duz, duz_durum)
+                temel = {'durum': durum_etiket}
+                self._komut_yayinla(
+                    stamp_msg, aci_duz, v_duz,
+                    self._durum_olustur(now_s, durum_etiket, aci_duz, v_duz, temel=temel),
+                )
             else:
-                self._komut_yayinla(stamp_msg, 0.0, 0.0, bos_durum)
+                self._komut_yayinla(stamp_msg, 0.0, 0.0, self._durum_olustur(now_s, 'dur (karar)', 0.0, 0.0))
             return
 
         if self.odom_msg is None:
-            self._komut_yayinla(stamp_msg, 0.0, 0.0, bos_durum)
+            self._komut_yayinla(stamp_msg, 0.0, 0.0, self._durum_olustur(now_s, 'dur (konum yok)', 0.0, 0.0))
             return
 
         odom = self.odom_msg
@@ -252,7 +393,7 @@ class YolTakipDugumu(Node):
                     % (odom_frame, self.plan_frame, ex),
                     throttle_duration_sec=2.0,
                 )
-                self._komut_yayinla(stamp_msg, 0.0, 0.0, bos_durum)
+                self._komut_yayinla(stamp_msg, 0.0, 0.0, self._durum_olustur(now_s, 'dur (TF yok)', 0.0, 0.0))
                 return
             tr = tf.transform.translation
             rot = tf.transform.rotation
@@ -269,28 +410,36 @@ class YolTakipDugumu(Node):
         else:
             hiz = math.hypot(float(lin.x), float(lin.y))
 
-        dur = False
-        hedef_hiz_ust = None
-        if self.karar_alindi:
-            if self.karar_t > 0.0 and (now_s - self.karar_t) > self.karar_timeout:
-                self.get_logger().warn(
-                    '/karar/komut zaman asimi (%.2f s) — arac durduruluyor'
-                    % (now_s - self.karar_t),
-                    throttle_duration_sec=2.0,
-                )
-                dur = True
-            elif self.karar_mod == 'dur':
-                dur = True
-            else:
-                hedef_hiz_ust = self.karar_hiz
-
-        delta_rad, v_hedef, durum = self.pp.adim(
+        delta_rad, v_hedef, pp_durum = self.pp.adim(
             x, y, yaw_rad, hiz, hedef_hiz_ust=hedef_hiz_ust
         )
-        if dur:
-            v_hedef = 0.0
-            durum['hedef_hiz'] = 0.0
 
+        if dur_karar:
+            v_hedef = 0.0
+            kaynak = 'dur (karar)'
+            w = None
+        elif pp_durum.get('bitti'):
+            kaynak = 'rota bitti'
+            w = None
+        elif self.surus_kaynagi == 'hibrit':
+            serit_gecerli, serit_yas = self._serit_yas(now_s)
+            delta_rad, v_hedef, w, kaynak = hibrit_karistir(
+                aci_rota_rad=delta_rad,
+                v_rota=v_hedef,
+                serit_gecerli=serit_gecerli,
+                serit_yas_s=serit_yas,
+                serit_aci_rad=self.serit_aci_rad,
+                serit_guven=self.serit_guven,
+                serit_agirlik=self.serit_agirlik,
+                zaman_asimi_s=self.serit_timeout,
+                guven_esik=self.serit_guven_esik,
+                max_fark_deg=self.hibrit_max_fark_deg,
+            )
+        else:
+            kaynak = 'rota'
+            w = None
+
+        durum = self._durum_olustur(now_s, kaynak, delta_rad, v_hedef, temel=pp_durum, w=w)
         self._komut_yayinla(stamp_msg, delta_rad, v_hedef, durum)
 
 

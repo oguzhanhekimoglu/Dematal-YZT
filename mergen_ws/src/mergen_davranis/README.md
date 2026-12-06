@@ -117,12 +117,13 @@ $$d_{\text{fren}} = \frac{v^2}{2a} + \text{pay}$$
 
 | Parametre | Varsayılan | Açıklama |
 |---|---|---|
-| `uygulayici` | `"kopru"` | `"kopru"`: `/demetal/surus_modu_istek` + `/demetal/surus_ayar` gönderir; `"ortak"`: köprüye yalnız `"ortak"` modu (ilk + 1 Hz) ister, hız/dur kararını `/karar/komut` üzerinden `mergen_kontrol` yürütür. |
+| `uygulayici` | `"ortak"` | `"ortak"` (varsayılan): köprüye yalnız `"ortak"` modu (ilk + 1 Hz) ister, hız/dur kararını `/karar/komut` üzerinden `mergen_kontrol` yürütür; `"kopru"`: eski uyumluluk modu (`/demetal/surus_modu_istek` + `/demetal/surus_ayar`). |
 | `gorev_turleri` | `""` | Nokta başına tür eşlemesi (ör. `"gorev_1:yolcu,gorev_2:gecis"`). Verilen noktada en yüksek önceliklidir. |
 | `varsayilan_gorev_turu` | `"yolcu"` | `gorev_turleri` içinde olmayan ve ad/açıklama kuralına uymayan noktaların varsayılan türü (`yolcu` \| `gecis`). |
+| `tum_gorevler_gecis` | `false` | `true` ise `datum` / `start` / `park*` dışındaki tüm noktaları (`yolcu*`, `durak*`, açıklama ve `gorev_turleri` dahil) `"gecis"` yapar (kokpit rota modu). |
 | `rota_adi` | `""` (launch `auto`: CARLA'da `ucuncutur`) | Doluysa `/demetal/surus_modu_istek` konusuna `waypoint:<rota>` / `hibrit:<rota>` yazar; boşsa yalnız mod adı gönderilir. |
 
-Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris` / `park*` sabit kalır; diğer noktalar için (1) `gorev_turleri` eşleşmesi, (2) nokta adının `yolcu*` veya `durak*` ile başlaması (`yolcu`), (3) GEOJSON `description` alanında `"yolcu"` geçmesi (`yolcu`), (4) `varsayilan_gorev_turu`.
+Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris` / `park*` sabit kalır; diğer noktalar için (1) `tum_gorevler_gecis == true` ise `"gecis"`, (2) `gorev_turleri` eşleşmesi, (3) nokta adının `yolcu*` veya `durak*` ile başlaması (`yolcu`), (4) GEOJSON `description` alanında `"yolcu"` geçmesi (`yolcu`), (5) `varsayilan_gorev_turu`.
 
 ---
 
@@ -242,5 +243,5 @@ ros2 topic echo /karar/komut
 
 - **Gerçek algı henüz yok:** Trafik ışığı, levha, radar engel ve yaya algısı şu an `/algi/*` topic'lerinden (`sahte_algi.py` ile) beslenir; algı ekibi bu topic adlarına yayınladığında karar düğümü doğrudan çalışır.
 - **`ParkEt` yer tutucudur:** Gerçek park alanı tespiti (boş göz seçimi, paralel/dik park manevrası, park yasağı levhası) henüz olmadığı için `ParkEt` yalnızca `park_giris` noktasına yavaş yaklaşıp durur.
-- **Gazebo'da uygulayıcı yok:** Gazebo'da (`cart_sim`) CARLA köprüsü (`/demetal/surus_modu_istek`, `/demetal/surus_ayar`) bulunmadığı için `davranis_agaci` kararını `/karar/komut` ve `/karar/durum` üzerinden gösterir; aracı yürütmek için ayrı bir takipçi/kontrolcü gerekir.
+- **Gazebo'da yürütme:** Gazebo'da (`cart_sim`) `mergen_kontrol/ortak_kontrol.launch.py sim:=gazebo` (`planlayici` + `yol_takip` + `gazebo_adaptor`) ile `/karar/komut` kararları `/arac/komut` → `/cart` olarak yürütülür.
 - **Sim saati:** `use_sim_time:=true` iken `/clock` yayınlanmıyorsa düğüm `/clock` gelene kadar bekler (`Bekle` düğümü sim saatine bağlıdır).

@@ -33,7 +33,7 @@ STEREO = [
 
 KAYIT_KONULARI = [
     '/clock', '/tf', '/tf_static', '/demetal/odom', '/demetal/speed', '/demetal/surus_modu',
-    '/demetal/waypoint_durum', '/imu/data', '/gnss',
+    '/kontrol/durum', '/serit/durum', '/plan', '/arac/komut', '/imu/data', '/gnss',
     ZED + '/left/image_rect_gray', ZED + '/right/image_rect_gray',
     ZED + '/left/camera_info', ZED + '/right/camera_info', ZED + '/imu/data',
     '/vo', '/rtabmap/odom_info', '/odometry/local', '/odometry/global',
@@ -448,11 +448,10 @@ class GazeboTestSurus(Modul):
 class Kopru(Modul):
     ad = 'kopru'
     baslik = 'Araç + sensörler (köprü)'
-    kisa = 'Aracı dünyaya koyar; kamera, IMU, GPS verisini ROS\'a, sürüş komutlarını araca taşır.'
+    kisa = 'Aracı dünyaya koyar; kamera, IMU, GPS verisini ROS\'a, /arac/komut\'u araca taşır.'
     uzun = ('demetal_lane/carla_bridge: Bee1 sensör takımı (ZED2 stereo 640x360 15 Hz, Xsens IMU+GNSS).\n'
-            'Araç DUR modunda başlar; kim süreceğini aşağıdan istediğin an değiştirebilirsin.\n'
-            'Kusursuz konumu yalnız /demetal/odom konusu olarak verir (TF değil): TF zincirini\n'
-            'bizim lokalizasyon kullanır.\n'
+            'Yalnız adaptör: dur | klavye | kumanda | ortak (/arac/komut + HizPID).\n'
+            'Araç DUR modunda başlar; kusursuz konumu yalnız /demetal/odom olarak verir (TF değil).\n'
             'Komut: carla/calistir.sh control:=dur lane:=false sensors:=bee1 publish_tf:=false gnss_sigma:=0.0 gnss_hz:=10.0')
     bagimli = ('sim',)
 
@@ -464,23 +463,23 @@ class Kopru(Modul):
         x, y, yaw = self.k.baslangic()
         return (['bash', os.path.join(CARLA, 'calistir.sh'), 'control:=dur', 'lane:=false',
                  'host:=' + a['host'], 'port:=%d' % a['port'], 'vehicle:=' + self.k.arac_bp(),
-                 'spawn:=%.2f,%.2f,%.1f' % (x, y, yaw), 'target_speed:=%.2f' % a['hedef_hiz'],
-                 'rota:=' + a['rota'], 'sensors:=' + a['sensorler'], 'publish_tf:=false',
+                 'spawn:=%.2f,%.2f,%.1f' % (x, y, yaw),
+                 'sensors:=' + a['sensorler'], 'publish_tf:=false',
                  'gnss_sigma:=0.0', 'gnss_hz:=10.0'], os.path.join(CARLA, 'veri'), ros_ortam())
 
 
 class Serit(Modul):
     ad = 'serit'
     baslik = 'Şerit algılama'
-    kisa = 'Ön kameradan şeridi bulur, direksiyon önerir. "Şerit takibi" sürüşü bunu kullanır.'
-    uzun = ('Arkadaşın osm şerit takipçisi (demetal_lane/lane_follow, detector=osm).\n'
-            'Girdi: ön kamera. Çıktı: /line (direksiyon açısı) + çizimli görüntü (/demetal/serit/goruntu).\n'
-            'Açık olması aracı sürmez; sadece "Şerit takibi" modu seçilince araç onun önerisiyle gider.\n'
+    kisa = 'Ön kameradan şeridi bulur (/serit/durum). "Şerit" ve "Rota + Şerit" bunu kullanır.'
+    uzun = ('Şerit algılama düğümü (demetal_lane/lane_follow, detector=osm|yolo|cv).\n'
+            'Girdi: ön kamera. Çıktı: /serit/durum (JSON: aci_rad, guven, kaynak) + çizimli görüntü (/demetal/serit/goruntu).\n'
+            'Açık olması aracı sürmez; yol_takip kaynak olarak "serit" veya "hibrit" seçince kullanır.\n'
             'Not: docs/ogrenme/harita/algi-serit-osm.md')
     bagimli = ('kopru',)
 
     def veri_var(self):
-        return self.k.veri.taze('serit') or self.k.veri.taze('serit_komut')
+        return self.k.veri.taze('serit') or self.k.veri.taze('serit_durum') or self.k.veri.taze('serit_komut')
 
     def komut(self):
         a = self.k.ayar
@@ -581,20 +580,55 @@ class Lokalizasyon(Modul):
                  'gps_kalibrasyon:=true'], REPO, ros_ortam())
 
 
+class OrtakKontrol(Modul):
+    ad = 'kontrol'
+    baslik = 'Planlama + kontrol'
+    kisa = 'Küresel rota planlama (/plan) ve Pure Pursuit / şerit yol takibi (/arac/komut).'
+    uzun = ('ros2 launch mergen_kontrol ortak_kontrol.launch.py\n'
+            'CARLA: planlayici (gebze_yol_grafi.json) + yol_takip (/arac/komut).\n'
+            'Gazebo: planlayici (duz) + gazebo_adaptor (/cart) + yol_takip (/arac/komut).\n'
+            'Rota modunda /odometry/global (Lokalizasyon EKF) gereklidir.')
+    bagimli = ('kopru',)
+
+    def __init__(self, k):
+        super().__init__(k, grup_takip=True)
+
+    def bagimlilar(self):
+        return ('gz_sim',) if self.k.sim_turu == 'gazebo' else ('kopru',)
+
+    def veri_var(self):
+        return self.k.veri.taze('kontrol')
+
+    def komut(self):
+        a = self.k.ayar
+        sim = 'gazebo' if self.k.sim_turu == 'gazebo' else 'carla'
+        geojson = mergen_loc_geojson() if sim == 'gazebo' else os.path.join(ROTA_DIR, a['rota'] + '.geojson')
+        kaynak = self.k.secili_kaynak if sim == 'carla' else 'rota'
+        argv = [
+            'ros2', 'launch', 'mergen_kontrol', 'ortak_kontrol.launch.py',
+            'sim:=' + sim,
+            'geojson:=' + geojson,
+            'surus_kaynagi:=' + kaynak,
+            'varsayilan_hiz:=%.2f' % float(a['hedef_hiz']),
+            'serit_agirlik:=%.2f' % float(a['serit_agirlik']),
+        ]
+        return argv, REPO, ros_ortam()
+
+
 class DavranisAgaci(Modul):
     ad = 'davranis'
     baslik = 'Davranış ağacı'
-    kisa = 'Direksiyon çevirmez, mod + hız seçer; lokalizasyon hazır olana kadar "konum güvenilmez -> dur" dalında bekler.'
-    uzun = ('mergen_davranis/davranis_agaci + mergen_localization/geojson_goals.py (/goals).\n'
-            'Ağaç direksiyon çevirmez; güvenlik, trafik ışığı, levha ve görev önceliklerine göre sürüş modu ve hedef hız seçer.\n'
-            'Lokalizasyon hazır olana kadar "konum güvenilmez -> dur" dalında bekler (normal).\n'
-            'CARLA: köprünün modunu (/demetal/surus_modu_istek) ve hızını (/demetal/surus_ayar) yönetir.\n'
-            'Gazebo: uygulayıcı (köprü) yok; kararlar yalnızca Karar kartında gösterilir.')
+    kisa = 'Direksiyon çevirmez, /karar/komut yayınlar; lokalizasyon hazır olana kadar "konum güvenilmez -> dur" dalında bekler.'
+    uzun = ('mergen_davranis/davranis_agaci (uygulayici:=ortak) + mergen_localization/geojson_goals.py (/goals).\n'
+            'Ağaç direksiyon çevirmez; güvenlik, trafik ışığı, levha ve görev önceliklerine göre /karar/komut üzerinden\n'
+            'yol_takip\'e mod ve hedef hız gönderir (her iki simde de Planlama + kontrol üzerinden yürütülür).\n'
+            'Lokalizasyon hazır olana kadar "konum güvenilmez -> dur" dalında bekler (normal).')
     bagimli = ('kopru', 'lokalizasyon')
 
     def __init__(self, k):
         super().__init__(k, grup_takip=True)
         self.goals_s = Surec('davranis_goals', grup_takip=True)
+        self.rota_modu = False
 
     def bagimlilar(self):
         return ('gz_sim', 'lokalizasyon') if self.k.sim_turu == 'gazebo' else ('kopru', 'lokalizasyon')
@@ -641,20 +675,26 @@ class DavranisAgaci(Modul):
     def kapat(self):
         self.s.durdur()
         self.goals_s.durdur()
+        self.rota_modu = False
 
     def komut(self):
         sim = 'gazebo' if self.k.sim_turu == 'gazebo' else 'carla'
         geojson = 'auto' if sim == 'gazebo' else self.geojson_yolu()
         argv = ['ros2', 'launch', 'mergen_davranis', 'davranis_agaci.launch.py',
-                'sim:=' + sim, 'geojson:=' + geojson]
+                'sim:=' + sim, 'uygulayici:=ortak', 'geojson:=' + geojson]
         if sim == 'carla':
             rota = self.k.ayar['rota']
             argv.append('rota_adi:=' + rota)
-            turler = gorev_turleri_metni(self.k.ayar, rota)
-            if turler:
-                argv.append('gorev_turleri:=' + turler)
+            if self.rota_modu:
+                argv.extend(['gorev_turleri:=', 'varsayilan_gorev_turu:=gecis', 'tum_gorevler_gecis:=true'])
+            else:
+                turler = gorev_turleri_metni(self.k.ayar, rota)
+                if turler:
+                    argv.append('gorev_turleri:=' + turler)
         else:
             argv.append('rota_adi:=')
+            if self.rota_modu:
+                argv.extend(['gorev_turleri:=', 'varsayilan_gorev_turu:=gecis', 'tum_gorevler_gecis:=true'])
         return argv, REPO, ros_ortam()
 
 
@@ -776,4 +816,4 @@ class Can(Bee1Ek):
     uzun = 'calistir.sh can. ' + Bee1Ek.desteklenmiyor
 
 
-SIRA = [Sim, GazeboSim, Kopru, GazeboTestSurus, Serit, Vslam, Lokalizasyon, DavranisAgaci, Kayit, RtabmapPencere, Rviz, Engel, Can]
+SIRA = [Sim, GazeboSim, Kopru, GazeboTestSurus, Serit, Vslam, Lokalizasyon, OrtakKontrol, DavranisAgaci, Kayit, RtabmapPencere, Rviz, Engel, Can]

@@ -64,6 +64,7 @@ def _dugum_olustur(context):
             rota_adi = 'ucuncutur' if sim == 'carla' else ''
     gorev_turleri = LaunchConfiguration('gorev_turleri').perform(context).strip()
     varsayilan_gorev_turu = LaunchConfiguration('varsayilan_gorev_turu').perform(context).strip()
+    tum_gorevler_gecis = LaunchConfiguration('tum_gorevler_gecis').perform(context).lower() in ('true', '1')
     agac_dosyasi = LaunchConfiguration('agac_dosyasi').perform(context).strip()
     baslangic_bekleme_s = float(LaunchConfiguration('baslangic_bekleme_s').perform(context))
     gps_kullan = LaunchConfiguration('gps_kullan').perform(context).lower() in ('true', '1')
@@ -84,6 +85,7 @@ def _dugum_olustur(context):
                 'rota_adi': rota_adi,
                 'gorev_turleri': gorev_turleri,
                 'varsayilan_gorev_turu': varsayilan_gorev_turu,
+                'tum_gorevler_gecis': tum_gorevler_gecis,
                 'baslangic_bekleme_s': baslangic_bekleme_s,
                 'gps_kullan': gps_kullan,
                 'groot_etkin': groot,
@@ -120,8 +122,8 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             'uygulayici',
-            default_value='kopru',
-            description='Komut uygulayicisi: kopru (varsayilan) | ortak (/arac/komut)',
+            default_value='ortak',
+            description='Komut uygulayicisi: ortak (/arac/komut, varsayilan) | kopru',
         ),
         DeclareLaunchArgument(
             'rota_adi',
@@ -137,6 +139,11 @@ def generate_launch_description():
             'varsayilan_gorev_turu',
             default_value='yolcu',
             description='gorev_turleri disindaki gorevler icin varsayilan tur: yolcu | gecis',
+        ),
+        DeclareLaunchArgument(
+            'tum_gorevler_gecis',
+            default_value='false',
+            description='true: yolcu*/durak* ve aciklama dahil tum gorev noktalarini gecis say (rota modu)',
         ),
         DeclareLaunchArgument(
             'groot',

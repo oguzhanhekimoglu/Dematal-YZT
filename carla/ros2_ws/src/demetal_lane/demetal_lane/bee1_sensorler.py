@@ -39,6 +39,7 @@ Bilinen farklar (sim sınırları):
 import math
 import random
 import threading
+import time
 
 import carla
 import cv2
@@ -47,9 +48,13 @@ import rclpy
 from builtin_interfaces.msg import Time
 from geometry_msgs.msg import (QuaternionStamped, TransformStamped, TwistWithCovarianceStamped,
                                Vector3Stamped)
+from rclpy.exceptions import InvalidHandle
+from rclpy.impl.implementation_singleton import rclpy_implementation as _rclpy
 from sensor_msgs.msg import (CameraInfo, CompressedImage, FluidPressure, Image, Imu, LaserScan,
                              NavSatFix, NavSatStatus, PointCloud2, PointField, Temperature,
                              TimeReference)
+
+_RCL_HATALARI = tuple(e for e in (getattr(_rclpy, 'RCLError', None), InvalidHandle) if e is not None)
 
 G = 9.80665
 
@@ -145,6 +150,7 @@ class Bee1Sensorler:
         self.node, self.world, self.vehicle, self.P = node, world, vehicle, P
         self.sol_goz_cb = sol_goz_cb          # şerit takibine ZED sol gözünü vermek için
         self.log = node.get_logger()
+        self._kapatiliyor = False
         self.actors = []
         self.lock = threading.Lock()
         self.stamp_cache = {}                 # frame -> duvar zamanı (aynı karenin tüm sensörleri)
@@ -236,7 +242,20 @@ class Bee1Sensorler:
         p('temp', Temperature, '/temperature', 10)
 
     def _ister(self, *adlar):
-        return any(self.pub[a].get_subscription_count() > 0 for a in adlar)
+        if self._kapatiliyor or not rclpy.ok():
+            return False
+        try:
+            return any(self.pub[a].get_subscription_count() > 0 for a in adlar)
+        except _RCL_HATALARI:
+            return False
+
+    def _yayinla(self, ad, msg):
+        if self._kapatiliyor or not rclpy.ok():
+            return
+        try:
+            self.pub[ad].publish(msg)
+        except _RCL_HATALARI:
+            return
 
     def _tf_static(self):
         import tf2_ros
@@ -298,8 +317,12 @@ class Bee1Sensorler:
         def korumali(veri):
             # [Demetal-YZT, Humble] Ctrl-C'de rclpy baglami hemen kapanir (Foxy'de acik kalirdi); CARLA sensor
             # is parcaciklari birkac veri daha getirir -> "publisher's context is invalid". Kapandiysa birak.
-            if rclpy.ok():
+            if self._kapatiliyor or not rclpy.ok():
+                return
+            try:
                 cb(veri)
+            except _RCL_HATALARI:
+                return
         a.listen(korumali)
         return a
 
@@ -384,27 +407,31 @@ class Bee1Sensorler:
         return m
 
     def _goruntu_yayinla(self, goz, bgr, header):
+        if self._kapatiliyor or not rclpy.ok():
+            return
         if self._ister(goz + '_img'):
             m = Image()
             m.header, m.height, m.width = header, ZED_H, ZED_W
             m.encoding, m.is_bigendian, m.step = 'bgr8', 0, ZED_W * 3
             m.data = bgr.tobytes()
-            self.pub[goz + '_img'].publish(m)
+            self._yayinla(goz + '_img', m)
         if self._ister(goz + '_jpg'):
             ok, jpg = cv2.imencode('.jpg', bgr, [cv2.IMWRITE_JPEG_QUALITY, 80])  # zed: jpeg_quality 80
             if ok:
                 m = CompressedImage()
                 m.header, m.format, m.data = header, 'jpeg', jpg.tobytes()
-                self.pub[goz + '_jpg'].publish(m)
+                self._yayinla(goz + '_jpg', m)
         if self._ister(goz + '_gray'):
             m = Image()
             m.header, m.height, m.width = header, ZED_H, ZED_W
             m.encoding, m.is_bigendian, m.step = 'mono8', 0, ZED_W
             m.data = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY).tobytes()
-            self.pub[goz + '_gray'].publish(m)
-        self.pub[goz + '_info'].publish(self._info(header, sag=(goz == 'right')))
+            self._yayinla(goz + '_gray', m)
+        self._yayinla(goz + '_info', self._info(header, sag=(goz == 'right')))
 
     def _on_zed(self, im, goz):
+        if self._kapatiliyor or not rclpy.ok():
+            return
         if goz == 'left' and self.sol_goz_cb is not None:
             self.sol_goz_cb(im)
         bgr =np.frombuffer(im.raw_data, dtype=np.uint8).reshape((im.height, im.width, 4))[:, :, :3]
@@ -422,7 +449,7 @@ class Bee1Sensorler:
                 self._bulut(bgr, d, h)
 
     def _on_depth(self, im):
-        if not self._ister('depth', 'cloud'):
+        if self._kapatiliyor or not rclpy.ok() or not self._ister('depth', 'cloud'):
             return
         a = np.frombuffer(im.raw_data, dtype=np.uint8).reshape((im.height, im.width, 4)).astype(np.float32)
         # CARLA: (R + G*256 + B*256^2) / (256^3-1) * 1000 m ; BGRA sırası
@@ -434,8 +461,8 @@ class Bee1Sensorler:
             m.header, m.height, m.width = h, im.height, im.width
             m.encoding, m.is_bigendian, m.step = '32FC1', 0, im.width * 4
             m.data = d.astype(np.float32).tobytes()
-            self.pub['depth'].publish(m)
-            self.pub['depth_info'].publish(self._info(h))
+            self._yayinla('depth', m)
+            self._yayinla('depth_info', self._info(h))
         if self._ister('cloud'):
             with self.lock:
                 rgb = self.zed_rgb.pop(im.frame, None)
@@ -465,7 +492,7 @@ class Bee1Sensorler:
         out['rgb'] = ((c[:, 2] << 16) | (c[:, 1] << 8) | c[:, 0]).view(np.float32)
         h2 = type(h)()
         h2.stamp, h2.frame_id = h.stamp, 'zed2_left_camera_frame'
-        self.pub['cloud'].publish(bulut_msg(h2, out, XYZRGB_ALANLAR))
+        self._yayinla('cloud', bulut_msg(h2, out, XYZRGB_ALANLAR))
 
     # ---------------------------------------------------------------- IMU
     @staticmethod
@@ -490,25 +517,29 @@ class Bee1Sensorler:
         return m
 
     def _on_zed_imu(self, m):
+        if self._kapatiliyor or not rclpy.ok():
+            return
         a, w = self._imu_ros(m)
         r, p, y = carla_rpy(m.transform.rotation)
         h = self._header(m.frame, 'zed2_imu_link')
-        self.pub['zimu'].publish(self._imu_msg(h, q_rpy(r, p, y), a, w))
-        self.pub['zimu_raw'].publish(self._imu_msg(h, None, a, w, oryantasyon=False))
+        self._yayinla('zimu', self._imu_msg(h, q_rpy(r, p, y), a, w))
+        self._yayinla('zimu_raw', self._imu_msg(h, None, a, w, oryantasyon=False))
 
     def _v3(self, ad, h, v):
         m = Vector3Stamped()
         m.header = h
         m.vector.x, m.vector.y, m.vector.z = (float(x) for x in v)
-        self.pub[ad].publish(m)
+        self._yayinla(ad, m)
 
     def _q(self, ad, h, q):
         m = QuaternionStamped()
         m.header = h
         m.quaternion.x, m.quaternion.y, m.quaternion.z, m.quaternion.w = (float(x) for x in q)
-        self.pub[ad].publish(m)
+        self._yayinla(ad, m)
 
     def _on_xsens_imu(self, m):
+        if self._kapatiliyor or not rclpy.ok():
+            return
         P = self.P
         a, w = self._imu_ros(m)
         r, p, y = carla_rpy(m.transform.rotation)       # CARLA x=Doğu, -y=Kuzey -> ENU
@@ -517,7 +548,7 @@ class Bee1Sensorler:
         y_olc += random.gauss(0.0, math.radians(0.2))
         q = q_rpy(r, p, y_olc)
         h = self._header(m.frame, 'xsens_imu')
-        self.pub['imu'].publish(self._imu_msg(h, q, a, w))
+        self._yayinla('imu', self._imu_msg(h, q, a, w))
         self._v3('acc', h, a)
         self._v3('gyr', h, w)
         dt = 0.0 if self.son_imu_t is None else max(0.0, m.timestamp - self.son_imu_t)
@@ -535,7 +566,7 @@ class Bee1Sensorler:
         tr.header = h
         tr.time_ref = stamp_msg(m.timestamp)
         tr.source = 'carla'
-        self.pub['tref'].publish(tr)
+        self._yayinla('tref', tr)
         self._q('fq', h, q)
         self._v3('ffree', h, R @ np.array(a) - np.array([0.0, 0.0, G]))
         v = self.vehicle.get_velocity()
@@ -545,7 +576,7 @@ class Bee1Sensorler:
         tw.header = h
         tw.twist.twist.linear.x, tw.twist.twist.linear.y, tw.twist.twist.linear.z = (float(x) for x in venu)
         tw.twist.twist.angular.x, tw.twist.twist.angular.y, tw.twist.twist.angular.z = (float(x) for x in w)
-        self.pub['ftwist'].publish(tw)
+        self._yayinla('ftwist', tw)
         if self.son_gnss is not None:
             lat, lon, alt = self.son_gnss
             dn, de = random.gauss(0, float(P['positionlla_sigma'])), random.gauss(0, float(P['positionlla_sigma']))
@@ -553,11 +584,11 @@ class Bee1Sensorler:
             pr = FluidPressure()
             pr.header = h
             pr.fluid_pressure = 101325.0 * (1.0 - 2.25577e-5 * alt) ** 5.25588
-            self.pub['pres'].publish(pr)
+            self._yayinla('pres', pr)
             te = Temperature()
             te.header = h
             te.temperature = 30.0
-            self.pub['temp'].publish(te)
+            self._yayinla('temp', te)
 
     @staticmethod
     def _lla_kaydir(lat, lon, dn, de):
@@ -565,6 +596,8 @@ class Bee1Sensorler:
         return (lat + math.degrees(dn / R), lon + math.degrees(de / (R * math.cos(math.radians(lat)))))
 
     def _on_gnss(self, m):
+        if self._kapatiliyor or not rclpy.ok():
+            return
         alt = m.altitude + float(self.P['rakim'])
         self.son_gnss = (m.latitude, m.longitude, alt)
         if m.timestamp - self.gnss_son_t < 1.0 / float(self.P['gnss_hz']) - 1e-6:
@@ -578,11 +611,13 @@ class Bee1Sensorler:
         f.latitude, f.longitude, f.altitude = lat, lon, alt
         f.position_covariance = [sg * sg, 0.0, 0.0, 0.0, sg * sg, 0.0, 0.0, 0.0, 4 * sg * sg]
         f.position_covariance_type = NavSatFix.COVARIANCE_TYPE_DIAGONAL_KNOWN
-        self.pub['gnss'].publish(f)
+        self._yayinla('gnss', f)
 
     # ---------------------------------------------------------------- lidar
     def _on_lidar(self, m):
         """CARLA her adımda turun bir dilimini verir; 0.1 s (bir VLP-16 turu) birikince yayınla."""
+        if self._kapatiliyor or not rclpy.ok():
+            return
         if self.lidar_t0 is None:                 # ilk dilimin kapsadığı süre bilinmiyor -> at
             self.lidar_t0 = m.timestamp
             return
@@ -608,7 +643,7 @@ class Bee1Sensorler:
         out['time'] = ((-az) % (2 * np.pi)) / (2 * np.pi) * 0.1   # VLP-16 saat yönünde döner
         h = self._header(m.frame, 'velodyne')
         if self._ister('velodyne'):
-            self.pub['velodyne'].publish(bulut_msg(h, out, VELODYNE_ALANLAR))
+            self._yayinla('velodyne', bulut_msg(h, out, VELODYNE_ALANLAR))
         if self._ister('scan'):
             self._scan(h, x[ring == 7], y[ring == 7], r[ring == 7])
 
@@ -626,17 +661,33 @@ class Bee1Sensorler:
         m.time_increment, m.scan_time = 0.1 / n, 0.1
         m.range_min, m.range_max = float(self.P['lidar_min_range']), float(self.P['lidar_range'])
         m.ranges = ranges.tolist()
-        self.pub['scan'].publish(m)
+        self._yayinla('scan', m)
 
     # ---------------------------------------------------------------- temizlik
     def temizle(self):
+        self._kapatiliyor = True
+        t_toplam = time.monotonic()
+        toplam = len(self.actors)
+        dur_say = 0
+        t0 = time.monotonic()
         for a in reversed(self.actors):
             try:
                 a.stop()
+                dur_say += 1
             except Exception:
                 pass
+        t_stop = time.monotonic() - t0
+        sil_say = 0
+        t1 = time.monotonic()
+        for a in reversed(self.actors):
             try:
                 a.destroy()
+                sil_say += 1
             except Exception:
                 pass
+        t_destroy = time.monotonic() - t1
         self.actors = []
+        self.log.info(
+            'Bee1 sensor temizle: %d/%d stop (%.3f s), %d/%d destroy (%.3f s), toplam %.3f s'
+            % (dur_say, toplam, t_stop, sil_say, toplam, t_destroy, time.monotonic() - t_toplam)
+        )

@@ -132,7 +132,8 @@ void DunyaDurumu::geojsonYukle(const std::string& yol) {
     std::string aciklama = props ? props->metinAl("description", "") : "";
     GorevBilgisi nokta;
     nokta.ad = ad;
-    nokta.tur = noktaTuruBelirle(ad, aciklama, gorev_turleri_haritasi_, varsayilan_gorev_turu_);
+    nokta.tur = noktaTuruBelirle(ad, aciklama, gorev_turleri_haritasi_,
+                                 varsayilan_gorev_turu_, ayarlar_.tum_gorevler_gecis);
     nokta.konum_hazir = false;
     ham_noktalar_.push_back(std::move(nokta));
   }

@@ -39,27 +39,25 @@ SURUS_MODLARI = [
      'Y/4: el freni çek\nSol çubuk: direksiyon · Sağ çubuk: yukarı gaz, aşağı fren · SELECT: stop', ()),
     ('waypoint', 'Rota takibi', 'Haritadaki rotayı izler. Kamera kullanmaz.',
      'Araç seçili rotanın (GEOJSON görev noktaları) üzerinden gider: Pure Pursuit direksiyon + hız kontrolü.\n'
-     'Konumu simülatörden hatasız alır; kamera ve şerit kullanmaz. Rota, aracın şu anki yerinden başlar.', ()),
+     'Her iki simülatörde de çalışır (mergen_planlama + mergen_kontrol); lokalizasyon (/odometry/global) gerektirir.', ()),
     ('serit', 'Şerit takibi', 'Kamera şeridi görür, görüntü işlemeyle sürer.',
-     'Arkadaşın görüntü işleme algoritması (osm) ön kamerada şeridi bulur, direksiyonu o önerir.\n'
-     'Rota bilmez: kavşakta hangi yöne döneceğini seçemez. Başlangıçta direksiyonu sert kırıp bariyere\n'
-     'girebiliyor (denemelerde ~her iki koşudan biri); o zaman "Aracı başlangıca al". "Şerit algılama" açılır.',
+     'Şerit algılama (/serit/durum) ön kamerada şeridi bulur, yol_takip üzerinden sürer.\n'
+     'Rota bilmez: kavşakta hangi yöne döneceğini seçemez. "Şerit algılama" açılır (yalnız CARLA).',
      ('serit',)),
     ('hibrit', 'Rota + Şerit', 'Rota yön verir, şerit ince ayar yapar.',
      'İkisi birlikte: direksiyon = şerit payı × şerit önerisi + (1 − pay) × rota önerisi; hız rotadan.\n'
-     'Şerit emin değilse (güven düşük), susarsa ya da rotadan çok ayrışırsa (kavşak) yalnız rota sürer.\n'
-     '"Şerit algılama" açılır.', ('serit',)),
+     'Şerit emin değilse (güven düşük), bayatsa (>0,5 s) ya da rotadan çok ayrışırsa yalnız rota sürer.\n'
+     '"Şerit algılama" ve "Planlama + kontrol" açılır (yalnız CARLA).', ('serit',)),
     ('harici', 'Harici', 'Başka bir yazılım sürer.',
-     'CARLA köprüsü veya kokpit (Gazebo) araca komut göndermez; aracı başka bir ROS düğümü '
-     '(ör. drive_pattern.py, cart_teleop_key.py, CAN emülatörü, kendi kontrolcün) sürer.', ()),
+     'Kokpitin Planlama + kontrol düğümü durdurulur; aracı başka bir ROS düğümü '
+     '(CARLA: /arac/komut; Gazebo: /cart veya drive_pattern.py) sürer.', ()),
 ]
 MOD_AD = {m[0]: m[1] for m in SURUS_MODLARI}
 MOD_AD['ortak'] = 'Ortak (/arac/komut)'
 CARLA_MOD_IPUCU = {
     'kumanda': 'yalnız CARLA: Beemobs kumanda sürücüsü CARLA köprüsüne bağlıdır.',
-    'waypoint': 'yalnız CARLA: Pure Pursuit rota denetleyicisi CARLA köprüsüne bağlıdır.',
-    'serit': 'yalnız CARLA: şerit algılama ve denetleyicisi CARLA köprüsüne bağlıdır.',
-    'hibrit': 'yalnız CARLA: rota + şerit denetleyicisi CARLA köprüsüne bağlıdır.',
+    'serit': "şerit algısı yalnız CARLA'da: osm CARLA haritası, YOLO CARLA görüntüsüyle eğitildi",
+    'hibrit': "şerit algısı yalnız CARLA'da: osm CARLA haritası, YOLO CARLA görüntüsüyle eğitildi",
 }
 
 
@@ -99,6 +97,8 @@ class ModulSatiri(QtWidgets.QFrame):
 
     def _degisti(self, acik):
         if acik:
+            if self.m.ad == 'davranis':
+                self.m.rota_modu = False
             self.k.ac(self.m)
         else:
             self.k.kapat(self.m)
@@ -520,7 +520,7 @@ class BaslarkenSayfasi(Sayfa):
             if not self.k3.no.property('bitti'):
                 self.k3.no.setText(adim_no)
         carla_ozel = {
-            'serit': 'yalnız CARLA: şerit algılama CARLA köprüsüne bağlıdır.',
+            'serit': "şerit algısı yalnız CARLA'da: osm CARLA haritası, YOLO CARLA görüntüsüyle eğitildi",
         }
         for ad, (l, h) in self.ozet_satirlar.items():
             if ad in ('gz_sim', 'gz_test'):
@@ -540,9 +540,9 @@ class BaslarkenSayfasi(Sayfa):
                 '1) Dünya ve TF seçeneğini ayarlayıp <b>Gazebo simülatörü</b> anahtarını aç.<br>'
                 '2) <b>Konum ve VSLAM</b> sayfasında <b>Lokalizasyon (EKF)</b>\'i araç <b>Dur</b> modundayken aç '
                 've ~12 s bekle; <b>senaryo2.world</b>\'de <b>Visual SLAM (RTAB-Map)</b>\'i de açabilirsin.<br>'
-                '3) <b>Sürüş</b> sayfasında <b>Klavye</b> veya <b>Test sürüşü (drive_pattern)</b> ile sür; '
-                'kuşbakışında VSLAM/EKF izlerini ve canlı hatayı, <b>Kayıtlar</b> sayfasında rosbag kaydını kullan.<br><br>'
-                'Rota, şerit, senaryo ve CARLA kaydı yalnız CARLA içindir.')
+                '3) <b>Sürüş</b> sayfasında <b>Rota takibi</b>, <b>Davranış ağacı</b>, <b>Klavye</b> veya '
+                '<b>Test sürüşü</b> ile sür; <b>Kayıtlar</b>\'da rosbag al.<br><br>'
+                'Kumanda, şerit algılama, senaryo ve CARLA kaydı yalnız CARLA içindir.')
         else:
             self.ilk_kez_yazi.setText(
                 '1) "Hepsini sırayla aç"a bas ve sarı ışıkların yeşile dönmesini bekle.<br>'
@@ -700,6 +700,22 @@ class SurusSayfasi(Sayfa):
                                      % (T.R['kirmizi'], T.R['kirmizi_acik']))
         self.mod_uyari.hide()
         kart.ekle(self.mod_uyari)
+        self.lok_uyari_kutu = QtWidgets.QFrame()
+        self.lok_uyari_kutu.setStyleSheet('QFrame { background: %s; border-radius: 6px; }' % T.R['sari_acik'])
+        luk = QtWidgets.QHBoxLayout(self.lok_uyari_kutu)
+        luk.setContentsMargins(8, 6, 8, 6)
+        luk.setSpacing(8)
+        self.lok_uyari_yazi = T.etiket(
+            '⚠ Rota için lokalizasyon (/odometry/global) gerekli — Pure Pursuit gerçek araçtaki gibi EKF konumunu kullanır.',
+            sar=True)
+        self.lok_uyari_yazi.setStyleSheet('color: #6b4a00; font-size: 9pt;')
+        luk.addWidget(self.lok_uyari_yazi, 1)
+        self.lok_ac_dugme = T.dugme('Lokalizasyonu aç', 'birincil',
+                                    ipucu='Lokalizasyon (EKF) modülünü başlatır (araç dururken ~12 s bekleyin).',
+                                    tik=lambda: self.k.ac(self.k.moduller['lokalizasyon']))
+        luk.addWidget(self.lok_ac_dugme)
+        self.lok_uyari_kutu.hide()
+        kart.ekle(self.lok_uyari_kutu)
         self.agac_surus_bilgi = T.etiket('', sar=True)
         self.agac_surus_bilgi.setStyleSheet('color: %s; background: %s; border-radius: 6px; padding: 6px 8px; '
                                             'font-size: 9pt; font-weight: 600;' % (T.R['mavi_koyu'], T.R['mavi_acik']))
@@ -777,11 +793,7 @@ class SurusSayfasi(Sayfa):
         kart = T.Kart('Karar (Davranış ağacı)')
         self.karar_karti = kart
         kart.ekle(self.satir('davranis', kisa=True))
-        self.karar_gz_notu = T.etiket(
-            'ℹ Gazebo\'da uygulayıcı yok: kararlar yalnız aşağıda gösterilir (araca komut gönderilmez).',
-            sar=True)
-        self.karar_gz_notu.setStyleSheet('background: %s; color: %s; border-radius: 6px; padding: 6px 8px; '
-                                          'font-size: 9pt;' % (T.R['sari_acik'], '#6b4a00'))
+        self.karar_gz_notu = T.etiket('', sar=True)
         self.karar_gz_notu.hide()
         kart.ekle(self.karar_gz_notu)
 
@@ -1002,6 +1014,8 @@ class SurusSayfasi(Sayfa):
         # ---- ayarlar (moda gore)
         kart = T.Kart('Sürüş ayarları')
         self.ayar_karti = kart
+        kart.ekle(self.satir('kontrol', kisa=True))
+        kart.ekle(T.ayrac())
         f = form()
         self.rota = QtWidgets.QComboBox()
         self.rota.addItems(M.rotalar())
@@ -1238,7 +1252,7 @@ class SurusSayfasi(Sayfa):
         return 'Görev', T.R['yesil'], T.R['yesil_acik']
 
     def _karar_tazele(self, gz):
-        self.karar_gz_notu.setVisible(gz)
+        self.karar_gz_notu.setVisible(False)
         self._groot2_durum_tazele()
         v = self.k.veri
         with v.lock:
@@ -1393,17 +1407,17 @@ class SurusSayfasi(Sayfa):
         self.gz_test_karti.setVisible(gz)
         self.gorev_karti.setEnabled(not gz)
         self.gorev_karti.setToolTip(
-            'yalnız CARLA: rota GEOJSON dosyaları CARLA içindir.' if gz else '')
-        self.ayar_karti.setEnabled(not gz)
-        self.ayar_karti.setToolTip(
-            'yalnız CARLA: rota ve şerit denetleyicileri CARLA köprüsüne bağlıdır.' if gz else '')
+            'Gazebo\'da varsayılan test_goals_flat.geojson görevleri kullanılır.' if gz else '')
+        self.ayar_karti.setEnabled(True)
+        self.ayar_karti.setToolTip('')
+        self.rota.setEnabled(not gz)
+        self.rota.setToolTip('Gazebo\'da varsayılan test_goals_flat.geojson kullanılır.' if gz else '')
+        serit_ip = "şerit algısı yalnız CARLA'da: osm CARLA haritası, YOLO CARLA görüntüsüyle eğitildi" if gz else ''
         self.serit_karti.setEnabled(not gz)
-        self.serit_karti.setToolTip(
-            'yalnız CARLA: şerit algılama ve denetleyicisi CARLA köprüsüne bağlıdır.' if gz else '')
+        self.serit_karti.setToolTip(serit_ip)
         self.serit_ekran_kutu.setEnabled(not gz)
-        self.serit_ekran_kutu.setToolTip(
-            'yalnız CARLA: şerit algılama ve denetleyicisi CARLA köprüsüne bağlıdır.' if gz else '')
-        self.karar_gz_notu.setVisible(gz)
+        self.serit_ekran_kutu.setToolTip(serit_ip)
+        self.karar_gz_notu.setVisible(False)
         self.canli.sim_modu_uygula(gz)
 
     def tazele(self):
@@ -1413,7 +1427,7 @@ class SurusSayfasi(Sayfa):
         kopru = k.kopru_acik()
         mod = k.aktif_surus_modu() if kopru else None
         for ad, mk in self.mod_kartlari.items():
-            if gz and ad not in ('dur', 'klavye', 'harici'):
+            if gz and ad in ('kumanda', 'serit', 'hibrit'):
                 mk.setEnabled(False)
                 mk.setToolTip(CARLA_MOD_IPUCU.get(ad, 'yalnız CARLA'))
                 mk.blockSignals(True)
@@ -1430,6 +1444,22 @@ class SurusSayfasi(Sayfa):
         self.sifirla.setEnabled(kopru and not gz)
         self.sifirla.setToolTip(
             'yalnız CARLA: aracı başlangıca alma servisi CARLA köprüsüne bağlıdır.' if gz else '')
+        odom_global_taze = k.veri.taze('odom_global', sn=2.5)
+        if kopru and not odom_global_taze:
+            lok_d = k.moduller['lokalizasyon'].durum()[0]
+            if lok_d in ('basliyor', 'calisiyor'):
+                self.lok_uyari_yazi.setText(
+                    '⏳ Rota için lokalizasyon (/odometry/global) bekleniyor — araç dururken ~12 s sürer.')
+                self.lok_ac_dugme.hide()
+            else:
+                self.lok_uyari_yazi.setText(
+                    '⚠ Rota için lokalizasyon (/odometry/global) gerekli — Pure Pursuit gerçek araçtaki gibi EKF konumunu kullanır.')
+                hazir_lok, _ = k.moduller['lokalizasyon'].hazir_mi()
+                self.lok_ac_dugme.setEnabled(hazir_lok)
+                self.lok_ac_dugme.show()
+            self.lok_uyari_kutu.show()
+        else:
+            self.lok_uyari_kutu.hide()
         if gz:
             td, _ = k.moduller['gz_test'].durum()
             calisiyor = k.moduller['gz_test'].s.calisiyor()
@@ -1447,10 +1477,9 @@ class SurusSayfasi(Sayfa):
                 uzun = 'Ortak kontrol arayüzü (/arac/komut): dış kontrol düğümü (yol_takip) sürer.'
             self.mod_uzun.setText(uzun.replace('\n', '<br>'))
         hata = (k.veri.surus or {}).get('hata') if (kopru and not gz) else ''
-        # takildi mi? otonom modda hedef hiz var ama arac 4 s'dir yerinde (ornek: serit algoritmasi
-        # baslangicta direksiyonu sert kirip bariyere girdi, 06.12.2026)
-        d = k.veri.surus or {}
-        if not gz and kopru and mod in ('serit', 'waypoint', 'hibrit') and (d.get('hedef_hiz') or 0) > 0.5 and k.veri.hiz < 0.15:
+        kd = k.veri.kontrol if k.veri.taze('kontrol') else {}
+        hiz_mevcut = k.veri.gz_hiz if gz else k.veri.hiz
+        if kopru and mod in ('serit', 'waypoint', 'hibrit') and (kd.get('hedef_hiz') or 0) > 0.5 and hiz_mevcut < 0.15:
             self._takili_t = self._takili_t or time.time()
         else:
             self._takili_t = None
@@ -1460,33 +1489,34 @@ class SurusSayfasi(Sayfa):
         self.mod_uyari.setText('⚠ ' + hata if hata else '')
         self.mod_uyari.setVisible(bool(hata))
         agac_acik = k.davranis_acik_mi()
+        bekleyen_rota = bool(k._bekleyen_davranis and k._bekleyen_davranis.get('rota_modu'))
         if not agac_acik:
             k.agac_yeniden_baslat_gerekli = False
         self.gorev_yeniden_baslat_uyari.setVisible(bool(not gz and agac_acik and k.agac_yeniden_baslat_gerekli))
-        if not agac_acik:
+        if not agac_acik and not bekleyen_rota:
             self._elle_uyari_mod = None
             self.agac_surus_bilgi.hide()
             self.agac_elle_kutu.hide()
         else:
-            if gz:
+            if (agac_acik and k.moduller['davranis'].rota_modu) or bekleyen_rota:
                 self.agac_surus_bilgi.setText(
-                    'Davranış ağacı açık — Gazebo\'da uygulayıcı yok; kararlar yalnız Karar kartında gösterilir.')
-                self.agac_elle_kutu.hide()
+                    'Rota modu: davranış ağacı başlangıcı yönetir (12 s bekleme, GPS yönü için düz sürüş), '
+                    'görev noktalarında durmaz.')
             else:
                 self.agac_surus_bilgi.setText(
-                    'Davranış ağacı sürüyor — köprünün modunu (/demetal/surus_modu_istek) ve hızını ağaç yönetir.')
-                if self._elle_uyari_mod:
-                    self.agac_elle_yazi.setText(
-                        '⚠ Elle "%s" seçildi. Ağaç bir sonraki komutta modu geri alabilir — elle sürmek için ağacı durdur.'
-                        % self._elle_uyari_mod)
-                    self.agac_elle_kutu.show()
-                else:
-                    self.agac_elle_kutu.hide()
+                    'Davranış ağacı sürüyor — kararlar (/karar/komut) yol_takip üzerinden aracı yönetir.')
+            if agac_acik and self._elle_uyari_mod:
+                self.agac_elle_yazi.setText(
+                    '⚠ Elle "%s" seçildi — elle sürmek için Davranış ağacını durdur.'
+                    % self._elle_uyari_mod)
+                self.agac_elle_kutu.show()
+            else:
+                self.agac_elle_kutu.hide()
             self.agac_surus_bilgi.show()
         rotali = mod in ('waypoint', 'hibrit')
-        self.pay_l.setVisible(mod == 'hibrit')
-        self.pay_w.setVisible(mod == 'hibrit')
-        self.rota.setEnabled(True)
+        self.pay_l.setVisible(mod == 'hibrit' and not gz)
+        self.pay_w.setVisible(mod == 'hibrit' and not gz)
+        self.rota.setEnabled(not gz)
         self.klavye_karti.setVisible(mod == 'klavye')
         self.kumanda_karti.setVisible(mod == 'kumanda')
         if mod == 'klavye':
@@ -1522,13 +1552,14 @@ class CanliSerit(QtWidgets.QFrame):
         self._kolonlar = {}
         for ad, baslik, ipucu in (
                 ('hiz', 'HIZ', 'Aracın hızı (simülatörden).'),
+                ('hedef_hiz', 'HEDEF HIZ', 'yol_takip (/kontrol/durum) hedef hızı (m/s).'),
                 ('mod', 'SÜRÜŞ', 'Seçili sürüş modu.'),
                 ('konum', 'KONUM (WORLD)', 'Gazebo /base_pose_ground_truth konumu ve yönü.'),
-                ('kaynak', 'DİREKSİYONU KİM BELİRLİYOR', 'Bu an direksiyon komutu nereden geliyor.'),
-                ('aci', 'DİREKSİYON', 'İstenen teker açısı. + sağa, − sola.'),
+                ('kaynak', 'KAYNAK (/kontrol/durum)', 'Direksiyon/kontrol komutunun aktif kaynağı.'),
+                ('aci', 'DİREKSİYON', 'İstenen teker açısı (REP-103: + sola, − sağa).'),
                 ('guven', 'ŞERİT GÜVENİ', 'Şerit algoritmasının emin olma puanı (0–1). Rota + Şerit modunda '
                                          'eşiğin altına düşerse şerit dikkate alınmaz.'),
-                ('rota', 'ROTA', 'Rotanın bitmesine kalan yol ve rotadan yana sapma.')):
+                ('rota', 'ROTA (kalan_m)', 'Rotanın bitmesine kalan yol ve rotadan yana sapma.')):
             w = QtWidgets.QWidget()
             k_ = QtWidgets.QVBoxLayout(w)
             k_.setContentsMargins(0, 0, 0, 0)
@@ -1548,61 +1579,73 @@ class CanliSerit(QtWidgets.QFrame):
 
     def sim_modu_uygula(self, gz):
         self._kolonlar['konum'].setVisible(gz)
-        ip = 'yalnız CARLA: köprünün sürüş denetleyicileri CARLA\'ya bağlıdır.' if gz else ''
-        for ad in ('aci', 'guven', 'rota'):
-            self._kolonlar[ad].setEnabled(not gz)
-            self._kolonlar[ad].setToolTip(ip)
+        self._kolonlar['guven'].setEnabled(not gz)
+        self._kolonlar['guven'].setToolTip(
+            "şerit algısı yalnız CARLA'da: osm CARLA haritası, YOLO CARLA görüntüsüyle eğitildi" if gz else '')
+        for ad in ('hedef_hiz', 'aci', 'rota', 'kaynak'):
+            self._kolonlar[ad].setEnabled(True)
 
     def tazele(self):
         v = self.k.veri
         kopru = self.k.kopru_acik()
         A = self.alan
-        if self.k.sim_turu == 'gazebo':
-            if not kopru:
-                for a in A.values():
-                    a.setText('—')
-                return
-            with v.lock:
-                hiz = v.gz_hiz
-                g = v.gz_gt[-1] if v.gz_gt else None
-            mod = self.k.aktif_surus_modu()
-            A['hiz'].setText('%.1f km/sa' % (hiz * 3.6))
-            A['mod'].setText(MOD_AD.get(mod, mod or '—'))
-            A['konum'].setText('x %.1f, y %.1f m · %.0f°' % (g[1], g[2], math.degrees(g[3])) if g else '—')
-            if mod == 'harici':
-                kaynak = 'test sürüşü' if self.k.moduller['gz_test'].s.calisiyor() else 'harici'
-            elif mod == 'klavye':
-                kaynak = 'klavye'
-            else:
-                kaynak = 'duruyor'
-            A['kaynak'].setText(kaynak)
-            A['aci'].setText('—')
-            A['guven'].setText('—')
-            A['guven'].setStyleSheet('font-size: 13pt; font-weight: 600; color: %s;' % T.R['soluk'])
-            A['rota'].setText('—')
-            return
-        with v.lock:
-            d = dict(v.surus) if v.taze('surus') else {}
-            wp = dict(v.wp)
-            hiz = v.hiz
         if not kopru:
             for a in A.values():
                 a.setText('—')
             return
+        gz = self.k.sim_turu == 'gazebo'
+        with v.lock:
+            d = dict(v.surus) if v.taze('surus') else {}
+            kd = dict(v.kontrol) if v.taze('kontrol') else {}
+            sd = dict(v.serit_durum) if v.taze('serit_durum') else {}
+            hiz = v.gz_hiz if gz else v.hiz
+            g_gz = v.gz_gt[-1] if v.gz_gt else None
+        mod = self.k.aktif_surus_modu()
         A['hiz'].setText('%.1f km/sa' % (hiz * 3.6))
-        A['mod'].setText(MOD_AD.get(v.mod, v.mod or '—'))
-        A['kaynak'].setText(d.get('kaynak') or '—')
-        A['aci'].setText('%+.1f°' % d['aci'] if 'aci' in d and d.get('kaynak') not in ('duruyor', 'klavye', 'kumanda')
-                         else '—')
-        g = d.get('serit_guven')
-        A['guven'].setText('—' if g is None else '%.2f' % g)
-        A['guven'].setStyleSheet('font-size: 13pt; font-weight: 600; color: %s;' % (
-            T.R['yazi'] if g is None else T.R['yesil'] if g >= 0.4 else T.R['turuncu']))
-        if v.mod in ('waypoint', 'hibrit') and wp:
-            A['rota'].setText('TAMAMLANDI' if wp.get('bitti') else '%.0f m kaldı · %+.2f m' % (
-                wp.get('kalan_m', 0), wp.get('yanal_hata_m', 0)))
+        A['mod'].setText(MOD_AD.get(mod, mod or '—'))
+        if gz:
+            A['konum'].setText('x %.1f, y %.1f m · %.0f°' % (g_gz[1], g_gz[2], math.degrees(g_gz[3])) if g_gz else '—')
+
+        if kd:
+            A['kaynak'].setText(kd.get('kaynak') or '—')
+            hh = kd.get('hedef_hiz')
+            A['hedef_hiz'].setText('%.2f m/s' % hh if isinstance(hh, (int, float)) else '—')
+            adeg = kd.get('aci_deg')
+            A['aci'].setText('%+.1f°' % adeg if isinstance(adeg, (int, float)) else '—')
+            if kd.get('surus_kaynagi') in ('rota', 'hibrit') or mod in ('waypoint', 'hibrit'):
+                if kd.get('bitti'):
+                    A['rota'].setText('TAMAMLANDI')
+                else:
+                    A['rota'].setText('%.1f m · %+.2f m' % (
+                        kd.get('kalan_m', 0.0), kd.get('yanal_hata_m', 0.0)))
+            else:
+                A['rota'].setText('—')
         else:
+            A['hedef_hiz'].setText('—')
             A['rota'].setText('—')
+            if gz:
+                if mod == 'harici':
+                    kaynak = 'test sürüşü' if self.k.moduller['gz_test'].s.calisiyor() else 'harici'
+                elif mod == 'klavye':
+                    kaynak = 'klavye'
+                else:
+                    kaynak = 'duruyor'
+                A['kaynak'].setText(kaynak)
+                A['aci'].setText('—')
+            else:
+                A['kaynak'].setText(d.get('kaynak') or '—')
+                A['aci'].setText(
+                    '%+.1f°' % (-d['aci']) if 'aci' in d and d.get('kaynak') not in ('duruyor', 'klavye', 'kumanda')
+                    else '—')
+
+        if gz:
+            A['guven'].setText('—')
+            A['guven'].setStyleSheet('font-size: 13pt; font-weight: 600; color: %s;' % T.R['soluk'])
+        else:
+            g = kd.get('serit_guven') if kd.get('serit_guven') is not None else sd.get('guven')
+            A['guven'].setText('—' if g is None else '%.2f' % g)
+            A['guven'].setStyleSheet('font-size: 13pt; font-weight: 600; color: %s;' % (
+                T.R['yazi'] if g is None else T.R['yesil'] if g >= 0.4 else T.R['turuncu']))
 
 
 # ====================================================================== 3. Konum & VSLAM
@@ -2098,7 +2141,7 @@ class SistemSayfasi(Sayfa):
 
     def sim_modu_uygula(self, gz):
         carla_ozel = {
-            'serit': 'yalnız CARLA: şerit algılama CARLA köprüsüne bağlıdır.',
+            'serit': "şerit algısı yalnız CARLA'da: osm CARLA haritası, YOLO CARLA görüntüsüyle eğitildi",
         }
         for ad, (w, ay) in self.parca_satirlari.items():
             if ad in ('gz_sim', 'gz_test'):
@@ -2151,13 +2194,13 @@ hatasını (hizalanmış ve ham) izle, <b>Kayıtlar</b>'da rosbag al.</li>
 <tr><td><b>Dur</b></td><td>Araç fren yapar.</td></tr>
 <tr><td><b>Klavye</b></td><td>W gaz, S fren, A/D direksiyon, R vites, boşluk el freni.</td></tr>
 <tr><td><b>Oyun kumandası</b></td><td>Beemobs kumandası (USB). Yoksa uyarı verir, araç durur.</td></tr>
-<tr><td><b>Rota takibi</b></td><td>Araç haritadaki görev noktalarını izler (Pure Pursuit). Kamera kullanmaz; konumu
-simülatörden hatasız alır. Gerçek araçta bu konum lokalizasyondan gelecek.</td></tr>
-<tr><td><b>Şerit takibi</b></td><td>Görüntü işleme (osm) şeridi bulur ve direksiyonu önerir. Rota bilmez,
-kavşakta yönünü seçemez.</td></tr>
+<tr><td><b>Rota takibi</b></td><td>Araç haritadaki görev noktalarını izler (<code>mergen_planlama</code> + <code>mergen_kontrol</code> Pure Pursuit).
+Her iki simde de <code>/odometry/global</code> (EKF) konumunu kullanır — gerçek araçla aynı.</td></tr>
+<tr><td><b>Şerit takibi</b></td><td>Görüntü işleme (osm/yolo/cv) <code>/serit/durum</code> yayınlar; <code>yol_takip</code> sürer.
+Yalnız CARLA'da çalışır; rota bilmez, kavşakta yönünü seçemez.</td></tr>
 <tr><td><b>Rota + Şerit</b></td><td>Rota nereye gidileceğini, şerit şeridin ortasında kalmayı söyler. Şerit emin
-değilse ya da rotadan çok ayrışırsa (kavşak) yalnız rota sürer. "Şerit payı" ikisinin oranıdır.</td></tr>
-<tr><td><b>Harici</b></td><td>Köprü araca komut göndermez; başka bir program sürer.</td></tr>
+değilse ya da rotadan çok ayrışırsa (kavşak) yalnız rota sürer. "Şerit payı" ikisinin oranıdır (yalnız CARLA).</td></tr>
+<tr><td><b>Harici</b></td><td>Planlama + kontrol kapatılır; başka bir program sürer (CARLA <code>/arac/komut</code>, Gazebo <code>/cart</code>).</td></tr>
 </table>
 
 <h2>Sözlük</h2>

@@ -73,10 +73,11 @@ int main(int argc, char** argv) {
   dugum->declare_parameter<double>("yaklasma_m", 4.0);
   dugum->declare_parameter<double>("gecme_payi_m", 0.3);
   dugum->declare_parameter<std::string>("surus_modu", "waypoint");
-  dugum->declare_parameter<std::string>("uygulayici", "kopru");
+  dugum->declare_parameter<std::string>("uygulayici", "ortak");
   dugum->declare_parameter<std::string>("rota_adi", "");
   dugum->declare_parameter<std::string>("gorev_turleri", "");
   dugum->declare_parameter<std::string>("varsayilan_gorev_turu", "yolcu");
+  dugum->declare_parameter<bool>("tum_gorevler_gecis", false);
   dugum->declare_parameter<double>("tick_hz", 10.0);
   dugum->declare_parameter<bool>("groot_etkin", true);
   dugum->declare_parameter<int>("groot_port", 1667);
@@ -100,6 +101,7 @@ int main(int argc, char** argv) {
   dunya_ayarlari.rota_adi = dugum->get_parameter("rota_adi").as_string();
   dunya_ayarlari.gorev_turleri = dugum->get_parameter("gorev_turleri").as_string();
   dunya_ayarlari.varsayilan_gorev_turu = dugum->get_parameter("varsayilan_gorev_turu").as_string();
+  dunya_ayarlari.tum_gorevler_gecis = dugum->get_parameter("tum_gorevler_gecis").as_bool();
   {
     const rclcpp::Parameter on_uc_param = dugum->get_parameter("on_uc_ofset_m");
     if (on_uc_param.get_type() == rclcpp::ParameterType::PARAMETER_STRING) {
@@ -173,11 +175,12 @@ int main(int argc, char** argv) {
 
   RCLCPP_INFO(dugum->get_logger(),
               "davranis_agaci hazir: XML=%s | uygulayici=%s | surus_modu=%s | rota_adi=%s | gorev_turleri=%s | "
-              "varsayilan_tur=%s | on_uc=%s | baslangic_bekleme=%.1f s | gps_kullan=%s | %.1f Hz",
+              "varsayilan_tur=%s | tum_gorevler_gecis=%s | on_uc=%s | baslangic_bekleme=%.1f s | gps_kullan=%s | %.1f Hz",
               agac_dosyasi.c_str(), uygulayici.c_str(), dunya_ayarlari.surus_modu.c_str(),
               dunya_ayarlari.rota_adi.empty() ? "(yok)" : dunya_ayarlari.rota_adi.c_str(),
               dunya_ayarlari.gorev_turleri.empty() ? "(yok)" : dunya_ayarlari.gorev_turleri.c_str(),
               dunya_ayarlari.varsayilan_gorev_turu.c_str(),
+              dunya_ayarlari.tum_gorevler_gecis ? "true" : "false",
               dunya_ayarlari.on_uc_ofset_m.c_str(), dunya_ayarlari.baslangic_bekleme_s,
               dunya_ayarlari.gps_kullan ? "true" : "false", tick_hz);
 

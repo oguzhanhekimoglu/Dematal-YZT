@@ -54,19 +54,27 @@ def yaw_norm(a):
     return (a + 180.0) % 360.0 - 180.0
 
 
-def _rota_modulu():
+def _mergen_planlama_modulleri():
     try:
-        from demetal_lane import rota
-        return rota
+        from mergen_planlama import duz_planlayici, geo_donusum
+        return duz_planlayici, geo_donusum
     except ImportError:
-        import importlib.util
-        yol = os.path.join(KOK, 'ros2_ws', 'src', 'demetal_lane', 'demetal_lane', 'rota.py')
-        spec = importlib.util.spec_from_file_location('demetal_lane_rota', yol)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        return mod
+        import sys
+        yol = os.path.join(os.path.dirname(PANEL), 'mergen_ws', 'src', 'mergen_planlama')
+        if yol not in sys.path:
+            sys.path.insert(0, yol)
+        from mergen_planlama import duz_planlayici, geo_donusum
+        return duz_planlayici, geo_donusum
 
 
 def geojson_carla_noktalari(yol):
-    """GEOJSON nokta koordinatlarini demetal_lane/rota.py ile CARLA (x, y) cercevesinde dondurur."""
-    return {ad: (x, y) for ad, x, y, _yaw in _rota_modulu().geojson_oku(yol, uyari=lambda _m: None)}
+    """GEOJSON nokta koordinatlarini mergen_planlama ile CARLA (x, y) cercevesinde dondurur."""
+    duz_planlayici, geo_donusum = _mergen_planlama_modulleri()
+    datum_ll, hedefler = duz_planlayici.geojson_oku(yol)
+    varsayilan = geo_donusum.tmerc_parametreleri(geo_donusum.VARSAYILAN_GEOREF)
+    lat0, lon0 = datum_ll or (varsayilan['lat0'], varsayilan['lon0'])
+    out = {}
+    for h in hedefler:
+        e, n = geo_donusum.ll_to_enu(h['lat'], h['lon'], lat0, lon0)
+        out[h['ad']] = (e, -n)
+    return out

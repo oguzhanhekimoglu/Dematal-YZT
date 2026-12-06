@@ -76,6 +76,11 @@ def _dugum_olustur(context):
     varsayilan_hiz = float(LaunchConfiguration('varsayilan_hiz').perform(context))
     max_steer_rad = float(LaunchConfiguration('max_steer_rad').perform(context))
     gazebo_hiz_topic = LaunchConfiguration('gazebo_hiz_topic').perform(context).strip()
+    surus_kaynagi = LaunchConfiguration('surus_kaynagi').perform(context).strip().lower()
+    serit_agirlik = float(LaunchConfiguration('serit_agirlik').perform(context))
+    serit_guven_esik = float(LaunchConfiguration('serit_guven_esik').perform(context))
+    serit_zaman_asimi_s = float(LaunchConfiguration('serit_zaman_asimi_s').perform(context))
+    hibrit_max_fark_deg = float(LaunchConfiguration('hibrit_max_fark_deg').perform(context))
 
     dugumler = [
         Node(
@@ -120,6 +125,11 @@ def _dugum_olustur(context):
                 'konum_topic': konum_topic,
                 'dingil_m': dingil_param,
                 'varsayilan_hiz': varsayilan_hiz,
+                'surus_kaynagi': surus_kaynagi,
+                'serit_agirlik': serit_agirlik,
+                'serit_guven_esik': serit_guven_esik,
+                'serit_zaman_asimi_s': serit_zaman_asimi_s,
+                'hibrit_max_fark_deg': hibrit_max_fark_deg,
             }],
         )
     )
@@ -182,6 +192,31 @@ def generate_launch_description():
             'gazebo_hiz_topic',
             default_value='/odometry/local',
             description='gazebo_adaptor hiz olcum topic',
+        ),
+        DeclareLaunchArgument(
+            'surus_kaynagi',
+            default_value='rota',
+            description='yol_takip surus kaynagi: rota | serit | hibrit',
+        ),
+        DeclareLaunchArgument(
+            'serit_agirlik',
+            default_value='0.6',
+            description='hibrit modda seridin direksiyon agirligi (0..1)',
+        ),
+        DeclareLaunchArgument(
+            'serit_guven_esik',
+            default_value='0.4',
+            description='serit / hibrit modlari icin asgari guven esigi (0..1)',
+        ),
+        DeclareLaunchArgument(
+            'serit_zaman_asimi_s',
+            default_value='0.5',
+            description='serit durumunun bayat sayilma suresi (s)',
+        ),
+        DeclareLaunchArgument(
+            'hibrit_max_fark_deg',
+            default_value='12.0',
+            description='hibrit modda serit ile rota arasindaki azami aci farki (deg)',
         ),
         OpaqueFunction(function=_dugum_olustur),
     ])

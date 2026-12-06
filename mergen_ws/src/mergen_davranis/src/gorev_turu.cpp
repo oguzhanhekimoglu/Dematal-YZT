@@ -64,12 +64,14 @@ std::map<std::string, std::string> gorevTurleriAyristir(const std::string& metin
 std::string noktaTuruBelirle(const std::string& ad,
                              const std::string& aciklama,
                              const std::map<std::string, std::string>& gorev_turleri,
-                             const std::string& varsayilan_gorev_turu) {
+                             const std::string& varsayilan_gorev_turu,
+                             bool tum_gorevler_gecis) {
   std::string k = kucukHarf(kirp(ad));
   if (k == "datum") return "datum";
   if (k == "start") return "start";
   if (k == "park_giris") return "park_giris";
   if (basliyorMu(k, "park")) return "park_alani";
+  if (tum_gorevler_gecis) return "gecis";
 
   auto it = gorev_turleri.find(k);
   if (it != gorev_turleri.end()) {

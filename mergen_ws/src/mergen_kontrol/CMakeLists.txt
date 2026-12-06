@@ -21,6 +21,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_pure_pursuit test/test_pure_pursuit.py)
   ament_add_pytest_test(test_hiz_pid test/test_hiz_pid.py)
   ament_add_pytest_test(test_adaptor_donusum test/test_adaptor_donusum.py)
+  ament_add_pytest_test(test_kaynak_secimi test/test_kaynak_secimi.py)
 endif()
 
 ament_package()

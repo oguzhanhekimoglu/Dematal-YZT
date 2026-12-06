@@ -14,6 +14,8 @@ Talos'a göre eklenenler:
                      kamera kalibrasyonuyla 3B zemine taşıma, RANSAC şerit uydurma, Pure Pursuit.
                      Kalibrasyon köprünün /demetal/serit_kamera_kalib (JSON) topic'inden gelir.
 """
+import json
+import math
 import os
 from datetime import datetime
 
@@ -181,8 +183,10 @@ class LaneFollower(Node):
         self.show = bool(g('show'))
         self.pencere = bool(g('pencere'))
         self.goruntu_pub = self.create_publisher(CompressedImage, '/demetal/serit/goruntu', 1)
-        # [kokpit] algilama guveni 0..1 (osm: kendi puani; yolo/cv: serit bulunduysa 1) -> kopru rota+serit modu
+        # [kokpit] algilama guveni 0..1 (osm: kendi puani; yolo/cv: serit bulunduysa 1)
         self.guven_pub = self.create_publisher(Float32, '/demetal/serit/guven', 10)
+        # Standart cikti: {aci_rad (REP-103, + sol), guven 0..1, kaynak 'yolo'|'cv'|'osm'}
+        self.serit_durum_pub = self.create_publisher(String, '/serit/durum', 10)
         self.son_genislik = int(g('lane_width_px')) or None
         self.declare_parameter('tracking', True)       # False -> Talos'un orta-ayrımı
         self.izleyici = SeritIzleyici(self.son_genislik or 280) if g('tracking') else None
@@ -218,6 +222,14 @@ class LaneFollower(Node):
         m.data = float(v)
         pub.publish(m)
 
+    def _serit_durum_yayinla(self, aci_rad: float, guven: float):
+        veri = {
+            'aci_rad': round(float(aci_rad), 6),
+            'guven': round(max(0.0, min(1.0, float(guven))), 4),
+            'kaynak': str(self.detector),
+        }
+        self.serit_durum_pub.publish(String(data=json.dumps(veri, ensure_ascii=False)))
+
     def on_kalib(self, msg):
         import json
         import warnings
@@ -237,14 +249,18 @@ class LaneFollower(Node):
                                    throttle_duration_sec=2.0)
             return
         s = self.serit3d.guncelle(frame)
-        self._f(self.guven_pub, s['guven'] if s['bulundu'] else 0.0)
+        guven = float(s['guven']) if s['bulundu'] else 0.0
+        self._f(self.guven_pub, guven)
         if s['bulundu']:
             angle = max(min(-s['direksiyon'], self.max_angle), -self.max_angle)
             self._f(self.pub, angle)
             self._f(self.offset_pub, -s['cte_m'])    # metre, + = yol ortası sağda
+            self._serit_durum_yayinla(math.radians(-angle), guven)
             if self.log:
                 self.log.write('%s | %s | CTE: %+.2f m | Angle: %.2f | Gen: %.2f m | Guven: %.2f\n' % (
                     datetime.now(), s['durum'], s['cte_m'], angle, s['genislik_m'], s['guven']))
+        else:
+            self._serit_durum_yayinla(0.0, 0.0)
         if self._ciz_mi():
             draw = self.serit3d.kamera_ar_ciz(frame, s)
             cv2.putText(draw, '%s  guven %.2f' % (s['durum'], s['guven']), (12, 26),
@@ -305,6 +321,7 @@ class LaneFollower(Node):
                 self._f(self.vehicle_center_pub, vehicle_center)
                 self._f(self.road_center_pub, road_center)
                 self._f(self.pub, angle)
+                self._serit_durum_yayinla(math.radians(-angle), 1.0)
                 if self.log:
                     self.log.write('%s | Offset: %d | Angle: %.2f\n' % (datetime.now(), offset, angle))
 
@@ -316,6 +333,8 @@ class LaneFollower(Node):
                     cv2.line(draw, (road_center, h), (road_center, h - 150), (255, 0, 0), 4)
                     cv2.putText(draw, 'Offset: %d' % offset, (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
                     cv2.putText(draw, 'Angle: %.2f' % angle, (20, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
+            else:
+                self._serit_durum_yayinla(0.0, 0.0)
 
             if draw is not None:
                 self._goster(draw)

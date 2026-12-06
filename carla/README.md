@@ -10,7 +10,7 @@ Parkur: TEKNOFEST yarışma alanı, Bilişim Vadisi / Gebze ("Gebze v3" haritas�
 | `../kokpit.sh`, `../kokpit/` | **Kokpit** (repo köküne taşındı; CARLA + Gazebo tek arayüzü) — bkz. [`kokpit/README.md`](../kokpit/README.md) |
 | `calistir.sh` | ROS köprüsü başlatıcı (Humble). Kokpit bunu çağırır; elle de çalışır |
 | `sim/` | Sunucu başlat/durdur (`sim_baslat.py`), `ayarlar.json` |
-| `ros2_ws/src/demetal_lane` | Köprü, waypoint (Pure Pursuit), şerit takibi (Humble uyarlaması) |
+| `ros2_ws/src/demetal_lane` | Köprü adaptörü (`dur`/`klavye`/`kumanda`/`ortak`), şerit algılama (`/serit/durum`) (Humble uyarlaması) |
 | `senaryolar/` | Senaryolar (`*.json`, arkadaşın paneliyle aynı biçim) |
 | `betikler/` | Bizim ROS'suz deneme betikleri (`carla_kare.py`, `otonom_surus.py`) |
 | `veri/` | Loglar, kayıtlar (git'e girmez) |
@@ -29,9 +29,14 @@ Kokpit artık hem CARLA hem Gazebo için repo kökünde: `./kokpit.sh` ve [`kokp
 Ayrıntılar için [`kokpit/README.md`](../kokpit/README.md).
 
 ## Kokpitsiz (elle) başlatma
-- Rota = **ucuncutur** önerilir (birincitur haritadaki kopuklukta takılır).
 - `carla/sim/sim_baslat.py [--ekransiz] [--kalite Orta]` (çalıştırmak için `~/.venvs/carla/bin/python`), `--durdur`;
-  köprü `carla/calistir.sh [control:=waypoint rota:=ucuncutur]`.
+- Köprü (yalnız adaptör — `dur`, `klavye`, `kumanda`, `ortak` `/arac/komut` modları; `lane:=false` varsayılan):
+  `carla/calistir.sh [control:=ortak lane:=false]`
+- **Önemli:** `carla/calistir.sh` ile köprü açıldığında planlama (`mergen_planlama`) ve kontrol (`mergen_kontrol`) **otomatik açılmaz** (ayrı modüllerdir). Rota / hibrit / şerit sürüşü için ayrıca:
+  - Lokalizasyon (rota için): `ros2 launch mergen_localization carla_lokalizasyon.launch.py gps:=true gps_kalibrasyon:=true`
+  - Planlama + kontrol: `ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=carla`
+  - İstenirse şerit algılama (`/serit/durum`): `ros2 run demetal_lane lane_follow --ros-args -p detector:=osm`
+- Eski mod adları (`waypoint`, `hibrit`, `serit`, `otonom`, `harici`) köprüye gönderilirse geriye uyumluluk için `ortak` moduna eşlenir ve bir kez uyarı loglanır. Köprüde `mergen_kontrol.hiz_pid` import edilemezse `ortak` modu açık hata ile reddedilir.
 
 ## ⚠️ Uyumluluk
 Paket **Ubuntu 20.04 + ROS 2 Foxy + Python 3.8** için yazılmış. Bu bilgisayar **22.04 + Humble + Python 3.10**.
@@ -67,7 +72,7 @@ LiDAR engel zinciri (`gebze_engel`, `talos_*`) ve Bee1 CAN emülatörü alınmad
 ```bash
 cd carla/ros2_ws && source /opt/ros/humble/setup.bash && colcon build --symlink-install   # bir kez
 # sunucu acikken (sim/sim_baslat.py):
-carla/calistir.sh control:=waypoint lane:=false rota:=ucuncutur   # ya da kokpit
+carla/calistir.sh control:=ortak lane:=false   # yalniz kopru adaptoru (planlama/kontrol ayri baslatilir)
 ```
 
 **Değişiklikler** (kodda `[Demetal-YZT ...]` notuyla işaretli):

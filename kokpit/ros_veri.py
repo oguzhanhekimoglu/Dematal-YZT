@@ -17,7 +17,7 @@ from collections import deque
 
 import numpy as np
 import rclpy
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import Odometry, Path
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
@@ -99,7 +99,9 @@ class Veri:
         self.gz_hiz = 0.0
         self.mod = None                     # kopruden gelen gercek surus modu
         self.wp = {}
-        self.surus = {}                     # kopru /demetal/surus_durum (kaynak, aci, serit agirligi...)
+        self.surus = {}                     # kopru /demetal/surus_durum
+        self.kontrol = {}                   # yol_takip /kontrol/durum
+        self.serit_durum = {}               # /serit/durum
         self.kumanda_mesaj = ''
         self.serit_jpg = None
         self.sol = deque(maxlen=12)         # (damga, gri goruntu)
@@ -124,6 +126,7 @@ class Veri:
         self._gz_yerel_son_t = None
         self._gz_global_son_t = None
         self.rota = None                    # Nx2
+        self.plan_map = None                # /plan (map cercevesi, Nx2)
         self.hizalama_dosyasi = None        # VSLAM: harita ile birlikte saklanan hizalama
         self.hizalama_yukle = False
         self.karar = {}                     # /karar/durum JSON ozeti
@@ -202,6 +205,9 @@ class KokpitDugumu(Node):
         S(Odometry, '/demetal/odom', self.on_gt, 50)
         S(Odometry, '/base_pose_ground_truth', self.on_gz_gt, 50)
         S(MarkerArray, '/demetal/rota', self.on_rota, kalici)
+        S(Path, '/plan', self.on_plan, kalici)
+        S(String, '/kontrol/durum', self.on_kontrol_durum, 10)
+        S(String, '/serit/durum', self.on_serit_durum, 10)
         S(CompressedImage, '/demetal/serit/goruntu', self.on_serit, hizli)
         S(Float32, '/line', lambda m: self._isaret('serit_komut'), 10)
         S(Image, '/zed2/zed_node/left/image_rect_gray', lambda m: self.on_sol(m, 'carla'), hizli)
@@ -218,6 +224,8 @@ class KokpitDugumu(Node):
         self.klavye_pub = self.create_publisher(Float32MultiArray, '/demetal/klavye', 10)
         self.sifirla_pub = self.create_publisher(Empty, '/demetal/arac_sifirla', 10)
         self.ayar_pub = self.create_publisher(String, '/demetal/surus_ayar', 10)
+        self.kontrol_kaynak_pub = self.create_publisher(String, '/kontrol/kaynak', 10)
+        self.kontrol_ayar_pub = self.create_publisher(String, '/kontrol/ayar', 10)
         self.cart_pub = self.create_publisher(CartControl, '/cart', 10) if CartControl is not None else None
         self.algi_isik_pub = self.create_publisher(String, '/algi/isik', 10)
         self.algi_levha_pub = self.create_publisher(String, '/algi/levha', 10)
@@ -243,6 +251,12 @@ class KokpitDugumu(Node):
 
     def ayar_gonder(self, **d):
         self.ayar_pub.publish(String(data=json.dumps(d)))
+
+    def kaynak_iste(self, kaynak):
+        self.kontrol_kaynak_pub.publish(String(data=str(kaynak)))
+
+    def kontrol_ayar_gonder(self, **d):
+        self.kontrol_ayar_pub.publish(String(data=json.dumps(d)))
 
     def cart_gonder(self, throttle, brake, steer, geri=False):
         """Gazebo /cart konusuna CartControl komutu yayinlar."""
@@ -365,6 +379,34 @@ class KokpitDugumu(Node):
                 with self.v.lock:
                     self.v.rota = np.array([(q.x, q.y) for q in mk.points])
                 return
+
+    def on_plan(self, msg):
+        pts = [(float(ps.pose.position.x), float(ps.pose.position.y)) for ps in msg.poses]
+        with self.v.lock:
+            self.v.plan_map = np.array(pts) if len(pts) > 1 else None
+            self._isaret('plan')
+
+    def on_kontrol_durum(self, m):
+        try:
+            d = json.loads(m.data)
+        except ValueError:
+            return
+        if not isinstance(d, dict):
+            return
+        with self.v.lock:
+            self.v.kontrol = d
+            self._isaret('kontrol')
+
+    def on_serit_durum(self, m):
+        try:
+            d = json.loads(m.data)
+        except ValueError:
+            return
+        if not isinstance(d, dict):
+            return
+        with self.v.lock:
+            self.v.serit_durum = d
+            self._isaret('serit_durum')
 
     def on_serit(self, m):
         with self.v.lock:
@@ -525,6 +567,8 @@ class KokpitDugumu(Node):
         t = damga(m.header)
         P = se2(p.position.x, p.position.y, yaw_q(p.orientation))
         with self.v.lock:
+            if kaynak == 'global':
+                self._isaret('odom_global')
             if self.v.sim_turu == 'gazebo':
                 self._on_gz_ekf(t, P, kaynak)
                 return

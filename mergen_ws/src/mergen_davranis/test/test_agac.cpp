@@ -729,6 +729,15 @@ TEST(DavranisAgaciTest, GorevTurleriAyristirmaVeNoktaTuruOnceligi) {
   // Hicbiri uymazsa varsayilan_gorev_turu kullanilir
   EXPECT_EQ(noktaTuruBelirle("gorev_6", "6. gorev noktasi", bos, "gecis"), "gecis");
   EXPECT_EQ(noktaTuruBelirle("gorev_6", "6. gorev noktasi", bos, "yolcu"), "yolcu");
+
+  // tum_gorevler_gecis=true iken datum/start/park* haric tum noktalar gecis olur
+  EXPECT_EQ(noktaTuruBelirle("datum", "", harita, "yolcu", true), "datum");
+  EXPECT_EQ(noktaTuruBelirle("start", "", harita, "yolcu", true), "start");
+  EXPECT_EQ(noktaTuruBelirle("park_giris", "", harita, "yolcu", true), "park_giris");
+  EXPECT_EQ(noktaTuruBelirle("park_1", "", harita, "yolcu", true), "park_alani");
+  EXPECT_EQ(noktaTuruBelirle("gorev_1", "Yolcu alma noktasi", harita, "yolcu", true), "gecis");
+  EXPECT_EQ(noktaTuruBelirle("yolcu_1", "", bos, "yolcu", true), "gecis");
+  EXPECT_EQ(noktaTuruBelirle("durak_2", "Yolcu duragi", bos, "yolcu", true), "gecis");
 }
 
 // D5: Eski "durak" degeri geriye uyumluluk icin "yolcu" dalini calistirir

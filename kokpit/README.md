@@ -11,7 +11,7 @@ CARLA'da "Başlarken → Hepsini sırayla aç → Sürüş → Rota + Şerit" il
 | Sayfa | İçerik |
 |---|---|
 | **Başlarken** | En üstte **Hangi simülatör?** (**CARLA** varsayılan / **Gazebo**; çalışan sim varken kilitli). CARLA: 1 Simülatör (hava, grafik kalitesi, ekransız, gelişmiş: adres/port) · 2 Araç (Demetal / Bee1 görselli seçim, başlangıç, sensör takımı, RViz'i de aç) · 3 Sür · **Hepsini sırayla aç**. Gazebo: 1 Simülatör ve araç (`cart_sim.launch.py`: `senaryo2.world` / `flat.world` [`x=0 y=0 z=0.3 yaw=0`], `gui`, `rviz`, **TF'i lokalizasyon yayınlasın** [`publish_gt_tf:=false publish_map_tf:=false`], RViz aç düğmesi) · 2 Sür. Sağda "Ne çalışıyor?" |
-| **Sürüş** | Kim sürüyor: **Dur · Klavye · Oyun kumandası · Rota takibi · Şerit takibi · Rota + Şerit · Harici** (araç giderken değişir), ayrıca **Karar (Davranış ağacı)** kartı, **Görevler** listesi (seçili rotadaki `start`, `gorev_N` Geçiş/Yolcu seçimi, `park_giris`), **Groot2** (port 1667) ve açılır **Sahte algı** test paneli. Gazebo modunda **Dur** (`throttle=0, brake=1`), **Klavye** (`/cart` `CartControl`, 20 Hz), **Harici** (kokpit `/cart`'a yayınlamaz) ve **Test sürüşü (`drive_pattern`)** aktiftir; Kumanda/Rota/Şerit/Rota+Şerit, Görevler, sürüş ayarları ve ön kamera yalnız CARLA (köprü denetleyicilerine bağlı). Hız ve konum `/base_pose_ground_truth` ile güncellenir; kuşbakışında Gazebo konumu ve EKF izleri çizilir |
+| **Sürüş** | Kim sürüyor: **Dur · Klavye · Oyun kumandası · Rota takibi · Şerit takibi · Rota + Şerit · Harici** (araç giderken değişir), ayrıca **Karar (Davranış ağacı)** kartı, **Görevler** listesi (seçili rotadaki `start`, `gorev_N` Geçiş/Yolcu seçimi, `park_giris`), **Groot2** (port 1667) ve açılır **Sahte algı** test paneli. **Rota takibi** ve **Davranış ağacı** (`uygulayici:=ortak`) artık **her iki simülatörde** de `Planlama + kontrol` (`ortak_kontrol.launch.py`: `planlayici` + `yol_takip` → `/arac/komut`) üzerinden aynı yoldan çalışır (`Lokalizasyon /odometry/global` gerektirir). Gazebo'da ayrıca **Dur**, **Klavye** (`/cart`), **Harici** ve **Test sürüşü (`drive_pattern`)** aktiftir; yalnız **Oyun kumandası** ve **Şerit algısı** (`Şerit` / `Rota + Şerit` — osm CARLA haritası, YOLO CARLA görüntüsüyle eğitildi) CARLA'ya özeldir. `/kontrol/durum` üzerinden `kaynak`, `kalan_m`, `hedef_hiz` gösterilir |
 | **Konum ve VSLAM** | RTAB-Map (yeni harita / kayıtlı haritada konum bul), RTAB-Map penceresi, EKF, anlık hata (VSLAM, EKF), VSLAM kamerası + kuşbakışı. Gazebo modunda **Visual SLAM (RTAB-Map)** (`gazebo_vslam.launch.py`: `stereo_info_fix.py` ile `/zed2/fix/*`, yalnız `senaryo2.world`'de anlamlı; `flat.world`'de doku uyarısı) ve **Lokalizasyon (EKF)** (`gazebo_lokalizasyon.launch.py`: GPS, gerçekçi sensör, GPS durumu `NORTK`/`FIX`/`NONE`, seed, start kalibrasyonu), kuşbakışında `/base_pose_ground_truth` + VSLAM + `/odometry/local` + `/odometry/global` ve canlı hata aktiftir |
 | **Senaryo** | Arkadaşın harita düzenleyicisi: başlangıç noktası (şeride oturur), engeller (tür listesi + arama, şerit yönüne çevir, sürükle, Q/E döndür, sil), ad/açıklama, Yeni/Aç/Kaydet/Farklı kaydet, kayıtlılar, simülatöre uygula / engelleri kaldır, canlı araç. Dosyalar `carla/senaryolar/*.json` (iki panel ortak). Gazebo modunda yalnız CARLA (CARLA spawn/engel/hava API'sine bağlı) |
 | **Kayıtlar** | rosbag (sensör, arşive) + **CARLA kaydedici** (başlat/durdur, liste, oynat), klasörü aç. Gazebo modunda rosbag (`~/Desktop/Dematal-YZT-arsiv/gazebo/kayit_<zaman>/`, isteğe bağlı ZED stereo) aktiftir; CARLA kaydedici yalnız CARLA (`.log`) |
@@ -20,23 +20,29 @@ CARLA'da "Başlarken → Hepsini sırayla aç → Sürüş → Rota + Şerit" il
 Ekranlar (ön kamera, VSLAM, kuşbakışı) **⧉ Ayrı pencere** ile ikinci monitöre alınır, kapatınca geri gelir.
 Ayarlar `~/.config/demetal_kokpit.json`'da kalır (son senaryo dahil).
 
-## Sürüş modları ve köprü (CARLA)
-Hepsi köprü yeniden başlamadan değişir (`/demetal/surus_modu_istek`):
-- `waypoint` (Rota takibi): Pure Pursuit, konum simülatörden hatasız; kamera kullanmaz.
-- `serit` (Şerit takibi): osm şerit algoritmasının açısı; sim kilit adım (her kare şerit düğümünü bekler).
-- `hibrit` (**Rota + Şerit**, yeni): `açı = w·şerit + (1−w)·rota`, hız rotadan. Şerit komutu eskiyse, osm güveni
-  `serit_guven_esik` (0,4) altındaysa ya da iki öneri `hibrit_max_fark_deg`'den (12°) fazla ayrışırsa (kavşak, yanlış
-  şerit) `w = 0`. Şerit düğümü güvenini `/demetal/serit/guven`'e yayınlıyor. Test (ucuncutur, 40 s): zamanın %63'ünde
-  şerit katkıda, gerisinde yalnız rota; araç rotada kaldı.
-- `kumanda`: artık çalışırken de seçilebilir; joystick yoksa köprü "Dur"da kalır ve hatayı kokpite yazar.
-- `harici`: köprü `apply_control` basmaz.
-- Canlı ayar `/demetal/surus_ayar` (JSON: `hedef_hiz` m/s, `serit_agirlik` 0–1). Durum `/demetal/surus_durum` (JSON, 5 Hz).
+## Sürüş modları ve ortak mimari (CARLA + Gazebo)
+```text
+  [Kokpit / Davranış ağacı]
+     ├──► /kontrol/kaynak ('rota' | 'serit' | 'hibrit') ──┐
+     ├──► /kontrol/ayar   ({hedef_hiz, serit_agirlik})  ───┼─► mergen_kontrol/yol_takip ─► /arac/komut
+     └──► /karar/komut    ({mod, hedef_hiz, neden})     ───┘        │
+  [/plan (mergen_planlama)] ────────────────────────────────────────┤
+  [/serit/durum (lane_follow, yalnız CARLA)] ───────────────────────┘
+                                                                    ├──► CARLA: carla_bridge (mod='ortak')
+                                                                    └──► Gazebo: gazebo_adaptor (/cart)
+```
+- **Rota / Şerit / Rota + Şerit:** Kokpit çalışmıyorsa `Planlama + kontrol` (`ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=<carla|gazebo> ...`) modülünü başlatır, `/kontrol/kaynak` yayınlar ve CARLA köprüsünü `ortak` moduna alır (Gazebo'da `gazebo_adaptor` launch içinde açılır). Pure Pursuit `/odometry/global` kullandığından, **Davranış ağacı** kapalıysa kokpit **Lokalizasyon (EKF)**'i (kapalıysa) ve **Davranış ağacı**'nı **"rota modu"** ile (`gorev_turleri:='' varsayilan_gorev_turu:=gecis tum_gorevler_gecis:=true`) otomatik açar: ağaç başlangıcı yönetir (12 s bekleme → GPS yönü için düz sürüş → datum), görev noktalarında durmadan geçer. Kullanıcı **Görevler** listesinde tür seçip **Davranış ağacı**'nı kendisi açtıysa kokpit ağaca dokunmaz.
+- **Lokalizasyon gereksinimi:** Pure Pursuit her iki simde de `/odometry/global` kullanır (gerçek araçla aynı). Çalışmıyorsa Sürüş kartı bunu söyler ve **"Lokalizasyonu aç"** düğmesini gösterir (Rota/Şerit/Rota + Şerit seçilince otomatik açılır).
+- **Şerit ve Rota + Şerit:** `lane_follow` `/serit/durum` (`{aci_rad, guven, kaynak}`) yayınlar. Gazebo'da gri/kapalıdır (*şerit algısı yalnız CARLA'da: osm CARLA haritası, YOLO CARLA görüntüsüyle eğitildi*).
+- **Dur / Klavye / Kumanda:** CARLA'da köprü modları (`dur`, `klavye`, `kumanda`); Gazebo'da `Dur`/`Klavye` `/cart` üzerinden sürer (`Kumanda` yalnız CARLA).
+- **Harici:** Kokpit `Planlama + kontrol` modülünü kapatır; CARLA köprüsü `ortak` modda dış düğümün `/arac/komut`'unu bekler, Gazebo `Harici` modunda `/cart`'a basmaz.
+- Canlı ayar `/kontrol/ayar` (`{hedef_hiz, serit_agirlik}`) doğrudan `yol_takip`'e gider (köprüye değil). Durum `/kontrol/durum` (`kaynak`, `kalan_m`, `hedef_hiz`) ve `/demetal/surus_durum` üzerinden okunur.
 
 ## Davranış ağacı (Karar)
-`mergen_davranis` (`davranis_agaci.launch.py`) ve `mergen_localization/geojson_goals.py` birlikte açılır. Ağaç direksiyon çevirmez; konum, `/goals` görev noktaları ve `/algi/*` konularına göre sürüş modu (`/demetal/surus_modu_istek`) ve hedef hız (`/demetal/surus_ayar`) seçer.
+`mergen_davranis` (`davranis_agaci.launch.py`, varsayılan `uygulayici:=ortak`) ve `mergen_localization/geojson_goals.py` birlikte açılır. Ağaç direksiyon çevirmez; konum, `/goals` görev noktaları ve `/algi/*` konularına göre `/karar/komut` üzerinden `yol_takip`'e hız ve dur kararı gönderir. `Planlama + kontrol` kapalıysa kokpit ağacı açarken onu da otomatik başlatır.
 - **Bağımlılık:** CARLA'da **Araç (köprü)** + **Lokalizasyon (EKF)**; Gazebo'da **Gazebo simülatörü** + **Lokalizasyon (EKF)**.
 - **Rota ve Görevler listesi:** CARLA'da seçili rota (`carla/ros2_ws/src/demetal_lane/rotalar/<rota>.geojson`) **Görevler** kartında sırayla gösterilir (`start`, `gorev_N...`, `park_giris`); her `gorev_N` için **Yolcu (dur 15-20 s)** veya **Geçiş** açılır kutudan seçilir. Seçim `~/.config/demetal_kokpit.json` içinde rota başına saklanır; **Davranış ağacı** başlarken `rota_adi:=<rota>` ve `gorev_turleri:=...` olarak geçirilir (Gazebo'da `geojson:=auto`, `rota_adi:=`). Ağaç çalışırken rota veya görev türü değişirse kokpit yeniden başlatma uyarısı gösterir (otomatik yeniden başlatmaz).
-- **Sürüş modu yönetimi:** CARLA'da ağaç açıkken köprünün modunu ağaç yönetir (**"Davranış ağacı sürüyor"**). Kullanıcı elle başka mod seçerse kokpit uyarır ve ağacı durdurmayı önerir. Gazebo'da uygulayıcı (köprü) yoktur; kararlar yalnızca **Karar** kartında gösterilir.
+- **Sürüş modu yönetimi:** Ağaç açıkken her iki simde de Sürüş modu kartı **"Davranış ağacı sürüyor"** (veya otomatik açıldıysa **"Rota modu: davranış ağacı başlangıcı yönetir (12 s bekleme, GPS yönü için düz sürüş), görev noktalarında durmaz."**) bilgisini gösterir (kararlar `/karar/komut` üzerinden `yol_takip`'e gider). Kullanıcı elle Dur/Klavye/Kumanda/Harici seçerse kokpit uyarır ve ağacı durdurmayı önerir. Ağaç kullanıcı tarafından kapatılırsa ve `Planlama + kontrol` çalışıyorsa kokpit tutarlılık için `Planlama + kontrol`'ü kapatıp sürüş modunu **Dur**'a alır ve günlüğe yazar.
 - **Karar kartı ve öncelik renkleri:** `/karar/durum` üzerinden etkin dal yolu (`Güvenlik` kırmızı · `Işık` turuncu · `Levha` sarı · `Görev` yeşil; 2 s veri gelmezse gri), ağaç durumu, son komut (`mod`, `hedef_hiz`, `neden`), görev indeksi/toplam, sıradaki hedefe mesafe, konum kaynağı (`global`/`local`) ve algı özetleri gösterilir.
 - **Sahte algı (test):** Sürüş sayfasındaki açılır **Sahte algı** paneli doğrudan kokpit ROS düğümünden `/algi/*` konularını **5 Hz** tekrar yayınlar (ağacın algı zaman aşımı 1 s). Gerçek algı yoktur; yalnızca test içindir.
 - **Groot2:** Ağaç port **1667**'de `Groot2Publisher` açar. Karttan `~/Applications/Groot2*.AppImage` seçilip **Groot2'yi aç** ile Monitor → `localhost:1667` bağlanılabilir (kurulu değilse `https://www.behaviortree.dev/groot`).
@@ -60,7 +66,8 @@ Hepsi köprü yeniden başlamadan değişir (`/demetal/surus_modu_istek`):
 - **Kayıtlar (rosbag):** `~/Desktop/Dematal-YZT-arsiv/gazebo/kayit_<zaman>/` altına `/clock`, `/tf`, `/tf_static`, `/imu`, `/joint_states`, `/gps/fix`, `/base_pose_ground_truth`, `/cart`, `/wheel/odometry`, `/odometry/local`, `/odometry/global`, `/odometry/gps`, `/real/imu`, `/real/joint_states`, `/real/gps/fix` (isteğe bağlı `/zed2/stereo/left|right/image_raw` ve `camera_info`) kaydedilir.
 
 ### Neler yalnız CARLA?
-- **Kumanda (Beemobs), Rota takibi, Şerit takibi, Rota + Şerit ve Ön kamera / Şerit algılama:** Köprünün denetleyicileri ve şerit algoritması CARLA köprüsüne bağlıdır.
+- **Oyun kumandası (Beemobs):** Kumanda sürücüsü CARLA köprüsüne bağlıdır.
+- **Şerit algılama, Şerit takibi, Rota + Şerit ve Ön kamera:** Şerit algısı yalnız CARLA'da (`osm` CARLA haritası, `YOLO` CARLA görüntüsüyle eğitildi).
 - **Senaryo düzenleyici:** Başlangıç noktası, engel yerleştirme ve hava ayarları CARLA API'sine bağlıdır.
 - **CARLA kaydedici:** CARLA sunucusunun kendi `.log` dünya kaydını kullanır.
 

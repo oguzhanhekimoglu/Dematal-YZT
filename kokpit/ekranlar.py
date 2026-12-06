@@ -131,7 +131,10 @@ class SeritEkrani(Ekran):
         p = QtGui.QPainter(self)
         p.fillRect(self.rect(), RENK['zemin'])
         if self.v.sim_turu == 'gazebo':
-            self.bos_ciz(p, 'Şerit algılama\n\nYalnız CARLA: şerit algılama ve denetleyicileri CARLA köprüsüne bağlıdır.')
+            self.bos_ciz(
+                p,
+                "Şerit algılama\n\nŞerit algısı yalnız CARLA'da: osm CARLA haritası, YOLO CARLA görüntüsüyle eğitildi.",
+            )
             return
         if self.resim is None:
             self.bos_ciz(p)
@@ -307,6 +310,15 @@ class KusbakisiEkrani(Ekran):
                    'fare tekerleği: yakınlaş · sürükle: kaydır · çift tık: araca dön' +
                    ('' if self.takip else '   (araç takibi kapalı)'))
 
+    @staticmethod
+    def _plan_hizala(plan_map, A):
+        if plan_map is None or A is None or len(plan_map) < 2:
+            return None
+        c, s = math.cos(A[2]), math.sin(A[2])
+        x = A[0] + c * plan_map[:, 0] - s * plan_map[:, 1]
+        y = A[1] + s * plan_map[:, 0] + c * plan_map[:, 1]
+        return list(zip(x.tolist(), y.tolist()))
+
     def paintEvent(self, _e):
         p = QtGui.QPainter(self)
         p.setRenderHint(QtGui.QPainter.Antialiasing)
@@ -319,8 +331,11 @@ class KusbakisiEkrani(Ekran):
                 yerel_hata, yerel_son = self.v.gz_ekf_yerel.hata, self.v.gz_ekf_yerel.son
                 glob = list(self.v.gz_ekf_global.noktalar)
                 glob_hata, glob_son = self.v.gz_ekf_global.hata, self.v.gz_ekf_global.son
+                glob_A = self.v.gz_ekf_global.A
                 glob_ham_hata = self.v.gz_ekf_global_ham_hata
                 glob_hizali = self.v.gz_ekf_global_hizali
+                plan_map = None if self.v.plan_map is None else self.v.plan_map.copy()
+                kd = dict(self.v.kontrol) if self.v.taze('kontrol') else {}
                 vs = list(self.v.vslam.noktalar)
                 vs_hata, vs_son = self.v.vslam.hata, self.v.vslam.son
                 yerel_acik = self.v.taze('gz_ekf_yerel')
@@ -334,6 +349,10 @@ class KusbakisiEkrani(Ekran):
             cx, cy = self.merkez
             yw, yh = self.width() / self.olcek / 2, self.height() / self.olcek / 2
             self._izgara_ciz(p, cx, cy, yw, yh)
+            if glob_hizali and plan_map is not None:
+                gz_rota = self._plan_hizala(plan_map, glob_A)
+                if gz_rota:
+                    self._cizgi(p, gz_rota, ACIK['rota'], max(4.0, 1.6 * self.olcek))
             self._cizgi(p, yerel, ACIK['vslam'], 2.2)
             self._cizgi(p, glob, ACIK['ekf'], 2.2)
             self._cizgi(p, vs, ACIK['gz_vslam'], 2.2)
@@ -365,6 +384,10 @@ class KusbakisiEkrani(Ekran):
                  ACIK['vslam']),
                 ('▬  Global EKF (GPS)   %s' % glob_yazi, ACIK['ekf']),
             ]
+            if kd:
+                satir.append(('rota: kalan %.1f m · hedef %.1f m/s%s' % (
+                    kd.get('kalan_m', 0), kd.get('hedef_hiz', 0), ' · TAMAMLANDI' if kd.get('bitti') else ''),
+                    ACIK['yazi']))
             yazi_kutusu(p, 10, 10, satir, acik=True)
             self._olcek_ciz(p)
             return
@@ -372,10 +395,12 @@ class KusbakisiEkrani(Ekran):
             gt = [(a[1], a[2]) for a in self.v.gt]
             arac = self.v.gt[-1] if self.v.gt else None
             rota = None if self.v.rota is None else self.v.rota.copy()
+            plan_map = None if self.v.plan_map is None else self.v.plan_map.copy()
             vs = list(self.v.vslam.noktalar)
             vs_hata, vs_son = self.v.vslam.hata, self.v.vslam.son
             ek = list(self.v.ekf.noktalar)
-            ek_hata, ek_son, ek_kaynak = self.v.ekf.hata, self.v.ekf.son, self.v.ekf_kaynak
+            ek_hata, ek_son, ek_kaynak, ek_A = self.v.ekf.hata, self.v.ekf.son, self.v.ekf_kaynak, self.v.ekf.A
+            kd = dict(self.v.kontrol) if self.v.taze('kontrol') else {}
             wp = dict(self.v.wp)
             vslam_acik, ekf_acik = self.v.taze('vslam'), self.v.taze('ekf')
             surus = self.v.surus if self.v.taze('surus') else {}
@@ -398,6 +423,10 @@ class KusbakisiEkrani(Ekran):
                 p.drawLine(self.ekrana(x1, y1), self.ekrana(x2, y2))
         if rota is not None:
             self._cizgi(p, [tuple(q) for q in rota], ACIK['rota'], max(4.0, 1.6 * self.olcek))
+        elif plan_map is not None:
+            hizali_rota = self._plan_hizala(plan_map, ek_A) if ek_kaynak == 'global' else None
+            if hizali_rota:
+                self._cizgi(p, hizali_rota, ACIK['rota'], max(4.0, 1.6 * self.olcek))
         self._cizgi(p, ek, ACIK['ekf'], 2.2)
         self._cizgi(p, vs, ACIK['vslam'], 2.2)
         self._cizgi(p, gt, ACIK['gercek'], 2.2)
@@ -414,7 +443,11 @@ class KusbakisiEkrani(Ekran):
                                             else '   (kapalı)'), ACIK['vslam']))
         satir.append(('▬  EKF tahmini %s' % ({'global': '(teker+IMU+GPS)', 'yerel': '(teker+IMU)'}.get(ek_kaynak, ''))
                       + ('   hata %.2f m' % ek_hata if ek_hata is not None and ekf_acik else '   (kapalı)'), ACIK['ekf']))
-        if wp and surus.get('mod') in ('waypoint', 'hibrit'):
+        if kd and kd.get('surus_kaynagi') in ('rota', 'hibrit'):
+            satir.append(('rota: kalan %.1f m · yanal %+.2f m%s' % (
+                kd.get('kalan_m', 0), kd.get('yanal_hata_m', 0), ' · TAMAMLANDI' if kd.get('bitti') else ''),
+                ACIK['yazi']))
+        elif wp and surus.get('mod') in ('waypoint', 'hibrit'):
             satir.append(('rota: kalan %.0f m · şeritten sapma %+.2f m%s' % (
                 wp.get('kalan_m', 0), wp.get('yanal_hata_m', 0), ' · TAMAMLANDI' if wp.get('bitti') else ''),
                 ACIK['yazi']))
