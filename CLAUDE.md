@@ -132,10 +132,11 @@ Davranış Ağacı (Behavior Tree) → Hybrid A* / D* Lite (küresel yol) → DW
 
 **Sıradaki:**
 1. Proje taraması ve bulguları birlikte geçmek.
-2. Kullanıcı kokpiti kendisi denesin (Başlarken → Hepsini sırayla aç → Sürüş → Rota + Şerit; Konum ve VSLAM).
-3. RTK'sız sonuçları yorumlamak (`nortk_20261130`, CARLA kalibrasyon tahmini).
-4. VSLAM: `vslam-plan.md`'deki sıradaki aşama (RTAB-Map lokalizasyon modu, EKF'e VO hızı, cuVSLAM karşılaştırması).
-5. Harita notlarını okutmak (⏰).
+2. **Kokpite simülatör seçimi (CARLA / Gazebo)** (06.12, kullanıcı istedi: "iki simülasyonla da çalışmam gerek"). Başlarken'in en üstünde "Hangi simülatör?". Gazebo modunda: sim aç (`cart_sim.launch.py`, araç dünyayla gelir), klavye → `/cart` (`CartControl`), lokalizasyon `ekf_test`/`gps_test`/`goals_test` (+ `realistic:=true`, NORTK, `gps_schedule`), RViz, rosbag, kuşbakışı + canlı hata. CARLA'ya özgü olanlar (şerit/osm, Rota + Şerit, senaryo, CARLA kaydedici) Gazebo'da gri + "yalnız CARLA". VSLAM Gazebo'da `senaryo2` ister ve camera_info hatası önce düzeltilmeli. Küçük adımlarla: önce sim + klavye + RViz, sonra EKF, sonra kayıt/kuşbakışı. Taramadan sonra yap. **Kullanıcıya sorulacak:** Gazebo'da kokpitten ne yapmak istiyor (elle sürüp EKF izlemek mi, hazır testleri düğmeyle başlatıp sonuç görmek mi)? Sayfa tasarımı buna göre.
+3. Kullanıcı kokpiti kendisi denesin (Başlarken → Hepsini sırayla aç → Sürüş → Rota + Şerit; Konum ve VSLAM).
+4. RTK'sız sonuçları yorumlamak (`nortk_20261130`, CARLA kalibrasyon tahmini).
+5. VSLAM: `vslam-plan.md`'deki sıradaki aşama (RTAB-Map lokalizasyon modu, EKF'e VO hızı, cuVSLAM karşılaştırması).
+6. Harita notlarını okutmak (⏰).
 
 **Bekleyenler (çoğu gerçek araç ister):** GPS kesintisi / bozulma testi (`gps_schedule` hazır); gerçek araçta IMU sapması, teker yarıçapı, GPS gecikmesi ve GPS hata τ'su ölçümü; Gazebo camera_info hatası; viraj çıkışı yaw sıçraması (muhtemelen ERP + Q ile gitti, doğrulanmadı); gerçek araç enkoderinden `nav_msgs/Odometry` düğümü.
 - Bu PC (Ubuntu): 22.04, ROS 2 Humble, Gazebo 11, RTX 4070 Laptop. sudo şifreli; apt kurulumlarını kullanıcı yapar.
