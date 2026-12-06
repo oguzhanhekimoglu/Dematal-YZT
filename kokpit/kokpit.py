@@ -39,7 +39,7 @@ import tema as T  # noqa: E402
 from carla_baglanti import Carla  # noqa: E402
 from ortak import ARACLAR, KAYITLAR, yeni_senaryo  # noqa: E402
 from ros_veri import RosIs, Veri  # noqa: E402
-from sayfalar import (MOD_AD, SURUS_MODLARI, BaslarkenSayfasi, KayitSayfasi, KonumSayfasi,  # noqa: E402
+from sayfalar import (MOD_AD, BaslarkenSayfasi, KayitSayfasi, KonumSayfasi,  # noqa: E402
                       SistemSayfasi, SurusSayfasi, YardimSayfasi)
 from senaryo import SenaryoSayfasi  # noqa: E402
 
@@ -421,7 +421,6 @@ class Kokpit(QtWidgets.QMainWindow):
                 and self._ayar.get('gz_dunya', 'senaryo2.world') == 'flat.world':
             self.gunluk('UYARI: flat.world dünyasında görsel doku yok; Gazebo VSLAM yalnız senaryo2.world\'de anlamlıdır.')
         if m.ad == 'gz_sim':
-            self.gz_mod = 'dur'
             self.gz_ekf_tf_aktif = bool(self._ayar.get('gz_ekf_tf', True))
             self.tuslar.clear()
             self.yon = 0.0
@@ -435,6 +434,7 @@ class Kokpit(QtWidgets.QMainWindow):
                 self.veri.son_eslesme = None
                 self.veri.eslesme_sayisi = 0
                 self.veri.sol.clear()
+        davranis_kontrol_acildi = False
         if m.ad == 'davranis':
             km = self.moduller['kontrol']
             if km.durum()[0] in ('kapali', 'hata'):
@@ -443,17 +443,18 @@ class Kokpit(QtWidgets.QMainWindow):
                 if self.sim_turu == 'gazebo':
                     if self.moduller['gz_test'].s.calisiyor():
                         self.kapat(self.moduller['gz_test'])
-                    self.gz_mod = 'waypoint'
                 else:
                     self.ros.dugum.mod_iste('ortak')
-                self.ac(km)
+                if not self.ac(km):
+                    m.rota_modu = False
+                    return False
+                davranis_kontrol_acildi = True
             self.ros.dugum.kaynak_iste(self.secili_kaynak)
             self.ros.dugum.kontrol_ayar_gonder(
                 hedef_hiz=float(self.senaryo.get('hedef_hiz', 3.0)),
                 serit_agirlik=float(self._ayar['serit_agirlik']),
             )
         if m.ad == 'gz_test':
-            self.gz_mod = 'harici'
             if self.moduller['kontrol'].s.calisiyor():
                 self.kapat(self.moduller['kontrol'])
             self.tuslar.clear()
@@ -462,8 +463,18 @@ class Kokpit(QtWidgets.QMainWindow):
         try:
             komut = m.ac()
         except Exception as e:
+            if m.ad == 'davranis':
+                m.rota_modu = False
+                if davranis_kontrol_acildi and self.moduller['kontrol'].s.calisiyor():
+                    self.kapat(self.moduller['kontrol'])
             self.durum_mesaji('%s açılamadı: %s' % (m.baslik, e))
             return False
+        if m.ad == 'gz_sim':
+            self.gz_mod = 'dur'
+        elif m.ad == 'davranis' and self.sim_turu == 'gazebo':
+            self.gz_mod = 'waypoint'
+        elif m.ad == 'gz_test':
+            self.gz_mod = 'harici'
         self.gunluk('%s başlatılıyor:\n    $ %s' % (m.baslik, komut))
         if m.ad == 'rviz':
             self.sayfalar['sistem'].rviz_basladi()
@@ -859,6 +870,15 @@ class Kokpit(QtWidgets.QMainWindow):
                         self.gunluk('Test sürüşü %s: sürüş modu Dur.' % ('bitti' if d == 'kapali' else 'durduruldu'))
                 if m.ad == 'davranis' and d in ('kapali', 'hata') and onceki not in (None, 'kapali', 'hata'):
                     m.rota_modu = False
+                    if d == 'hata':
+                        kontrol_acik = self.moduller['kontrol'].durum()[0] in (
+                            'basliyor', 'calisiyor', 'uyari', 'disaridan')
+                        if kontrol_acik:
+                            if self.kopru_acik():
+                                self._surus_dur_yap()
+                                self.gunluk('Davranış ağacı hata ile kapandığı için sürüş modu "Dur"a alındı.')
+                            else:
+                                self.kapat(self.moduller['kontrol'])
                 if d == 'hata':
                     self.gunluk('HATA: %s durdu. Günlüğün sonu (%s):\n%s' % (m.baslik, m.s.log_yolu, m.s.log_sonu(8)))
                     self.statusBar().showMessage('HATA: %s durdu — Sistem sayfasında "Günlük"e bak.' % m.baslik, 15000)

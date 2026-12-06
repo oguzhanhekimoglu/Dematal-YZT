@@ -273,7 +273,9 @@ BT::PortsList LevhaVarMi::providedPorts() {
       BT::InputPort<std::string>("tur", "yok", "Beklenen levha turu"),
       BT::InputPort<double>("mesafe_m", 15.0, "Levhanin etkili sayilacagi en uzak mesafe (m)"),
       BT::InputPort<double>("bekleme_sonrasi_yoksay_s", 0.0,
-                            "Bekle tamamlandiktan sonra ayni levhayi yoksayma suresi (s)"),
+                            "DUR levhasi beklemesi tamamlandiktan sonra levhayi yoksayma suresi (s)"),
+      BT::InputPort<std::string>("kilit_anahtari", "",
+                                 "Levha gorulup durus baslayinca true yapilan kara tahta kilit anahtari"),
   };
 }
 
@@ -281,14 +283,20 @@ BT::NodeStatus LevhaVarMi::tick() {
   std::string istenen_tur = "yok";
   double max_mesafe_m = 15.0;
   double yoksay_s = 0.0;
+  std::string kilit_anahtari;
   if (auto t = getInput<std::string>("tur")) istenen_tur = t.value();
   if (auto m = getInput<double>("mesafe_m")) max_mesafe_m = m.value();
   if (auto y = getInput<double>("bekleme_sonrasi_yoksay_s")) yoksay_s = y.value();
+  if (auto k = getInput<std::string>("kilit_anahtari")) kilit_anahtari = k.value();
 
   const auto& bb = config().blackboard;
+  if (!kilit_anahtari.empty() && karaTahtadanAl(bb, kilit_anahtari.c_str(), false)) {
+    return BT::NodeStatus::SUCCESS;
+  }
+
   if (yoksay_s > 0.0) {
     double sim_t = karaTahtadanAl(bb, anahtar::ZAMAN_S, 0.0);
-    double son_bekleme = karaTahtadanAl(bb, anahtar::SON_BEKLEME_BITIS_S, -1.0);
+    double son_bekleme = karaTahtadanAl(bb, anahtar::SON_DUR_LEVHASI_BITIS_S, -1.0);
     if (son_bekleme >= 0.0 && (sim_t - son_bekleme) >= 0.0 && (sim_t - son_bekleme) < yoksay_s) {
       return BT::NodeStatus::FAILURE;
     }
@@ -298,6 +306,9 @@ BT::NodeStatus LevhaVarMi::tick() {
   double levha_mesafe = karaTahtadanAl(bb, anahtar::LEVHA_MESAFE_M, sonsuzMesafe());
   if (levha == istenen_tur && std::isfinite(levha_mesafe) &&
       levha_mesafe >= 0.0 && levha_mesafe <= max_mesafe_m) {
+    if (!kilit_anahtari.empty() && bb) {
+      bb->set(kilit_anahtari, true);
+    }
     return BT::NodeStatus::SUCCESS;
   }
   return BT::NodeStatus::FAILURE;

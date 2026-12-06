@@ -100,21 +100,32 @@ BT::PortsList Bekle::providedPorts() {
   return {
       BT::InputPort<double>("sure_s", 3.0, "Sim saati cinsinden bekleme suresi (s)"),
       BT::InputPort<std::string>("neden", "bekleme", "Bekleme nedeni"),
+      BT::InputPort<std::string>("bitis_anahtari", anahtar::SON_BEKLEME_BITIS_S,
+                                 "Bekleme bitis zamaninin yazilacagi kara tahta anahtari"),
+      BT::InputPort<std::string>("kilit_anahtari", "",
+                                 "Bekleme tamamlaninca false yapilacak kilit anahtari"),
   };
 }
 
 BT::NodeStatus Bekle::onStart() {
   double sure_s = 3.0;
   std::string neden = "bekleme";
+  std::string bitis_anahtari = anahtar::SON_BEKLEME_BITIS_S;
+  std::string kilit_anahtari;
   if (auto s = getInput<double>("sure_s")) sure_s = s.value();
   if (auto n = getInput<std::string>("neden")) neden = n.value();
+  if (auto b = getInput<std::string>("bitis_anahtari")) bitis_anahtari = b.value();
+  if (auto k = getInput<std::string>("kilit_anahtari")) kilit_anahtari = k.value();
 
   const auto& bb = config().blackboard;
   baslangic_s_ = karaTahtadanAl(bb, anahtar::ZAMAN_S, 0.0);
   komutYaz(*this, bb, "dur", 0.0, neden, "Bekle");
 
   if (sure_s <= 0.0) {
-    if (bb) bb->set(anahtar::SON_BEKLEME_BITIS_S, baslangic_s_);
+    if (bb) {
+      if (!bitis_anahtari.empty()) bb->set(bitis_anahtari, baslangic_s_);
+      if (!kilit_anahtari.empty()) bb->set(kilit_anahtari, false);
+    }
     return BT::NodeStatus::SUCCESS;
   }
   return BT::NodeStatus::RUNNING;
@@ -123,8 +134,12 @@ BT::NodeStatus Bekle::onStart() {
 BT::NodeStatus Bekle::onRunning() {
   double sure_s = 3.0;
   std::string neden = "bekleme";
+  std::string bitis_anahtari = anahtar::SON_BEKLEME_BITIS_S;
+  std::string kilit_anahtari;
   if (auto s = getInput<double>("sure_s")) sure_s = s.value();
   if (auto n = getInput<std::string>("neden")) neden = n.value();
+  if (auto b = getInput<std::string>("bitis_anahtari")) bitis_anahtari = b.value();
+  if (auto k = getInput<std::string>("kilit_anahtari")) kilit_anahtari = k.value();
 
   const auto& bb = config().blackboard;
   double sim_t = karaTahtadanAl(bb, anahtar::ZAMAN_S, baslangic_s_);
@@ -135,7 +150,10 @@ BT::NodeStatus Bekle::onRunning() {
 
   komutYaz(*this, bb, "dur", 0.0, neden, "Bekle");
   if ((sim_t - baslangic_s_) >= sure_s) {
-    if (bb) bb->set(anahtar::SON_BEKLEME_BITIS_S, sim_t);
+    if (bb) {
+      if (!bitis_anahtari.empty()) bb->set(bitis_anahtari, sim_t);
+      if (!kilit_anahtari.empty()) bb->set(kilit_anahtari, false);
+    }
     return BT::NodeStatus::SUCCESS;
   }
   return BT::NodeStatus::RUNNING;

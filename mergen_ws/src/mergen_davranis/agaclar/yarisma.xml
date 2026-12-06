@@ -105,9 +105,10 @@
       <!-- TAHMIN, sartnamede yok: mesafe_m=6.0, sure_s=3.0, bekleme_sonrasi_yoksay_s=8.0 (durduktan sonra levhayi gecebilmek icin) -->
       <ForceFailure name="DurLevhasiSonrasiDevam">
         <Sequence name="DurLevhasiKurali">
-          <LevhaVarMi tur="dur" mesafe_m="6.0" bekleme_sonrasi_yoksay_s="8.0"/>
+          <LevhaVarMi tur="dur" mesafe_m="6.0" bekleme_sonrasi_yoksay_s="8.0" kilit_anahtari="dur_levhasi_kilit"/>
           <Dur name="DurLevhasiDur" neden="dur_levhasi"/>
-          <Bekle name="DurLevhasiBekle" sure_s="3.0" neden="dur_levhasi_bekleme"/>
+          <TamDurBekle name="DurLevhasiTamDurBekle" hiz_esigi_ms="0.05" neden="dur_levhasi_tam_dur"/>
+          <Bekle name="DurLevhasiBekle" sure_s="3.0" neden="dur_levhasi_bekleme" bitis_anahtari="son_dur_levhasi_bitis_s" kilit_anahtari="dur_levhasi_kilit"/>
         </Sequence>
       </ForceFailure>
 
@@ -216,7 +217,7 @@
         <RotaSur name="HedefeYavasYaklas" hedef_hiz="1.8"/>
       </Sequence>
 
-      <!-- Normal seyir: carla_bridge varsayilan target_speed=3.0 m/s (~11 km/h), s.31 yuruyus hizindan hizli -->
+      <!-- Normal seyir: 3.0 m/s (~11 km/h), s.31 yuruyus hizindan hizli (mergen_kontrol ortak seyir hizi) -->
       <RotaSur name="NormalRotaSur" hedef_hiz="3.0"/>
     </Fallback>
   </BehaviorTree>
@@ -248,6 +249,7 @@
       <input_port name="tur" default="yok"/>
       <input_port name="mesafe_m" default="15.0"/>
       <input_port name="bekleme_sonrasi_yoksay_s" default="0.0"/>
+      <input_port name="kilit_anahtari" default=""/>
     </Condition>
     <Condition ID="IsikKirmiziMi"/>
     <Condition ID="IsikSariMi"/>
@@ -277,6 +279,8 @@
     <Action ID="Bekle">
       <input_port name="sure_s" default="3.0"/>
       <input_port name="neden" default="bekleme"/>
+      <input_port name="bitis_anahtari" default="son_bekleme_bitis_s"/>
+      <input_port name="kilit_anahtari" default=""/>
     </Action>
     <Action ID="SonucuKaydet">
       <input_port name="tolerans_m" default="1.0"/>

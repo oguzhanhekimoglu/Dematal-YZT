@@ -98,7 +98,6 @@ class Veri:
         self.hiz = 0.0
         self.gz_hiz = 0.0
         self.mod = None                     # kopruden gelen gercek surus modu
-        self.wp = {}
         self.surus = {}                     # kopru /demetal/surus_durum
         self.kontrol = {}                   # yol_takip /kontrol/durum
         self.serit_durum = {}               # /serit/durum
@@ -199,7 +198,6 @@ class KokpitDugumu(Node):
         S = self.create_subscription
         S(Float32, '/demetal/speed', self.on_hiz, 10)
         S(String, '/demetal/surus_modu', self.on_mod, kalici)
-        S(String, '/demetal/waypoint_durum', self.on_wp, 10)
         S(String, '/demetal/surus_durum', self.on_surus, 10)
         S(String, '/demetal/kumanda_durum', self.on_kumanda, 10)
         S(Odometry, '/demetal/odom', self.on_gt, 50)
@@ -335,14 +333,6 @@ class KokpitDugumu(Node):
     def on_mod(self, m):
         with self.v.lock:
             self.v.mod = m.data
-
-    def on_wp(self, m):
-        try:
-            d = json.loads(m.data)
-        except ValueError:
-            return
-        with self.v.lock:
-            self.v.wp = d
 
     def on_surus(self, m):
         try:

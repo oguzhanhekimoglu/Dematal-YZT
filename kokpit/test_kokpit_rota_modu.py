@@ -169,3 +169,36 @@ def test_agac_kapatilinca_kontrol_aciksa_dur_olur():
     assert k.moduller['kontrol'].kapat_say == 1
     assert 'dur' in k.ros.dugum.modlar
     assert any('Dur' in m for m in k.gunluk_kayit)
+
+
+def test_agac_hata_ile_kapaninca_kontrol_durur_ve_dur_olur():
+    k = _sahte_kokpit(lok_durum='calisiyor', dav_durum='calisiyor', kontrol_durum='calisiyor')
+    k._onceki_durum['davranis'] = 'calisiyor'
+    k.moduller['davranis']._durum = 'hata'
+    k.moduller['davranis'].rota_modu = True
+    k.aktif_sayfa = lambda: MagicMock()
+    k._ust_tazele = MagicMock()
+
+    k.tazele()
+
+    assert k.moduller['davranis'].rota_modu is False
+    assert k.moduller['kontrol'].kapat_say == 1
+    assert 'dur' in k.ros.dugum.modlar
+    assert any('hata ile kapandığı için' in m for m in k.gunluk_kayit)
+
+
+def test_ac_basarisiz_olunca_gz_mod_degismez():
+    k = _sahte_kokpit(sim_turu='gazebo', lok_durum='calisiyor', dav_durum='kapali', kontrol_durum='kapali')
+    k.gz_mod = 'dur'
+
+    def _patla():
+        raise RuntimeError('baslatma hatasi')
+
+    k.moduller['gz_test'].ac = _patla
+    assert k.ac(k.moduller['gz_test']) is False
+    assert k.gz_mod == 'dur'
+
+    k.moduller['davranis'].ac = _patla
+    assert k.ac(k.moduller['davranis']) is False
+    assert k.gz_mod == 'dur'
+    assert k.moduller['kontrol'].kapat_say == 1

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Şerit takip düğümü (ROS2 Foxy).
+"""Şerit takip düğümü (ROS2 Humble).
 
 Talos `lane/lane_follow_node.py` (ROS1, YOLO) algoritmasının ROS2 portu:
   * YOLO kutularının alt-orta noktaları araç merkezine göre sol/sağ ayrılır
@@ -21,11 +21,25 @@ from datetime import datetime
 
 import cv2
 import numpy as np
+from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, HistoryPolicy
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import Bool, Float32, String
+
+LATCHED = QoSProfile(
+    depth=1,
+    durability=DurabilityPolicy.TRANSIENT_LOCAL,
+    reliability=ReliabilityPolicy.RELIABLE,
+)
+
+
+def _oto_veya_float(deger, varsayilan: float):
+    """'auto' ise `(True, varsayilan)`, sayi ise `(False, float(deger))` doner."""
+    if isinstance(deger, str) and deger.strip().lower() in ('', 'auto'):
+        return True, float(varsayilan)
+    return False, float(deger)
 
 try:
     from ament_index_python.packages import get_package_share_directory
@@ -168,7 +182,10 @@ class LaneFollower(Node):
         self.declare_parameter('lookahead', 0.75)      # mask modunda okuma satırı (h oranı)
         self.declare_parameter('lane_width_px', 205)   # bakış satırında şerit genişliği (ZED kaydı ~205 px)
         self.declare_parameter('kp', 0.12)           # Talos: derece / piksel
-        self.declare_parameter('max_angle', 30.0)
+        self.declare_parameter('max_angle', 'auto', ParameterDescriptor(dynamic_typing=True))
+        self.declare_parameter('dingil_m', 'auto', ParameterDescriptor(dynamic_typing=True))
+        self.declare_parameter('kamera_arka_aks_m', 'auto', ParameterDescriptor(dynamic_typing=True))
+        self.declare_parameter('aci_kazanc', 1.0)
         self.declare_parameter('show', True)
         # [Demetal-YZT kokpit] show: cizim yap; pencere: ayrica cv2 penceresi ac. Cizim her durumda
         # /demetal/serit/goruntu (jpeg) olarak yayinlanir (abone varsa) -> kokpit kendi ekraninda gosterir.
@@ -179,7 +196,10 @@ class LaneFollower(Node):
         self.detector = g('detector')
         self.conf = float(g('conf'))
         self.kp = float(g('kp'))
-        self.max_angle = float(g('max_angle'))
+        self.max_angle_oto, self.max_angle = _oto_veya_float(g('max_angle'), 25.0)
+        self.dingil_oto, self.dingil_m = _oto_veya_float(g('dingil_m'), 1.50)
+        self.kamera_x_oto, self.kamera_arka_aks_m = _oto_veya_float(g('kamera_arka_aks_m'), 1.70)
+        self.aci_kazanc = float(g('aci_kazanc'))
         self.show = bool(g('show'))
         self.pencere = bool(g('pencere'))
         self.goruntu_pub = self.create_publisher(CompressedImage, '/demetal/serit/goruntu', 1)
@@ -197,9 +217,14 @@ class LaneFollower(Node):
         self.serit3d = None
         self.declare_parameter('osm_ayar', 'osm_ayarlar_sim.json')   # paket klasörüne göre; gerçek kamera: osm_ayarlar.json
         self.declare_parameter('osm_serit_genislik', 3.0)            # nominal şerit genişliği (m), ±%15 sınır
+        self._olculer_alindi = False
+        self._olculer_uyarildi = False
+        self._olculer_timer = None
+        if self.dingil_oto or self.kamera_x_oto or self.max_angle_oto:
+            self.create_subscription(String, '/demetal/arac_olculeri', self.on_olculer, LATCHED)
+            self._olculer_timer = self.create_timer(3.0, self._olculer_zaman_asimi)
         if self.detector == 'osm':
-            self.create_subscription(String, '/demetal/serit_kamera_kalib', self.on_kalib,
-                                     QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            self.create_subscription(String, '/demetal/serit_kamera_kalib', self.on_kalib, LATCHED)
         elif self.detector == 'yolo':
             from ultralytics import YOLO
             self.model = YOLO(g('model_path'))
@@ -215,7 +240,75 @@ class LaneFollower(Node):
         self.create_subscription(CompressedImage, g('image_topic'), self.callback, qos)
 
         self.log = open(g('log_file'), 'w') if g('log_file') else None
-        self.get_logger().info('Lane follower hazır (detector=%s, topic=%s).' % (self.detector, g('image_topic')))
+        self.get_logger().info(
+            'Lane follower hazır (detector=%s, topic=%s, dingil=%.2f m [%s], '
+            'kamera_arka_aks=%.2f m [%s], aci_kazanc=%.2f, max_angle=%.1f° [%s]).' % (
+                self.detector, g('image_topic'),
+                self.dingil_m, 'auto' if self.dingil_oto else 'sabit',
+                self.kamera_arka_aks_m, 'auto' if self.kamera_x_oto else 'sabit',
+                self.aci_kazanc,
+                self.max_angle, 'auto' if self.max_angle_oto else 'sabit',
+            )
+        )
+
+    def _serit3d_pp_guncelle(self):
+        if self.serit3d is not None:
+            self.serit3d.pp_parametreleri_ayarla(
+                aks_mesafesi_m=self.dingil_m,
+                kamera_arka_aks_m=self.kamera_arka_aks_m,
+                aci_kazanc=self.aci_kazanc,
+                max_aci_deg=self.max_angle,
+            )
+
+    def _olculer_zaman_asimi(self):
+        if self._olculer_timer is not None:
+            self._olculer_timer.cancel()
+            self._olculer_timer = None
+        if self._olculer_alindi or self._olculer_uyarildi:
+            return
+        self._olculer_uyarildi = True
+        eksik = []
+        if self.dingil_oto:
+            eksik.append('dingil_m=%.2f m' % self.dingil_m)
+        if self.kamera_x_oto:
+            eksik.append('kamera_arka_aks_m=%.2f m' % self.kamera_arka_aks_m)
+        if self.max_angle_oto:
+            eksik.append('max_angle=%.1f°' % self.max_angle)
+        if eksik:
+            self.get_logger().warn(
+                '/demetal/arac_olculeri gelmedi; varsayılanlar kullanılıyor: %s' % ', '.join(eksik)
+            )
+
+    def on_olculer(self, msg):
+        try:
+            d = json.loads(msg.data)
+        except ValueError:
+            return
+        if not isinstance(d, dict):
+            return
+        self._olculer_alindi = True
+        if self._olculer_timer is not None:
+            self._olculer_timer.cancel()
+            self._olculer_timer = None
+        degisen = []
+        if self.dingil_oto and 'dingil_m' in d:
+            yeni_l = float(d['dingil_m'])
+            if yeni_l > 0.0:
+                self.dingil_m = yeni_l
+                degisen.append('dingil_m=%.3f m' % yeni_l)
+        if self.kamera_x_oto and 'kamera_arka_aks_m' in d:
+            yeni_kx = float(d['kamera_arka_aks_m'])
+            if yeni_kx >= 0.0:
+                self.kamera_arka_aks_m = yeni_kx
+                degisen.append('kamera_arka_aks_m=%.3f m' % yeni_kx)
+        if self.max_angle_oto and 'max_steer_deg' in d:
+            yeni_max = float(d['max_steer_deg'])
+            if yeni_max > 0.0:
+                self.max_angle = yeni_max
+                degisen.append('max_angle=%.1f°' % yeni_max)
+        self._serit3d_pp_guncelle()
+        if degisen:
+            self.get_logger().info('Araç ölçülerinden alındı: %s' % ', '.join(degisen))
 
     def _f(self, pub, v):
         m = Float32()
@@ -231,7 +324,6 @@ class LaneFollower(Node):
         self.serit_durum_pub.publish(String(data=json.dumps(veri, ensure_ascii=False)))
 
     def on_kalib(self, msg):
-        import json
         import warnings
         from .osm_uyarlama import OsmSeritTakipci
         warnings.simplefilter('ignore', getattr(np, 'RankWarning', Warning))   # numpy<2: np.exceptions yok
@@ -240,6 +332,7 @@ class LaneFollower(Node):
         if not os.path.isabs(ayar):
             ayar = os.path.join(os.path.dirname(os.path.abspath(__file__)), ayar)
         self.serit3d = OsmSeritTakipci(kalib, ayar, float(self.get_parameter('osm_serit_genislik').value))
+        self._serit3d_pp_guncelle()
         self.get_logger().info('osm şerit takipçisi hazır (ayar %s): %s' % (os.path.basename(ayar), msg.data))
 
     def osm_kare(self, frame):

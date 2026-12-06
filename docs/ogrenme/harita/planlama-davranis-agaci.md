@@ -77,6 +77,5 @@ RUNNING önemli: bir davranış saniyelerce sürebilir ve ağaç her tick'te onu
 
 ## Projede ve lokalizasyonla bağı
 
-- KTR: `behaviortree_cpp_v3`, **ROS Noetic** üzerinde. ROS 2 Humble'da kütüphanenin v4 sürümü var; Nav2 (ROS 2'nin navigasyon yığını) de davranış ağacıyla çalışır. Bu konu ROS 2 dağıtım seçimi görevine bağlanıyor.
-- Bu repoda henüz davranış ağacı kodu yok.
+- KTR: `behaviortree_cpp_v3`, **ROS Noetic** üzerinde. Bu repoda ROS 2 Humble + **BehaviorTree.CPP v4** uygulaması var: `mergen_davranis` (`agaclar/yarisma.xml` → `/karar/komut` ile `mergen_kontrol` düğümünü yönetir).
 - Koşul düğümlerinin bir kısmı **konuma** bakar: "durağa 5 m kaldı mı?", "GEOJSON hedefine vardım mı?", "park alanındayım". Konum hatası ±1 m toleransı aşarsa ağaç yanlış anda yanlış davranışı seçer. Lokalizasyon ağacın da girdisi.

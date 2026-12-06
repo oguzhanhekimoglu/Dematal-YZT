@@ -48,7 +48,7 @@ Paket **Ubuntu 20.04 + ROS 2 Foxy + Python 3.8** için yazılmış. Bu bilgisaya
 - Görüntü Gazebo'dan çok daha gerçekçi (Unreal Engine) → Visual SLAM için köşe noktası bol. Gazebo'nun düz dünyasında ORB 0 nokta bulmuştu.
 - Gerçek parkurun kopyası: GEOJSON görev noktaları (`carla_ek/python/gebze_sim_araclar/gebze_gorev_gorevnoktalari.geojson`),
   haritanın GPS datumu (40.7903314, 29.50896659), bizim araç modeli `vehicle.demetal.robotaksi`.
-- İçinde waypoint takibi var: A* rota + **Pure Pursuit** (Ld = 3 + 0,8·v), virajda hız sınırı.
+- Ortak planlama/kontrol (`mergen_planlama` + `mergen_kontrol`): `gebze_yol_grafi.json` üzerinde Dijkstra rota + **Pure Pursuit** (`Ld = 3 + 0,8·v`), viraj/karar hız sınırı.
 - Bee1 aracı gerçek sensör topic adlarıyla geliyor (ZED2 640x360 15 Hz, Xsens IMU/GNSS). Bee1 hazır araç; bizim araç değil.
 
 ## Kurulum (bu PC, 01.12.2026) ✅
@@ -95,12 +95,17 @@ Bunun dışında kod Humble'da **değişiklik olmadan** çalıştı (saf Python,
 | **ornek_sartname_bicimi** | 150 m | yok | `ucuncutur` konumlarının şartname GEOJSON biçimindeki (`name`/`description`/`nokta_id` + `coordinates`) karşılığı |
 
 ### Şartname GEOJSON biçimi ve ön uç bitişi (`on_uc_ofset_m`)
-- **Koordinat kaynağı (`rota.py`, `kokpit/ortak.py`):** 06.12 tam rota testinde `ucuncutur.geojson` içindeki `local_x`/`local_y` (UTM 35 gridinden) ile `coordinates` `[boylam, enlem]` arasında 0,8–1,8 m tutarsızlık ölçüldü (`gorev_1` 1,78 m, `gorev_2` 1,14 m, `park_giris` 0,83 m). Yarışma şartnamesi yalnız `coordinates` verdiği ve CARLA `/gnss` ile `gebze.xodr` georeference (`40.7903314, 29.50896659`) merkezli küresel Mercator kullandığı için `rota.py` (ve kokpit harita çizimi) noktaları **her zaman** `coordinates` üzerinden hesaplar; `local_x`/`local_y` yalnızca varsa karşılaştırılıp `> 0,3 m` farkta uyarı loglanır. `ornek_sartname_bicimi.geojson` da `ucuncutur.geojson`'daki `coordinates` ile birebir hizalıdır.
-- **Çevrimdışı doğrulama (CARLA/ROS olmadan):** `python3 carla/ros2_ws/src/demetal_lane/demetal_lane/rota.py --dene carla/ros2_ws/src/demetal_lane/rotalar/ucuncutur.geojson` (`local_x` fark uyarıları beklenir) ve `ornek_sartname_bicimi.geojson` (`ucuncutur` `coordinates` ile fark 0,0 m).
-- **Ön uç ölçüsü ve bitişi (`on_uc_ofset_m := auto`):** Köprü (`carla_bridge.py`) aracın sınır kutusu ve arka aksından `on_uc = bb.location.x + bb.extent.x - base.x` değerini hesaplayıp `/demetal/arac_olculeri` (`transient_local` JSON) olarak yayınlar ve `waypoint_takip.py` rota sonunu aynı ofset kadar kısaltır. `mergen_davranis` `on_uc_ofset_m:="auto"` iken bu topic'ten alır (gelmezse `2.10 m` uyarısı).
+- **Koordinat kaynağı (`mergen_planlama`, `kokpit/ortak.py`):** 06.12 tam rota testinde `ucuncutur.geojson` içindeki `local_x`/`local_y` (UTM 35 gridinden) ile `coordinates` `[boylam, enlem]` arasında 0,8–1,8 m tutarsızlık ölçüldü (`gorev_1` 1,78 m, `gorev_2` 1,14 m, `park_giris` 0,83 m). Köprü artık `rota.py` ve `waypoint_takip.py` kullanmaz; planlamayı `mergen_planlama/planlayici.py` (şartnameye uygun olarak her zaman `coordinates` üzerinden, `uzatma_m:=3.0`) ve yürütmeyi `mergen_kontrol` + `mergen_davranis` yapar.
+- **Çevrimdışı doğrulama (`rota.py --dene`, CARLA/ROS olmadan):** `python3 carla/ros2_ws/src/demetal_lane/demetal_lane/rota.py --dene carla/ros2_ws/src/demetal_lane/rotalar/ucuncutur.geojson` (`local_x` fark uyarıları beklenir) ve `ornek_sartname_bicimi.geojson` (`ucuncutur` `coordinates` ile fark 0,0 m). `rota.py` yalnızca bu `--dene` aracı için tutulur.
+- **Ön uç ölçüsü ve bitişi (`on_uc_ofset_m := auto`):** Köprü (`carla_bridge.py`) aracın sınır kutusu ve arka aksından `on_uc = bb.location.x + bb.extent.x - base.x` değerini hesaplayıp `/demetal/arac_olculeri` (`transient_local` JSON) olarak yayınlar. Durma kararı köprüde değil `mergen_davranis` (`on_uc_ofset_m:="auto"`, yoksa `2.10 m` uyarısı) tarafındadır; `mergen_planlama` planı son hedefin `uzatma_m:=3.0 m` ötesine uzatır.
+
+### Şerit takibi Pure Pursuit düzeltmesi (`osm_serit.py`, `lane_follow_node.py`)
+- **Sorun (06.12 CARLA):** *Rota + Şerit* (hibrit) modunda `/serit/durum` sürekli `±30°` (`±0.5236 rad`) sınırına doyuyordu; rota açısı `7–14°` iken `|aci_serit - aci_rota| > 12°` olduğundan `mergen_kontrol` şeridi hiç kullanamıyordu.
+- **Kök neden:** `osm_serit.py` dingil mesafesini sabit `2.10 m` alıyor (CARLA `1.50 m`, KTR `1.15 m`), açıyı ayrıca `×1.85` ile büyütüyor (`~2.6×` fazla) ve kamera zemin izdüşümündeki `x_bakis`'i arka aksa taşımadan Pure Pursuit'e veriyordu (`x_arka = x_bakis + kamera_arka_aks_m`, CARLA ön kamera için `≈ 1.70 m`). Ayrıca `lane_follow_node.py` `max_angle=30°` iken CARLA robotaksinin gerçek tam direksiyonu `25.0°` idi.
+- **Düzeltme:** `carla_bridge.py` `/demetal/arac_olculeri` JSON'una `max_steer_deg` ve `kamera_arka_aks_m` alanlarını ekler; `lane_follow_node.py` `dingil_m='auto'` (yoksa `1.50 m` + uyarı), `kamera_arka_aks_m='auto'` (yoksa `1.70 m`), `max_angle='auto'` (yoksa `25.0°`) ve `aci_kazanc=1.0` (eski `1.85` için parametre) değerlerini `osm_serit.SeritTakipci3D`'ye geçirir; saf Pure Pursuit fonksiyonları `test/test_osm_pure_pursuit.py` ile doğrulanır.
 
 **Test tuzakları (yaşandı):**
-- Köprü çalışırken CARLA'ya ikinci istemci bağlama (sunucu donabilir; `get_actors()` da senkron modda eski sahneyi verir). Durumu ROS'tan oku (`/demetal/waypoint_durum`, `/demetal/odom`).
+- Köprü çalışırken CARLA'ya ikinci istemci bağlama (sunucu donabilir; `get_actors()` da senkron modda eski sahneyi verir). Durumu ROS'tan oku (`/kontrol/durum`, `/demetal/surus_durum`, `/demetal/odom`).
 - Betikten kapatma: `timeout --foreground -s INT`. Arka planda `&` SIGINT'i yok sayar; `--foreground`'suz timeout çift SIGINT atar (temizlik yarıda kalır).
 - `ros2 topic` hiçbir şey göremiyorsa ama düğüm çalışıyorsa: `ros2 daemon stop; ros2 daemon start`.
 - `pkill -f <desen>` kendi kabuğunu da öldürür; PID ile kapat.

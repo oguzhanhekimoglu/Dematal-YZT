@@ -1,10 +1,13 @@
 """Bizim lokalizasyon zinciri CARLA'da (Bilisim Vadisi). Gazebo'daki gps_test.launch.py'nin karsiligi.
 
-Once CARLA sunucusu + kopru (kusursuz TF KAPALI, Bee1 sensorleri ACIK):
-  carla/calistir.sh control:=waypoint lane:=false rota:=ucuncutur sensors:=bee1 publish_tf:=false
-Sonra:
+Once CARLA sunucusu + adaptor kopru (kusursuz TF KAPALI, Bee1 sensorleri ACIK):
+  carla/calistir.sh control:=dur lane:=false sensors:=bee1 publish_tf:=false gnss_sigma:=0.0 gnss_hz:=10.0
+Sonra lokalizasyon + ortak planlama/kontrol + davranis agaci (baslangic beklemesi >= 12 s ve yon arama agacta):
   ros2 launch mergen_localization carla_lokalizasyon.launch.py [gps:=false] [gps_schedule:=0:NORTK|0:FIX]
-Kopruye GPS icin ayrica: gnss_sigma:=0 gnss_hz:=10 (hatayi sensor_model ekler) baslangic_bekleme_s:=8 (datum + jiro sapmasi)
+  ros2 run mergen_localization geojson_goals.py --ros-args -p geojson_file:=carla/ros2_ws/src/demetal_lane/rotalar/ucuncutur.geojson -p use_sim_time:=true
+  ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=carla
+  ros2 launch mergen_davranis davranis_agaci.launch.py sim:=carla uygulayici:=ortak tum_gorevler_gecis:=true
+Kopruye GPS icin mutlaka float `gnss_sigma:=0.0 gnss_hz:=10.0` ver (hatayi `sensor_model` ekler).
 
 Zincir (Gazebo ile ayni dugumler):
   /demetal/odom (kusursuz) --carla_adaptor--> /joint_states --sensor_model--> /real/joint_states --wheel_odometry--> /wheel/odometry
@@ -44,11 +47,11 @@ def nodes(context):
     ]
     if gps:
         # Gazebo gps_test.launch.py ile ayni: GPS damga duzeltmesi -> yon tespiti (datum modu) -> navsat -> global EKF.
-        # /gnss (CARLA, gurultusuz: kopruye gnss_sigma:=0) --sensor_model (NORTK ~0,8 m + 50 ms gecikme)--> /real/gps/fix
+        # /gnss (CARLA, gurultusuz: kopruye gnss_sigma:=0.0) --sensor_model (NORTK ~0,8 m + 50 ms gecikme)--> /real/gps/fix
         kal = LaunchConfiguration('gps_kalibrasyon').perform(context).lower() in ('true', '1')
         if kal:
             # Bilinen noktada ofset: start'ta dururken GPS kaymasini olc, cikar. Sim'de "bilinen nokta" =
-            # CARLA'nin gurultusuz /gnss'i (kopru gnss_sigma:=0). Gercek aracta ref_lat/ref_lon parametresi.
+            # CARLA'nin gurultusuz /gnss'i (kopru gnss_sigma:=0.0). Gercek aracta ref_lat/ref_lon parametresi.
             out.append(Node(package='mergen_localization', executable='gps_ofset_kalibrasyon.py', output='screen',
                             parameters=[sim, {'ref_topic': '/gnss'}], remappings=[('/gps/fix', '/real/gps/fix')]))
         out += [

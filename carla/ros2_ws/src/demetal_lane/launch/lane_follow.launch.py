@@ -16,6 +16,14 @@ def generate_launch_description():
                               description='true -> lane_follow serit algilama dugumunu de baslat (varsayilan false: ayri modul)'),
         DeclareLaunchArgument('detector', default_value='osm', description='yolo | cv | osm'),
         DeclareLaunchArgument('kp', default_value='0.12', description='derece/piksel'),
+        DeclareLaunchArgument('dingil_m', default_value='auto',
+                              description='Dingil mesafesi m (auto: /demetal/arac_olculeri, yoksa 1.50)'),
+        DeclareLaunchArgument('kamera_arka_aks_m', default_value='auto',
+                              description='Kamera - arka aks x mesafesi m (auto: /demetal/arac_olculeri, yoksa 1.70)'),
+        DeclareLaunchArgument('aci_kazanc', default_value='1.0',
+                              description='osm Pure Pursuit direksiyon kazanci (varsayilan 1.0, eski 1.85)'),
+        DeclareLaunchArgument('max_angle', default_value='auto',
+                              description='Maks direksiyon acisi deg (auto: /demetal/arac_olculeri max_steer_deg, yoksa 25.0)'),
         DeclareLaunchArgument('show', default_value='true'),
         DeclareLaunchArgument('conf', default_value='0.4',
                               description='YOLO eşiği (sim için 0.4, gerçek kamerada Talos 0.6)'),
@@ -46,6 +54,8 @@ def generate_launch_description():
         'gnss_sigma': L('gnss_sigma'), 'gnss_hz': L('gnss_hz')}])
     lane = Node(package='demetal_lane', executable='lane_follow', output='screen', parameters=[{
         'detector': L('detector'), 'kp': L('kp'), 'show': L('show'),
-        'conf': L('conf'), 'point_mode': L('point_mode')}],
+        'conf': L('conf'), 'point_mode': L('point_mode'),
+        'dingil_m': L('dingil_m'), 'kamera_arka_aks_m': L('kamera_arka_aks_m'),
+        'aci_kazanc': L('aci_kazanc'), 'max_angle': L('max_angle')}],
         condition=IfCondition(PythonExpression(["'", L('lane'), "'.lower() == 'true'"])))
     return LaunchDescription(args + [bridge, lane])

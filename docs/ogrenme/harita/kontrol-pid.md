@@ -55,7 +55,7 @@ else:      gaz, fren = 0, min(-u, 1)
 
 ## Projede
 
-- **CARLA köprüsü** (`carla_bridge.py`): **PI** hız kontrolü, `speed_kp = 0,25`, `speed_ki = 0,05`, integral ±5 ile sınırlı. u ≥ 0 → gaz (en fazla 0,6), u < 0 → fren. Virajda hedef hız düşürülüyor. Kontrolcü bütün bu satırlardan ibaret.
+- **Ortak hız PID (`mergen_kontrol/hiz_pid.py`):** Hem CARLA köprüsü (`ortak` modu, `carla_bridge.py`) hem Gazebo adaptörü (`gazebo_adaptor.py`) ortak `HizPID` sınıfını kullanır (**PI** hız kontrolü: `Kp = 0,25`, `Ki = 0,05`, integral ±5 ile sınırlı; `u ≥ 0 → gaz` en fazla 0,6, `u < 0 → fren`). Virajda hedef hızı `yol_takip.py` düşürür.
 - **Takımın aracı** (KTR 7.2.6-D): aynı mantık, Kp = 1,25. Pozitif u → VESC (motor torku), negatif u → STM32 (fren aktüatörü). Levhadaki hız sınırı PID'nin üst limitini belirliyor.
 - **Durağa yanaşma** (KTR 7.3.3): son 1 m'de Pure Pursuit bırakılıyor; hata = derinlik kamerasıyla ölçülen mesafe − hedef mesafe (10 cm).
 - YOLO şerit yolundaki `açı = sapma × Kp` aslında sadece P'den oluşan bir PID: direksiyonu PID ile de yönetmek mümkün.

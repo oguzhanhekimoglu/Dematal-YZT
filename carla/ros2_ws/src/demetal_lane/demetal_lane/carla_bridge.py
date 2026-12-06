@@ -283,11 +283,6 @@ class CarlaBridge(Node):
         else:
             self.on_uc_m = float(ofset_p)
         P['on_uc_ofset_m'] = self.on_uc_m
-        self.arac_olculeri_pub.publish(String(data=json.dumps({
-            'on_uc_m': round(on_uc_hesap, 4),
-            'dingil_m': round(dingil_m, 4),
-            'uzunluk_m': round(uzunluk_m, 4),
-        })))
         if float(P['max_steer_deg']) <= 0:
             P['max_steer_deg'] = max(w.max_steer_angle for w in self.vehicle.get_physics_control().wheels)
         cx = bb.location.x + bb.extent.x - float(P['cam_x_geri']) if P['cam_x'] == 'auto' else float(P['cam_x'])
@@ -315,9 +310,12 @@ class CarlaBridge(Node):
             from .bee1_sensorler import ZED_CENTER_PITCH_DEG, ZED_H, ZED_W
             sol, _, _ = self.sensorler._zed_noktalari()     # base_link (zemin) çerçevesi, ROS ekseni
             fx, ccx, ccy = self.sensorler.K
+            self._arac_olculeri_yayinla(on_uc_hesap, dingil_m, uzunluk_m, float(P['max_steer_deg']), float(sol[0]))
             self._kalib_yayinla(ZED_W, ZED_H, fx, ccx, ccy, sol[2], ZED_CENTER_PITCH_DEG, sol[1])
             return
 
+        self._arac_olculeri_yayinla(on_uc_hesap, dingil_m, uzunluk_m, float(P['max_steer_deg']),
+                                    float(cx - self.base[0]))
         cbp = bpl.find('sensor.camera.rgb')
         cbp.set_attribute('image_size_x', str(P['image_w']))
         cbp.set_attribute('image_size_y', str(P['image_h']))
@@ -339,6 +337,15 @@ class CarlaBridge(Node):
         # CARLA: pitch<0 aşağı, y sağ  ->  kalibrasyon: pitch aşağı +, y sol +; yükseklik zeminden (arka aks)
         self._kalib_yayinla(W, H, f, W / 2.0, H / 2.0, cz - self.base[2], -float(P['cam_pitch']),
                             -(float(P['cam_y']) - self.base[1]))
+
+    def _arac_olculeri_yayinla(self, on_uc_m, dingil_m, uzunluk_m, max_steer_deg, kamera_arka_aks_m):
+        self.arac_olculeri_pub.publish(String(data=json.dumps({
+            'on_uc_m': round(float(on_uc_m), 4),
+            'dingil_m': round(float(dingil_m), 4),
+            'uzunluk_m': round(float(uzunluk_m), 4),
+            'max_steer_deg': round(float(max_steer_deg), 2),
+            'kamera_arka_aks_m': round(float(kamera_arka_aks_m), 4),
+        })))
 
     def _kalib_yayinla(self, w, h, fx, cx, cy, yukseklik, pitch_asagi_deg, y_ofset):
         d = {'width': int(w), 'height': int(h), 'fx': float(fx), 'fy': float(fx), 'cx': float(cx), 'cy': float(cy),

@@ -69,6 +69,8 @@ BT::Blackboard::Ptr sahteKaraTahtaOlustur() {
   bb->set(anahtar::SURUS_MODU_ISTENEN, std::string("waypoint"));
   bb->set(anahtar::HIZ_SINIRI_MS, sonsuzMesafe());
   bb->set(anahtar::SON_BEKLEME_BITIS_S, -1.0);
+  bb->set(anahtar::SON_DUR_LEVHASI_BITIS_S, -1.0);
+  bb->set(anahtar::DUR_LEVHASI_KILIT, false);
   bb->set(anahtar::KOMUT_MOD, std::string("dur"));
   bb->set(anahtar::KOMUT_HIZ, 0.0);
   bb->set(anahtar::KOMUT_NEDEN, std::string(""));
@@ -261,12 +263,14 @@ TEST(DavranisAgaciTest, DurLevhasiVeYayaGecidiHizSiniri) {
   EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
   EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 1.8, 1e-6);
 
-  // DUR levhasi: 3 s bekle, ardindan yoksay penceresinde suruse gec
+  // DUR levhasi: once tam durmayi bekle, ardindan 3 s bekle ve yoksay penceresinde suruse gec
   bb->set(anahtar::LEVHA, std::string("dur"));
   bb->set(anahtar::LEVHA_MESAFE_M, 4.0);
   EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::RUNNING);
   EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "TamDurBekle");
 
+  bb->set(anahtar::HIZ_MS, 0.0);
   for (int i = 0; i < 32; ++i) {
     agaciTickle(agac, bb, 0.1);
   }
@@ -827,4 +831,123 @@ TEST(DavranisAgaciTest, SonucuKaydetIleriMesafeVeTolerans) {
   bool tol2 = true;
   bb->get(anahtar::SON_GOREV_TOLERANS_ICINDE, tol2);
   EXPECT_FALSE(tol2);
+}
+
+// (a) Yolcu beklemesinden 2 s sonra gorulen DUR levhasi yoksayilmaz -> arac durur
+TEST(DavranisAgaciTest, YolcuBeklemesiSonrasiDurLevhasiDurur) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  // Durakta 17 s yolcu beklemesini tamamla
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, 0.4);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 0.4);
+  bb->set(anahtar::HIZ_MS, 0.0);
+  for (int i = 0; i < 172; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  int idx = -1;
+  bb->get(anahtar::GOREV_INDEKSI, idx);
+  ASSERT_EQ(idx, 1);
+
+  // Yolcu beklemesi bittikten 2 s sonra normal suruse gecmis halde 4 m onunde DUR levhasi gorulur
+  bb->set(anahtar::HIZ_MS, 2.0);
+  for (int i = 0; i < 20; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+
+  bb->set(anahtar::LEVHA, std::string("dur"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 4.0);
+  BT::NodeStatus s = agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(s, BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_DOUBLE_EQ(sayiAl(bb, anahtar::KOMUT_HIZ), 0.0);
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "TamDurBekle");
+}
+
+// (b) DUR levhasinda arac tam durmadan (hiz < 0.05) 3 s bekleme sayaci baslamaz
+TEST(DavranisAgaciTest, DurLevhasiTamDurmadanBeklemeSayilmaz) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  bb->set(anahtar::LEVHA, std::string("dur"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 4.5);
+  bb->set(anahtar::HIZ_MS, 2.0);
+
+  // 4.0 s boyunca arac yavaslarken hala >= 0.05 m/s -> TamDurBekle RUNNING kalir, Bekle baslamaz
+  for (int i = 0; i < 40; ++i) {
+    BT::NodeStatus s = agaciTickle(agac, bb, 0.1);
+    EXPECT_EQ(s, BT::NodeStatus::RUNNING);
+    EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+    EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "TamDurBekle");
+  }
+
+  // Simdi arac tam durur (< 0.05 m/s) -> 3.0 s bekleme sifirdan baslar, 2.5 s sonra hala bekliyor olmali
+  bb->set(anahtar::HIZ_MS, 0.02);
+  BT::NodeStatus s_durdu = agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(s_durdu, BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "Bekle");
+
+  for (int i = 0; i < 25; ++i) {
+    EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::RUNNING);
+    EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "Bekle");
+  }
+
+  // Kalan ~0.6 s de dolunca suruse doner
+  for (int i = 0; i < 6; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+}
+
+// (c) DUR levhasi beklemesi sirasinda levha algisi 1 tick dusse veya kesinti olsa bile kilit sayesinde bekleme surer
+TEST(DavranisAgaciTest, DurLevhasiBeklemedeLevhaKaybolsaDaSurer) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  bb->set(anahtar::LEVHA, std::string("dur"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 5.0);
+  bb->set(anahtar::HIZ_MS, 1.5);
+
+  EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::RUNNING);
+  bool kilit = false;
+  bb->get(anahtar::DUR_LEVHASI_KILIT, kilit);
+  EXPECT_TRUE(kilit);
+
+  // Tam durmadan once algi 1 tick kaybolur ve mesafe > 6 m olur; ust daldan kisa bir kesintiyle Sequence basa donse bile kilit korur
+  bb->set(anahtar::LEVHA, std::string("yok"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 9.0);
+  bb->set(anahtar::ISIK, std::string("kirmizi"));
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "kirmizi_isik");
+
+  bb->set(anahtar::ISIK, std::string("yesil"));
+  bb->set(anahtar::HIZ_MS, 0.0);
+  EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "Bekle");
+
+  // Bekleme sirasinda levha tekrar 1 tick kaybolsa da bekleme devam eder
+  for (int i = 0; i < 15; ++i) {
+    bb->set(anahtar::LEVHA, (i == 5) ? std::string("yok") : std::string("dur"));
+    EXPECT_EQ(agaciTickle(agac, bb, 0.1), BT::NodeStatus::RUNNING);
+    EXPECT_EQ(metinAl(bb, anahtar::ETKIN_EYLEM), "Bekle");
+  }
+
+  // 3.0 s dolunca kilit kalkar ve 8 s boyunca ayni levha yoksayilir
+  for (int i = 0; i < 17; ++i) {
+    agaciTickle(agac, bb, 0.1);
+  }
+  bb->set(anahtar::LEVHA, std::string("dur"));
+  bb->set(anahtar::LEVHA_MESAFE_M, 4.0);
+  agaciTickle(agac, bb, 0.1);
+  bb->get(anahtar::DUR_LEVHASI_KILIT, kilit);
+  EXPECT_FALSE(kilit);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
 }

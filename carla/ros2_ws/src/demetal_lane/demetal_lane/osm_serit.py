@@ -36,6 +36,85 @@ TAHMIN = "3D HAFIZA"
 KAYIP = "KAYIP"
 
 
+# ------------------------------------------------------------------
+# Pure Pursuit Yardımcıları (ROS bağımsız saf fonksiyonlar)
+# ------------------------------------------------------------------
+def pure_pursuit_nokta_aci_deg(
+    x_bakis_m: float,
+    y_bakis_m: float,
+    aks_mesafesi_m: float = 1.50,
+    kamera_arka_aks_m: float = 0.0,
+    aci_kazanc: float = 1.0,
+    max_aci_deg: float = 25.0,
+) -> float:
+    """Arka aks referanslı bisiklet Pure Pursuit direksiyon açısı (derece, REP-103: + sol).
+
+    `pikselden_3d_zemine()` X koordinatını kamera orijininden ileri (`x_bakis_m`),
+    Y koordinatını araç merkez çizgisinden sola (`y_bakis_m`, `cam_y_ofset` eklenmiş)
+    üretir. Bisiklet modelinde `delta = atan(L * 2*y / ld^2)` formülü ARKA AKS
+    (`base_link`) referanslı olduğundan bakış noktası `x_arka = x_bakis_m + kamera_arka_aks_m`
+    ile arka aksa taşınır; `ld^2 = x_arka^2 + y_bakis_m^2` hesaplanır.
+
+    Not (`aci_kazanc` / eski `×1.85`): Orijinal `osm.py` hem sabit `aks_mesafesi_m=2.10`
+    kullanıyor, hem de sonucu `1.85` ile çarpıp `x_bakis`'i arka aksa taşımıyordu.
+    `×1.85` çarpanı muhtemelen ağır EMA yumuşatma (`0.42*ham + 0.58*onceki`, ±4.5°/kare)
+    gecikmesini veya çerçeve uyumsuzluğunu telafi etmek için eklenmişti; ancak CARLA
+    aracında (`L=1.50 m`, kamera-arka aks ≈ `1.70 m`) sabit yarıçaplı virajda bile
+    açıyı ~2.6×–5× büyütüp ±30°'ye doyuruyordu (`kaynak_secici` >12° farkla şeridi
+    reddediyordu). Varsayılan `aci_kazanc=1.0` saf kinematik formülü verir.
+    """
+    x_arka = float(x_bakis_m) + float(kamera_arka_aks_m)
+    y = float(y_bakis_m)
+    ld2 = max(1.0, x_arka * x_arka + y * y)
+    pp_kappa = (2.0 * y) / ld2
+    ham_aci = math.degrees(math.atan(float(aks_mesafesi_m) * pp_kappa)) * float(aci_kazanc)
+    sinir = abs(float(max_aci_deg))
+    return float(max(-sinir, min(sinir, ham_aci)))
+
+
+def pure_pursuit_egrisi_hesapla(
+    hedef_3d,
+    aks_mesafesi_m: float = 1.50,
+    kamera_arka_aks_m: float = 1.70,
+    aci_kazanc: float = 1.0,
+    max_aci_deg: float = 25.0,
+):
+    """3B şerit merkez polinomundan (`y(x_cam) = a*x^2 + b*x + c`) Pure Pursuit açısı üretir.
+
+    Döner: `(ham_aci_deg, x_bakis_m, y_bakis_m)` — `x_bakis_m` görselleştirme (`kamera_ar_ciz`)
+    için kamera çerçevesinde kalır; açı hesabı içeride `kamera_arka_aks_m` ile arka aksa taşınır.
+    """
+    a = float(hedef_3d[0])
+    b = float(hedef_3d[1])
+    c = float(hedef_3d[2])
+    yol_kappa = 2.0 * a
+    x_bakis = float(np.clip(5.2 - abs(yol_kappa) * 18.0, 3.2, 5.2))
+    y_bakis = a * x_bakis * x_bakis + b * x_bakis + c
+    ham_aci = pure_pursuit_nokta_aci_deg(
+        x_bakis,
+        y_bakis,
+        aks_mesafesi_m=aks_mesafesi_m,
+        kamera_arka_aks_m=kamera_arka_aks_m,
+        aci_kazanc=aci_kazanc,
+        max_aci_deg=max_aci_deg,
+    )
+    if abs(ham_aci) < 1.2 and abs(yol_kappa) < 0.010:
+        ham_aci = 0.0
+    return ham_aci, x_bakis, y_bakis
+
+
+def eski_pure_pursuit_aci_deg(x_bakis_m: float, y_bakis_m: float) -> float:
+    """Eski osm Pure Pursuit formülü — YALNIZ çevrimdışı karşılaştırma testi içindir.
+
+    Eski kod: `L=2.10 m`, arka aks ofseti yok (`x_arka = x_bakis`), sonuç `×1.85`, ±35° kırpma.
+    """
+    x = float(x_bakis_m)
+    y = float(y_bakis_m)
+    pp_kappa = (2.0 * y) / max(1.0, x * x + y * y)
+    ham_aci = math.degrees(math.atan(2.10 * pp_kappa)) * 1.85
+    return float(max(-35.0, min(35.0, ham_aci)))
+
+
 class SeritTakipci:
     """CLAHE + Top-Hat beyaz şerit maskeleyici ve 2B BEV yedek takipçi."""
 
@@ -200,7 +279,15 @@ class SeritTakipci3D:
     dönel kavşak ada takibi, Pure Pursuit direksiyon ve 3B sahne oluşturucu.
     """
 
-    def __init__(self, kalib, ayar_dosyasi="ayarlar.json"):
+    def __init__(
+        self,
+        kalib,
+        ayar_dosyasi="ayarlar.json",
+        aks_mesafesi_m=1.50,
+        kamera_arka_aks_m=1.70,
+        aci_kazanc=1.0,
+        max_aci_deg=25.0,
+    ):
         self.kalib_w = int(kalib.get("width", 640))
         self.kalib_h = int(kalib.get("height", 360))
         self.kalib_fx = float(kalib.get("fx", 262.17))
@@ -232,7 +319,10 @@ class SeritTakipci3D:
         self.serit_genislik_m = 2.90
         self._gen_ornekler = []
         self.baslangic_genislik_m = None
-        self.aks_mesafesi_m = 2.10
+        self.aks_mesafesi_m = float(aks_mesafesi_m)
+        self.kamera_arka_aks_m = float(kamera_arka_aks_m)
+        self.aci_kazanc = float(aci_kazanc)
+        self.max_aci_deg = float(max_aci_deg)
         self._onceki_direksiyon = 0.0
         self.kayip_sayac = 0
         self.HAFIZA_KARE = 25
@@ -254,6 +344,23 @@ class SeritTakipci3D:
         self.cam3d_yaw = 0.0
         self.cam3d_pitch = 0.46
         self.cam3d_mesafe = 8.6
+
+    def pp_parametreleri_ayarla(
+        self,
+        aks_mesafesi_m=None,
+        kamera_arka_aks_m=None,
+        aci_kazanc=None,
+        max_aci_deg=None,
+    ):
+        """Pure Pursuit fiziksel araç parametrelerini günceller."""
+        if aks_mesafesi_m is not None and float(aks_mesafesi_m) > 0.0:
+            self.aks_mesafesi_m = float(aks_mesafesi_m)
+        if kamera_arka_aks_m is not None and float(kamera_arka_aks_m) >= 0.0:
+            self.kamera_arka_aks_m = float(kamera_arka_aks_m)
+        if aci_kazanc is not None and float(aci_kazanc) > 0.0:
+            self.aci_kazanc = float(aci_kazanc)
+        if max_aci_deg is not None and float(max_aci_deg) > 0.0:
+            self.max_aci_deg = float(max_aci_deg)
 
     def _olcekli_kamera(self, w, h):
         sx = float(w) / max(1, self.kalib_w)
@@ -697,15 +804,14 @@ class SeritTakipci3D:
         else:
             self.viraj_yonu = "DUZ"
 
-        x_bakis = float(np.clip(5.2 - abs(yol_kappa) * 18.0, 3.2, 5.2))
-        y_bakis = float(self._eval3d(hedef_3d, x_bakis))
+        ham_aci, x_bakis, y_bakis = pure_pursuit_egrisi_hesapla(
+            hedef_3d,
+            aks_mesafesi_m=self.aks_mesafesi_m,
+            kamera_arka_aks_m=self.kamera_arka_aks_m,
+            aci_kazanc=self.aci_kazanc,
+            max_aci_deg=self.max_aci_deg,
+        )
         cte_m = float(self._eval3d(hedef_3d, 2.6))
-
-        pp_kappa = (2.0 * y_bakis) / max(1.0, x_bakis * x_bakis + y_bakis * y_bakis)
-        ham_aci = float(np.degrees(np.arctan(self.aks_mesafesi_m * pp_kappa))) * 1.85
-        ham_aci = float(np.clip(ham_aci, -35.0, 35.0))
-        if abs(ham_aci) < 1.2 and abs(yol_kappa) < 0.010:
-            ham_aci = 0.0
 
         hedef_aci = 0.42 * ham_aci + 0.58 * self._onceki_direksiyon
         adim_aci = float(np.clip(hedef_aci - self._onceki_direksiyon, -4.5, 4.5))

@@ -42,17 +42,17 @@ Başlangıç noktası **arka aks** (bizde `base_link`), araç +X'e bakıyor, hed
 | kısa | küçük sapmaya büyük açı; zikzak; noktayı geçince şeritten çıkabilir |
 | uzun | yumuşak, ama virajın içinden keser; noktaya varana kadar şeritten çıkabilir |
 
-Genelde hıza bağlanır: `Ld = Ld_min + k·v`. Takımın KTR'si: k = 0,45, L = 1,15 m. CARLA köprüsünün waypoint modu: `Ld = 3 + 0,8·v`.
+Genelde hıza bağlanır: `Ld = Ld_min + k·v`. Takımın KTR'si: k = 0,45, L = 1,15 m. Ortak kontrol (`mergen_kontrol/yol_takip.py`): `Ld = 3 + 0,8·v`.
 
 ## Projede iki kullanım: aynı formül, farklı hedef kaynağı
 
-| | Şerit modu (osm) | Waypoint modu |
+| | Şerit modu (osm) | Rota modu (`mergen_kontrol`) |
 |---|---|---|
-| Hedef nokta nereden? | kameradan (şerit eğrisi, araca göre) | haritadan (GEOJSON / rota) |
+| Hedef nokta nereden? | kameradan (şerit eğrisi, araca göre → `/serit/durum`) | haritadan (`/plan`, `mergen_planlama`) |
 | Aracın kendi konumu gerekli mi? | hayır | **evet**: lokalizasyon |
 | Ne zaman bozulur? | çizgi yoksa (kavşak) | konum hatalıysa (GPS kayması) |
 
-Waypoint modunda hedef noktanın araca göre (x, y)'si **lokalizasyonun verdiği konum ve yönle** hesaplanır. Konum 0,5 m kaymışsa araç da 0,5 m kayık sürer; yön 2° yanlışsa hedef yanlış tarafta görünür. Lokalizasyonun kalitesi doğrudan buraya girer.
+Rota modunda hedef noktanın araca göre (x, y)'si **lokalizasyonun verdiği konum ve yönle** hesaplanır. Konum 0,5 m kaymışsa araç da 0,5 m kayık sürer; yön 2° yanlışsa hedef yanlış tarafta görünür. Lokalizasyonun kalitesi doğrudan buraya girer.
 
 ## osm'deki hali (standarttan farkları)
 

@@ -33,7 +33,7 @@ Bu hatanın neredeyse tamamı GPS kaymasından geliyor. VSLAM, kutuya **GPS'ten 
 | ZED derinlik ve IMU | `/zed2/zed_node/depth/depth_registered`, `/zed2/zed_node/imu/data` |
 | Kamera TF | `/tf_static`: `base_link → zed2_*` (gerçek aracın kaydından, 2,87° aşağı bakış) |
 | Kusursuz konum (karşılaştırma) | `/demetal/odom` (köprü) |
-| Takip edilen rota | `/demetal/rota`, `/demetal/rota_hedef` (MarkerArray, köprü) |
+| Takip edilen rota | `/plan` (`nav_msgs/Path`, `mergen_planlama/planlayici.py`); hedefler `/goals` (`geojson_goals.py`) |
 | Bizim lokalizasyon | `carla_lokalizasyon.launch.py` (`sensors:=bee1 publish_tf:=false`) |
 | RTAB-Map paketleri | `ros-humble-rtabmap-*` 0.23.13 kurulu |
 
@@ -105,7 +105,7 @@ Her aşamada tek bir soru cevaplanır; cevaplanmadan sonrakine geçilmez. Komutl
 ## Günlük
 
 - **05.12.2026:** Plan yazıldı. Kararlar: CARLA, kayıtlar arşivde, şerit takibi gibi canlı pencereler, araç ekranı gereksinimi.
-- **06.12.2026: İlk VSLAM koşusu.** NVIDIA sürücü uyumsuzluğu (yeniden başlatıldı). Aşama 1 veri kontrolü geçti. RTAB-Map stereo (rtabmap_viz ekranı) + köprü `control:=waypoint sensors:=bee1 publish_tf:=false`, ucuncutur.
+- **06.12.2026: İlk VSLAM koşusu.** NVIDIA sürücü uyumsuzluğu (yeniden başlatıldı). Aşama 1 veri kontrolü geçti. RTAB-Map stereo (rtabmap_viz ekranı) + o günkü köprü `control:=waypoint sensors:=bee1 publish_tf:=false`, ucuncutur (şimdi ortak mimaride `control:=dur` + `mergen_kontrol/ortak_kontrol.launch.py` + `mergen_davranis`).
   Görsel odometri 82 m'de **ort 0,18 / max 0,37 / son 0,13 m**, yön −0,41°, kayıp 0 kare, ~16 ms/kare. Döngü kapatma yok (rota kendini tekrar etmiyor; 2 aday doğru reddedildi).
   **Hata ayıklama dersi:** karşılaştırma önce %90, sonra %28 hata gösterdi. VO hatalı değildi; iki yol aynı çerçeveye ve aynı başlangıç anına hizalanmamıştı. Araç: `tools/vslam/vo_karsilastir.py`.
   Komut (RTAB-Map): `ros2 launch rtabmap_launch rtabmap.launch.py stereo:=true left_image_topic:=/zed2/zed_node/left/image_rect_gray right_image_topic:=/zed2/zed_node/right/image_rect_gray left_camera_info_topic:=/zed2/zed_node/left/camera_info right_camera_info_topic:=/zed2/zed_node/right/camera_info frame_id:=base_link approx_sync:=false use_sim_time:=true qos:=1 odom_topic:=/vo rtabmap_viz:=true rviz:=false database_path:=$HOME/Desktop/Dematal-YZT-arsiv/vslam/<ad>.db args:="-d"`.

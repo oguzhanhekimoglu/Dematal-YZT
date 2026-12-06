@@ -1,7 +1,7 @@
 # `mergen_davranis` — Demetal-YZT Robotaksi Davranış Ağacı
 
 **Kutu:** Planlama + Karar (`BehaviorTree.CPP` **v4**, ROS 2 Humble).  
-**Görev:** Algı, lokalizasyon (`/odometry/global` → yoksa `/odometry/local`) ve GEOJSON/`/goals` görev noktalarını 10 Hz'de değerlendirerek hangi davranışın çalışacağına karar verir; direksiyon **sürmez**, köprünün Pure Pursuit'ine sürüş modu (`waypoint` | `hibrit` | `dur`) ve hedef hız gönderir.
+**Görev:** Algı, lokalizasyon (`/odometry/global` → yoksa `/odometry/local`) ve GEOJSON/`/goals` görev noktalarını 10 Hz'de değerlendirerek hangi davranışın çalışacağına karar verir; direksiyon **sürmez**, `/karar/komut` üzerinden ortak kontrol paketine (`mergen_kontrol` `yol_takip.py` / `ortak_kontrol.launch.py`) sürüş modu (`waypoint` | `hibrit` | `dur`) ve hedef hız gönderir (simülatör köprüsü yalnız `ortak` modunda `/arac/komut` adaptörüdür).
 
 ---
 
@@ -27,7 +27,7 @@
 │
 ├── [SubTree] 4. Levhalar
 │     └── ? [Fallback] LevhaSecimi
-│           ├── ◇ ForceFailure → DurLevhasi: LevhaVarMi("dur",6m) ─► Dur ─► Bekle(3s)
+│           ├── ◇ ForceFailure → DurLevhasi: LevhaVarMi("dur",6m) ─► Dur ─► TamDurBekle ─► Bekle(3s)
 │           ├── → Girilmez:    LevhaVarMi("girilmez", 6m)     ──► Dur ("girilmez_levhasi")
 │           ├── ◇ ForceFailure → YayaGecidi: LevhaVarMi("yaya_gecidi",15m) ─► HizSinirla(1.8)
 │           ├── ◇ ForceFailure → Hiz20:      LevhaVarMi("hiz_sinir_20",25m)─► HizSinirla(5.55)
@@ -117,11 +117,11 @@ $$d_{\text{fren}} = \frac{v^2}{2a} + \text{pay}$$
 
 | Parametre | Varsayılan | Açıklama |
 |---|---|---|
-| `uygulayici` | `"ortak"` | `"ortak"` (varsayılan): köprüye yalnız `"ortak"` modu (ilk + 1 Hz) ister, hız/dur kararını `/karar/komut` üzerinden `mergen_kontrol` yürütür; `"kopru"`: eski uyumluluk modu (`/demetal/surus_modu_istek` + `/demetal/surus_ayar`). |
+| `uygulayici` | `"ortak"` | `"ortak"` (varsayılan): köprüye yalnız `"ortak"` modu (ilk + 1 Hz) ister, hız/dur kararını `/karar/komut` üzerinden `mergen_kontrol` (`ortak_kontrol.launch.py` + `geojson_goals.py`) yürütür; `"kopru"`: eski uyumluluk modu (`/demetal/surus_modu_istek` + `/demetal/surus_ayar`). |
 | `gorev_turleri` | `""` | Nokta başına tür eşlemesi (ör. `"gorev_1:yolcu,gorev_2:gecis"`). Verilen noktada en yüksek önceliklidir. |
 | `varsayilan_gorev_turu` | `"yolcu"` | `gorev_turleri` içinde olmayan ve ad/açıklama kuralına uymayan noktaların varsayılan türü (`yolcu` \| `gecis`). |
 | `tum_gorevler_gecis` | `false` | `true` ise `datum` / `start` / `park*` dışındaki tüm noktaları (`yolcu*`, `durak*`, açıklama ve `gorev_turleri` dahil) `"gecis"` yapar (kokpit rota modu). |
-| `rota_adi` | `""` (launch `auto`: CARLA'da `ucuncutur`) | Doluysa `/demetal/surus_modu_istek` konusuna `waypoint:<rota>` / `hibrit:<rota>` yazar; boşsa yalnız mod adı gönderilir. |
+| `rota_adi` | `""` (launch `auto`: CARLA'da `ucuncutur`) | Yalnız eski `uygulayici:="kopru"` modunda `/demetal/surus_modu_istek` konusuna `waypoint:<rota>` / `hibrit:<rota>` yazar; `ortak` mimaride planlamayı `mergen_planlama` (`geojson`) yapar. |
 
 Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris` / `park*` sabit kalır; diğer noktalar için (1) `tum_gorevler_gecis == true` ise `"gecis"`, (2) `gorev_turleri` eşleşmesi, (3) nokta adının `yolcu*` veya `durak*` ile başlaması (`yolcu`), (4) GEOJSON `description` alanında `"yolcu"` geçmesi (`yolcu`), (5) `varsayilan_gorev_turu`.
 
@@ -137,7 +137,7 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 | `FrenMesafesindeMi` | `hedef`, `fren_ivme_ms2` (2.0), `pay_m` (0.0) | Hedef öndeyken `hedef_ileri_mesafe_m <= v²/(2a) + pay_m` ise `SUCCESS` döner | Erken frenle `±1 m` duruş (`TAHMIN`) |
 | `HedefTuru` | `tur` (`"yolcu"`) | Mevcut görevin türünün (`yolcu` / `gecis`; eski `durak` adı da `yolcu` ile eşlenir) beklenen türle eşleştiğini denetler | Yolcu durağı / geçiş ayrımı (s.30) |
 | `HedefeYakinMi` | `hedef`, `mesafe_m` (8.0) | Ön ucun hedefe yaklaşma bölgesine girdiğini denetler | Kontrollü duruş hazırlığı (`TAHMIN`) |
-| `LevhaVarMi` | `tur`, `mesafe_m`, `bekleme_sonrasi_yoksay_s` | Algılanan levhanın türünü ve mesafesini denetler (`dur` sonrası tekrar tetiklemeyi önler) | Trafik İşaretleri (s.20–22, s.30) |
+| `LevhaVarMi` | `tur`, `mesafe_m`, `bekleme_sonrasi_yoksay_s`, `kilit_anahtari` | Algılanan levhanın türünü ve mesafesini denetler (`dur` kilidini tutar ve ayrı `son_dur_levhasi_bitis_s` anahtarıyla tekrar tetiklemeyi önler) | Trafik İşaretleri (s.20–22, s.30) |
 | `IsikKirmiziMi` | — | `/algi/isik == "kirmizi"` kontrolü | Işık Kuralları (s.27) |
 | `IsikSariMi` | — | `/algi/isik == "sari"` kontrolü | Işık Kuralları (s.27) |
 | `EngelYakinMi` | `mesafe_m` (6.0) | Radar engel mesafesi `<= mesafe_m` ise `SUCCESS` | Statik/Dinamik Engel (s.23–24, s.29) |
@@ -150,10 +150,10 @@ Tür belirleme sırası (`src/gorev_turu.cpp`): `datum` / `start` / `park_giris`
 ### Eylemler (`src/dugumler/eylemler.cpp`)
 | Düğüm | Portlar | Ne yapar | Şartname dayanağı |
 |---|---|---|---|
-| `RotaSur` | `hedef_hiz` (3.0), `neden` (`"rota_sur"`) | `surus_modu` (`waypoint`/`hibrit`), `min(hedef_hiz, hiz_siniri)` ve `neden` yazar | Görev sürüşü, yürüyüş hızı üstü (s.31) |
+| `RotaSur` | `hedef_hiz` (3.0), `neden` (`"rota_sur"`) | `surus_modu` (`waypoint`/`hibrit` — `mergen_kontrol` tarafından `rota`/`hibrit` olarak yürütülür), `min(hedef_hiz, hiz_siniri)` ve `neden` yazar | Görev sürüşü, yürüyüş hızı üstü (s.31) |
 | `Dur` | `neden` | `mod="dur"`, `hedef_hiz=0.0` yazar | Işık, durak, levha duruşları |
 | `TamDurBekle` | `hiz_esigi_ms` (0.05), `neden` | `StatefulActionNode`; `\|hiz_ms\| < hiz_esigi_ms` olana kadar `"dur"` komutuyla `RUNNING` bekler | Durak beklemesi öncesi tam duruş |
-| `Bekle` | `sure_s`, `neden` | `StatefulActionNode`; kara tahtadaki sim saati (`zaman_s`) ile `sure_s` bekler (`RUNNING` → `SUCCESS`) | Yolcu alma/indirme 15–20 s (s.30) |
+| `Bekle` | `sure_s`, `neden`, `bitis_anahtari`, `kilit_anahtari` | `StatefulActionNode`; kara tahtadaki sim saati (`zaman_s`) ile `sure_s` bekler (`RUNNING` → `SUCCESS`) ve bitişte isteğe bağlı zaman/kilit anahtarını günceller | Yolcu alma/indirme 15–20 s (s.30) |
 | `SonucuKaydet` | `tolerans_m` (1.0) | Durunca kalan mesafeyi (`durus_mesafe_m`), işaretli `ileri_mesafe_m` (`+` önde, `-` geçti) ve `|ileri| <= tolerans_m` bilgisini kara tahtaya yazar | `±1 m` duruş ölçümü ve günlük |
 | `HizSinirla` | `v` | Kara tahtadaki `hiz_siniri_ms` üst sınırını düşürür | Hız sınırı / yaya geçidi (s.20, s.24) |
 | `SiradakiGorev` | — | `gorev_indeksi`'ni 1 ilerletir ve yaklaşma/geçme izini sıfırlar | Sıralı görev noktaları (s.33–34) |
@@ -205,10 +205,15 @@ colcon test-result --verbose
 
 ### 2. CARLA ile çalıştırma ve `sahte_algi.py`
 ```bash
-# Terminal 1: CARLA sunucusu + köprü + lokalizasyon (veya geojson_goals.py)
-# Terminal 2: Davranış ağacı
+# Terminal 1: CARLA + adaptör köprü (control:=dur) + lokalizasyon + /goals + ortak kontrol
+./carla/calistir.sh control:=dur lane:=false
+ros2 launch mergen_localization carla_lokalizasyon.launch.py
+ros2 run mergen_localization geojson_goals.py --ros-args -p geojson_file:=carla/ros2_ws/src/demetal_lane/rotalar/ucuncutur.geojson -p use_sim_time:=true
+ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=carla geojson:=carla/ros2_ws/src/demetal_lane/rotalar/ucuncutur.geojson
+
+# Terminal 2: Davranış ağacı (varsayılan uygulayici:=ortak)
 source ~/Desktop/Dematal-YZT/mergen_ws/install/setup.bash
-ros2 launch mergen_davranis davranis_agaci.launch.py sim:=carla
+ros2 launch mergen_davranis davranis_agaci.launch.py sim:=carla geojson:=carla/ros2_ws/src/demetal_lane/rotalar/ucuncutur.geojson
 
 # Terminal 3: Sahte algı (etkileşimli tuş menüsü; 5 Hz yayınlar + canlı /karar/durum gösterir)
 ros2 run mergen_davranis sahte_algi.py --ros-args -p use_sim_time:=true

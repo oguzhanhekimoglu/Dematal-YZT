@@ -6,7 +6,7 @@
 | Girdi → Çıktı | ön kamera resmi → şerit ortası eğrisi `y = a·x² + b·x + c` (metre) → direksiyon açısı |
 | Alternatifine göre | Model ve eğitim gerektirmez, Jetson'da hızlı. Buna karşılık elle ayarlanmış eşikleri var ve yolun **düz** olduğunu varsayıyor. |
 
-Kod: `carla/ros2_ws/src/demetal_lane/demetal_lane/osm_serit.py` (`SeritTakipci3D`). Sim uyarlaması `osm_uyarlama.py`.
+Kod: `carla/ros2_ws/src/demetal_lane/demetal_lane/osm_serit.py` (`SeritTakipci3D`). Sim uyarlaması `osm_uyarlama.py` (`lane_follow_node.py` → `/serit/durum` yayınlar, `mergen_kontrol` kullanır).
 "osm" adının açılımı kodda yazmıyor; arkadaşa sorulacak. Takımın Drive'daki şerit kodundan geliyor.
 
 ## Adım adım

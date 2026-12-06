@@ -238,7 +238,7 @@ Gerçekçi mod iki gerçek sorunu ortaya çıkardı; ikisi için de gerçek ara�
 - Koşu: `tools/run_err_test.sh <etiket> realistic:=true [gps_schedule:=0:FIX,60:NONE,75:FIX]`. Sonuçlar `results/gercekci_20261127/` (06.12'de silindi, RTK varsayımlı; git: `b5c841f`).
 
 ### CARLA'da lokalizasyon (03.12.2026, Bilişim Vadisi `ucuncutur`, 149 m, gerçekçi sensör)
-Zincir Gazebo ile aynı düğümler: `carla_lokalizasyon.launch.py` + köprü (`carla/calistir.sh ... sensors:=bee1 publish_tf:=false gnss_sigma:=0 gnss_hz:=10 baslangic_bekleme_s:=12`).
+Zincir Gazebo ile aynı düğümler: `carla_lokalizasyon.launch.py` + adaptör köprü (`carla/calistir.sh control:=dur lane:=false sensors:=bee1 publish_tf:=false gnss_sigma:=0.0 gnss_hz:=10.0`) + ortak sürüş zinciri (`geojson_goals.py` + `mergen_kontrol/ortak_kontrol.launch.py sim:=carla` + `mergen_davranis/davranis_agaci.launch.py sim:=carla uygulayici:=ortak tum_gorevler_gecis:=true`). Başlangıç beklemesi (≥ 12 s) ve 15 m yön arama artık köprüde değil `mergen_davranis` (`Baslangic` dalı) içindedir.
 `carla_adaptor.py` köprünün kusursuz hızından sanal arka teker enkoderi üretir (patinaj yok); hataları `sensor_model.py` ekler. GPS: CARLA `/gnss` (gürültüsüz) → `sensor_model` NORTK (~0,8 m ilintili + 50 ms). Test: `tools/carla/lok_toplu.sh`.
 
 **Önce saat:** köprü duvar saatiyle damgalıyordu; sim 0,91× hızda koşunca hız×dt **%10 fazla yol** veriyordu. Köprü artık `/clock` + sim saati damgası (fark %0,3).

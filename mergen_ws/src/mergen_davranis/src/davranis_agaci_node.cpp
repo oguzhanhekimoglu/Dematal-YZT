@@ -141,6 +141,8 @@ int main(int argc, char** argv) {
   kara_tahta->set(mergen_davranis::anahtar::KONUM_TAZE, false);
   kara_tahta->set(mergen_davranis::anahtar::GOREV_INDEKSI, 0);
   kara_tahta->set(mergen_davranis::anahtar::SON_BEKLEME_BITIS_S, -1.0);
+  kara_tahta->set(mergen_davranis::anahtar::SON_DUR_LEVHASI_BITIS_S, -1.0);
+  kara_tahta->set(mergen_davranis::anahtar::DUR_LEVHASI_KILIT, false);
   kara_tahta->set(mergen_davranis::anahtar::KOMUT_MOD, std::string("dur"));
   kara_tahta->set(mergen_davranis::anahtar::KOMUT_HIZ, 0.0);
   kara_tahta->set(mergen_davranis::anahtar::KOMUT_NEDEN, std::string("baslangic"));

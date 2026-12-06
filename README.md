@@ -8,7 +8,7 @@ Bu repo **kişisel ve private**; amacı iki makine (Windows + Ubuntu) arasında 
 
 | Klasör | Ne |
 |---|---|
-| `mergen_ws/` | ROS 2 workspace: TALOS sim portu (`cart_sim`), lokalizasyon paketi (`mergen_localization`). Ayrıntı: [`mergen_ws/README.md`](mergen_ws/README.md) |
+| `mergen_ws/` | ROS 2 workspace: TALOS sim portu (`cart_sim`), lokalizasyon (`mergen_localization`), küresel planlama (`mergen_planlama`), ortak kontrol (`mergen_kontrol`), davranış ağacı (`mergen_davranis`). Ayrıntı: [`mergen_ws/README.md`](mergen_ws/README.md) |
 | `kokpit.sh`, `kokpit/` | **Kokpit** (CARLA + Gazebo tek arayüzü): başlatma `./kokpit.sh`. Ayrıntı: [`kokpit/README.md`](kokpit/README.md) |
 | `docs/takim/` | takım raporları (`raporlar_2026/`, KTR dahil), şartnameler, araç ölçüleri |
 | `docs/ogrenme/harita/` | **buradan başla:** teknoloji haritası (dört kutu: algı, lokalizasyon, planlama, kontrol) + konu notları (osm, Pure Pursuit, PID, davranış ağacı, RTAB-Map) |

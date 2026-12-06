@@ -158,7 +158,6 @@ class VslamEkrani(Ekran):
         with self.v.lock:
             oi = self.v.odom_info
             taze = self.v.taze('vslam')
-            kamera = self.v.taze('kamera')
             sol = list(self.v.sol)
             self.hz = self.v.vo_hz
             self.son_eslesme = self.v.son_eslesme
@@ -401,9 +400,7 @@ class KusbakisiEkrani(Ekran):
             ek = list(self.v.ekf.noktalar)
             ek_hata, ek_son, ek_kaynak, ek_A = self.v.ekf.hata, self.v.ekf.son, self.v.ekf_kaynak, self.v.ekf.A
             kd = dict(self.v.kontrol) if self.v.taze('kontrol') else {}
-            wp = dict(self.v.wp)
             vslam_acik, ekf_acik = self.v.taze('vslam'), self.v.taze('ekf')
-            surus = self.v.surus if self.v.taze('surus') else {}
         if arac is None and rota is None:
             self.bos_ciz_acik(p)
             return
@@ -446,10 +443,6 @@ class KusbakisiEkrani(Ekran):
         if kd and kd.get('surus_kaynagi') in ('rota', 'hibrit'):
             satir.append(('rota: kalan %.1f m · yanal %+.2f m%s' % (
                 kd.get('kalan_m', 0), kd.get('yanal_hata_m', 0), ' · TAMAMLANDI' if kd.get('bitti') else ''),
-                ACIK['yazi']))
-        elif wp and surus.get('mod') in ('waypoint', 'hibrit'):
-            satir.append(('rota: kalan %.0f m · şeritten sapma %+.2f m%s' % (
-                wp.get('kalan_m', 0), wp.get('yanal_hata_m', 0), ' · TAMAMLANDI' if wp.get('bitti') else ''),
                 ACIK['yazi']))
         yazi_kutusu(p, 10, 10, satir, acik=True)
         self._olcek_ciz(p)

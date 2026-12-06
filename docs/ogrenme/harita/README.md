@@ -76,17 +76,17 @@ Bir oturumda tek kutu. Yan konu çıkarsa park listesine.
 
 | Teknoloji | Girdi → Çıktı | Alternatifine göre | Projede | Durum |
 |---|---|---|---|---|
-| **Davranış ağacı** (Behavior Tree) | algı + konum → hangi davranış (sür, dur, yanaş…) | durum makinesine (FSM) göre düzenli, öncelikler açık | KTR 7.3. Not: [planlama-davranis-agaci.md](planlama-davranis-agaci.md) | ○ |
-| **Waypoint / GEOJSON rota** | harita noktaları → sıradaki hedef | basit; konumun doğru olmasına bağlı | `geojson_goals.py`, CARLA `rota.py` | ◐ |
-| **A\* / Hybrid A\* / D\* Lite** | harita + hedef → yol | Hybrid A\* aracın dönüş yeteneğini hesaba katar; D\* Lite harita değişince hızlı yeniden planlar | KTR 7.2.6 | ○ |
+| **Davranış ağacı** (Behavior Tree) | algı + konum → hangi davranış (sür, dur, yanaş…) | durum makinesine (FSM) göre düzenli, öncelikler açık | `mergen_davranis` (BT v4), KTR 7.3. Not: [planlama-davranis-agaci.md](planlama-davranis-agaci.md) | ○ |
+| **Waypoint / GEOJSON rota** | harita noktaları → `/plan` ve `/goals` | basit; konumun doğru olmasına bağlı | `mergen_planlama/planlayici.py`, `geojson_goals.py` | ◐ |
+| **Dijkstra / A\* / Hybrid A\* / D\* Lite** | yol grafı + hedef → yol (`/plan`) | Dijkstra graflı en kısa yol; Hybrid A\* dönüş yeteneğini katar; D\* Lite harita değişince hızlı yeniden planlar | `mergen_planlama` (`graf_planlayici.py` Dijkstra), KTR 7.2.6 | ○ |
 | **DWA** | engeller + hız → kısa vadeli güvenli hız/yön | anlık engelden kaçar; uzun vadeyi görmez | KTR 7.2.6 | ○ |
 
 ## KONTROL: "Direksiyonu, gazı ne yapayım?"
 
 | Teknoloji | Girdi → Çıktı | Alternatifine göre | Projede | Durum |
 |---|---|---|---|---|
-| **Pure Pursuit** (yanal) | ileride bir hedef nokta → direksiyon açısı | basit ve kararlı; virajın içinden keser | köprü + osm. Not: [kontrol-pure-pursuit.md](kontrol-pure-pursuit.md) | ◐ |
-| **PID** (boylamsal) | hedef hız − ölçülen hız → gaz / fren | araç modeli gerektirmez; ayar ister | köprü (PI), KTR. Not: [kontrol-pid.md](kontrol-pid.md) | ○ |
+| **Pure Pursuit** (yanal) | ileride bir hedef nokta → direksiyon açısı | basit ve kararlı; virajın içinden keser | `mergen_kontrol` (`pure_pursuit.py` / `yol_takip.py`) + osm. Not: [kontrol-pure-pursuit.md](kontrol-pure-pursuit.md) | ◐ |
+| **PID** (boylamsal) | hedef hız − ölçülen hız → gaz / fren | araç modeli gerektirmez; ayar ister | `mergen_kontrol/hiz_pid.py` (CARLA köprüsü + Gazebo ortak), KTR. Not: [kontrol-pid.md](kontrol-pid.md) | ○ |
 | **P kontrol** (YOLO şerit yolu) | piksel sapması → açı | en basiti; hız ve geometri bilmez | `lane_follow_node.py` | ○ |
 | **Stanley**, **MPC** | Pure Pursuit'in alternatifleri | Stanley: ön aksa göre; MPC: geleceği optimize eder, ağır | — | · |
 

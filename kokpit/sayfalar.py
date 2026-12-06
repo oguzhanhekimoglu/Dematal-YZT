@@ -4,7 +4,6 @@ Her sayfa tazele() ile 10 Hz guncellenir (yalniz gorunen sayfa). Bir modul (orne
 birden fazla sayfada satir olarak gorunebilir; hepsi ayni modulu gosterir.
 """
 import glob
-import json
 import math
 import os
 import shutil
@@ -1874,8 +1873,10 @@ class KonumSayfasi(Sayfa):
             self.kus.guncelle()
             return
         self.vslam_kutu.setEnabled(self.k.moduller['vslam'].durum()[0] == 'kapali')
-        for ad, iz in (('vslam', v.vslam), ('ekf', v.ekf)):
-            h = iz.hata if v.taze(ad) else None
+        with v.lock:
+            h_vslam = v.vslam.hata if v.taze('vslam') else None
+            h_ekf = v.ekf.hata if v.taze('ekf') else None
+        for ad, h in (('vslam', h_vslam), ('ekf', h_ekf)):
             d = self.hata[ad]
             d.setText('—  (kapalı)' if h is None else '%.2f m' % h)
             d.setStyleSheet('font-size: 13pt; font-weight: 600; color: %s;' % self._hata_renk(h))

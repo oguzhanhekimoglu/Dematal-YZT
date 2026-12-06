@@ -62,6 +62,8 @@ inline constexpr const char* YAYA_VAR = "yaya_var";
 inline constexpr const char* SURUS_MODU_ISTENEN = "surus_modu_istenen";  // "waypoint" | "hibrit"
 inline constexpr const char* HIZ_SINIRI_MS = "hiz_siniri_ms";
 inline constexpr const char* SON_BEKLEME_BITIS_S = "son_bekleme_bitis_s";
+inline constexpr const char* SON_DUR_LEVHASI_BITIS_S = "son_dur_levhasi_bitis_s";
+inline constexpr const char* DUR_LEVHASI_KILIT = "dur_levhasi_kilit";
 
 // Eylem ciktilari (davranis agacindan kopruye / /karar/komut'a)
 inline constexpr const char* KOMUT_MOD = "komut_mod";        // "waypoint" | "hibrit" | "dur"
