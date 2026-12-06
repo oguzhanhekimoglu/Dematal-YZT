@@ -181,6 +181,8 @@ class LaneFollower(Node):
         self.show = bool(g('show'))
         self.pencere = bool(g('pencere'))
         self.goruntu_pub = self.create_publisher(CompressedImage, '/demetal/serit/goruntu', 1)
+        # [kokpit] algilama guveni 0..1 (osm: kendi puani; yolo/cv: serit bulunduysa 1) -> kopru rota+serit modu
+        self.guven_pub = self.create_publisher(Float32, '/demetal/serit/guven', 10)
         self.son_genislik = int(g('lane_width_px')) or None
         self.declare_parameter('tracking', True)       # False -> Talos'un orta-ayrımı
         self.izleyici = SeritIzleyici(self.son_genislik or 280) if g('tracking') else None
@@ -235,6 +237,7 @@ class LaneFollower(Node):
                                    throttle_duration_sec=2.0)
             return
         s = self.serit3d.guncelle(frame)
+        self._f(self.guven_pub, s['guven'] if s['bulundu'] else 0.0)
         if s['bulundu']:
             angle = max(min(-s['direksiyon'], self.max_angle), -self.max_angle)
             self._f(self.pub, angle)
@@ -294,6 +297,7 @@ class LaneFollower(Node):
                 for (bx, by) in noktalar:
                     cv2.circle(draw, (bx, by), 5, (255, 0, 0), -1)
 
+            self._f(self.guven_pub, 1.0 if road_center is not None else 0.0)
             if road_center is not None:
                 offset = road_center - vehicle_center
                 angle = max(min(offset * self.kp, self.max_angle), -self.max_angle)

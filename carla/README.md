@@ -9,7 +9,7 @@ Parkur: TEKNOFEST yarışma alanı, Bilişim Vadisi / Gebze ("Gebze v3" haritas�
 | `paket_README.md` | Paketin kendi README'si (panel, ROS köprüsü, kontrol modları, Bee1 sensörleri) |
 | `KURULUM_NOTLARI.md` | Sistem gereksinimleri, sıfırdan kurulum, bilinen hatalar |
 | `demetal_sim_kurulum_v1.tar.gz.md5` | Arşivin doğrulama özeti |
-| **`kokpit.sh`, `kokpit/`** | **Bizim kokpit (06.12.2026) — günlük kullanım buradan.** Aşağıda "Kokpit" |
+| **`kokpit.sh`, `kokpit/`** | **Bizim kokpit (06.12.2026, sürüm 2: aydınlık, sayfalı, arkadaşın panelinin tüm özellikleri + Rota + Şerit) — günlük kullanım buradan.** Aşağıda "Kokpit" |
 | `panel.sh`, `panel/` | Arkadaşın kontrol paneli (Humble uyarlaması). Senaryo/engel düzenleyici için hâlâ işe yarar |
 | `calistir.sh` | ROS köprüsü başlatıcı (Humble). Panel bunu çağırır |
 | `sim/` | Sunucu başlat/durdur (`sim_baslat.py`), `ayarlar.json` |
@@ -22,32 +22,51 @@ Parkur: TEKNOFEST yarışma alanı, Bilişim Vadisi / Gebze ("Gebze v3" haritas�
 `~/Desktop/Dematal-YZT-arsiv/carla/demetal_sim_kurulum_v1.tar.gz` (yedeklenmiyor; asıl kopya arkadaşta).
 Doğrulama: `cd ~/Desktop/Dematal-YZT-arsiv/carla && md5sum -c *.md5`
 
-## Kokpit (06.12.2026)
+## Kokpit (06.12.2026, sürüm 2)
 ```bash
 carla/kokpit.sh
 ```
-Tek pencere. Üç soruyu birbirinden ayırır:
+Aydınlık tema, solda sayfalar. Arkadaşın panelindeki her özellik burada (eşleme tablosu aşağıda); hiç bilmeyen biri
+"Başlarken → Hepsini sırayla aç → Sürüş → Rota + Şerit" ile aracı yürütebilir. Her öğenin yanında **i** düğmesi
+ne olduğunu anlatır; **Yardım** sayfası kullanım, sözlük ve sorun çözme.
 
-| Soru | Nerede | Not |
-|---|---|---|
-| Ne **çalışıyor**? | sol sütun: CARLA, Araç (köprü), Şerit algılama, Visual SLAM, Lokalizasyon (EKF), Kayıt, RTAB-Map penceresi, RViz | her satırda ışık + Aç/Kapat; üzerine gelince ne olduğu ve çalıştırdığı komut |
-| Kim **sürüyor**? | "Kim sürüyor?": Dur / Klavye / Rota / Şerit takibi | araç giderken değişir, **yeniden başlatma yok**. "Aracı başlangıca al" ışınlar |
-| Ne **görüyorum**? | sağ: Şerit ekranı, VSLAM ekranı (ZED + noktalar + İZLİYOR/KAYIP), kuşbakışı (rota · gerçek · VSLAM · EKF, canlı hata) | alttan gizle/göster; günlük kutusu çalıştırılan her komutu gösterir |
+| Sayfa | İçerik |
+|---|---|
+| **Başlarken** | 1 Simülatör (hava, grafik kalitesi, ekransız, gelişmiş: adres/port) · 2 Araç (Demetal / Bee1 görselli seçim, başlangıç, sensör takımı, RViz'i de aç) · 3 Sür. **Hepsini sırayla aç**: simülatör → senaryoyu uygula (engeller, hava) → araç. Sağda "Ne çalışıyor?" |
+| **Sürüş** | Kim sürüyor: **Dur · Klavye · Oyun kumandası · Rota takibi · Şerit takibi · Rota + Şerit · Harici** (araç giderken değişir). Rota, **hedef hız** ve **şerit payı** canlı. Şerit algılama (osm / yolo / cv, kendi penceresi). Canlı şerit: hız, direksiyonu kim belirliyor, açı, şerit güveni, rota kalan/sapma. Ön kamera + kuşbakışı (yollar, rota, gerçek, VSLAM, EKF) |
+| **Konum ve VSLAM** | RTAB-Map (yeni harita / kayıtlı haritada konum bul), RTAB-Map penceresi, EKF, anlık hata (VSLAM, EKF), VSLAM kamerası + kuşbakışı |
+| **Senaryo** | Arkadaşın harita düzenleyicisi: başlangıç noktası (şeride oturur), engeller (tür listesi + arama, şerit yönüne çevir, sürükle, Q/E döndür, sil), ad/açıklama, Yeni/Aç/Kaydet/Farklı kaydet, kayıtlılar, simülatöre uygula / engelleri kaldır, canlı araç. Dosyalar `carla/senaryolar/*.json` (iki panel ortak) |
+| **Kayıtlar** | rosbag (sensör, arşive) + **CARLA kaydedici** (başlat/durdur, liste, oynat), klasörü aç |
+| **Sistem** | Bütün parçalar + her birinin günlüğü, **gömülü RViz**, Bee1 ekleri (LiDAR engel, CAN: Humble'a uyarlanmadı, açılamaz ve nedenini söyler), kokpit günlüğü |
 
-Işıklar: gri kapalı · sarı başlıyor (veri bekleniyor) · **yeşil = veri geliyor** (süreç ayakta değil, veri akıyor demek) · turuncu uyarı (ör. VSLAM kayıp) · kırmızı hata (günlüğün sonu alttaki kutuya yazılır) · mavi kokpit dışında başlatılmış.
+Ekranlar (ön kamera, VSLAM, kuşbakışı) **⧉ Ayrı pencere** ile ikinci monitöre alınır, kapatınca geri gelir.
+Ayarlar `~/.config/demetal_kokpit.json`'da kalır (son senaryo dahil).
 
-- **Klavye:** W gaz · S fren · A/D direksiyon · R geri vites · Boşluk el freni. Kokpit penceresi odakta olmalı; odak gidince köprü 0,5 s sonra fren yapar. Komut köprünün içinden gider (`/demetal/klavye`); `manual_control.py` gibi CARLA'ya ikinci istemci bağlanmaz.
-- **VSLAM:** "Yeni harita çıkar" → `~/Desktop/Dematal-YZT-arsiv/vslam/harita_<zaman>.db` (+ `.hizalama.json`). Açılır menüde eski haritalar "Konum bul: …" olarak çıkar (RTAB-Map lokalizasyon modu). TF'i kendi çerçevelerinde tutar (`vslam_map → vo_odom`, `publish_tf_odom:=false`): bizim EKF'in `map → odom → base_link` zinciriyle çakışmaz.
-- **Lokalizasyon:** araç **dururken** aç, ~10 s bekle (jiroskop sapması + GPS kalibrasyonu), sonra sür.
-- **Kuşbakışı hizalama:** her kaynak kendi ilk mesajının anındaki gerçek konuma oturtulur (`ros_veri.py` başı). Çizgiler bu yüzden başlangıçta üst üste başlar; sonradan ayrılma = gerçek kayma.
-- Modül günlükleri: `carla/veri/loglar/kokpit_<modül>_<zaman>.log`.
+**Sürüş modları ve köprü.** Hepsi köprü yeniden başlamadan değişir (`/demetal/surus_modu_istek`):
+- `waypoint` (Rota takibi): Pure Pursuit, konum simülatörden hatasız; kamera kullanmaz.
+- `serit` (Şerit takibi): osm şerit algoritmasının açısı; sim kilit adım (her kare şerit düğümünü bekler).
+- `hibrit` (**Rota + Şerit**, yeni): `açı = w·şerit + (1−w)·rota`, hız rotadan. Şerit komutu eskiyse, osm güveni
+  `serit_guven_esik` (0,4) altındaysa ya da iki öneri `hibrit_max_fark_deg`'den (12°) fazla ayrışırsa (kavşak, yanlış
+  şerit) `w = 0`. Şerit düğümü güvenini `/demetal/serit/guven`'e yayınlıyor. Test (ucuncutur, 40 s): zamanın %63'ünde
+  şerit katkıda, gerisinde yalnız rota; araç rotada kaldı.
+- `kumanda`: artık çalışırken de seçilebilir; joystick yoksa köprü "Dur"da kalır ve hatayı kokpite yazar.
+- `harici`: köprü `apply_control` basmaz.
+- Canlı ayar `/demetal/surus_ayar` (JSON: `hedef_hiz` m/s, `serit_agirlik` 0–1). Durum `/demetal/surus_durum` (JSON, 5 Hz).
 
-Köprüye eklenenler (`carla_bridge.py`, "[Demetal-YZT kokpit]"): `control:=dur|klavye|waypoint|serit` (+ eski `otonom|kumanda|harici`), `/demetal/surus_modu_istek` (String, `waypoint:<rota>` olabilir), `/demetal/surus_modu` (kalıcı), `/demetal/klavye` (Float32MultiArray: gaz, fren, direksiyon + sağ, geri, el freni), `/demetal/arac_sifirla` (Empty), açılışta önceki köprüden kalan aracı silme. Şerit düğümü: `pencere` parametresi + `/demetal/serit/goruntu` (jpeg).
+**Arkadaşın paneli → kokpit eşlemesi:** Sunucu/port/kalite/ekransız → Başlarken 1 · Sim başlat/durdur → anahtar ·
+Bağlan → otomatik (simülatör hazır olunca, köprüden önce) · Hepsini aç/kapat → Başlarken / üst şerit · Araç seçimi →
+Başlarken 2 · Hedef hız → Sürüş (canlı) · Şerit takibi + Dedektör + Pencere → Sürüş "Şerit algılama" · Kontrol
+(kumanda/otonom/waypoint/harici) → Sürüş modları · RViz kutucuğu + RViz sekmesi → Başlarken 2 Gelişmiş + Sistem ·
+Rota → Sürüş · Kumanda durum yazısı → Sürüş "Oyun kumandası" kartı · LiDAR/CAN → Sistem (uyarlanmadı) · Senaryo +
+Engeller + Harita → Senaryo · Kaydı başlat → Kayıtlar · Günlük → Sistem.
 
 **Kokpit yazılırken öğrenilenler (06.12.2026):**
 1. **CARLA portuna "açık mı?" diye TCP ile bağlanma.** Kokpit ilk sürümde saniyede onlarca boş bağlantı açıp kapatıyordu; CARLA 1 s içinde segfault verdi. Port durumu artık `/proc/net/tcp`'den (= `ss -ltn`) okunuyor.
 2. **Port açık ≠ CARLA hazır.** `sim_baslat.py` haritayı yükleyip havayı ayarlarken köprü bağlanınca CARLA yine çöktü. Kokpit, `sim_baslat.py` "hazır" deyip çıkana kadar bekliyor.
 3. ROS parametre tipi: `gnss_sigma:=0` tamsayı sayılır, köprü ondalık bekler → `0.0` yaz.
+4. **Köprü bağlantısı:** köprü senkron moddayken yeni istemci sunucuyu kilitler. Kokpit CARLA bağlantısını (senaryo, hava, kayıt) köprüden **önce** kurar ve tutar.
+5. **Çift Ctrl-C aracı dünyada bırakıyordu.** Ctrl-C (terminal ya da kokpit) tüm süreç grubuna gider, `ros2 launch` köprüye bir tane daha iletir; ikinci sinyal köprünün `destroy()`'unu yarıda kesiyordu (`KeyboardInterrupt` günlükte). Kalan araç, başlangıcın 4 m önünde takılıysa yeni araç ona çarpıp kalkamıyordu. Düzeltme: köprü temizlikte SIGINT'i yok sayar, açılışta kalan aracı silip doğrular.
+6. **osm şerit takibi bu başlangıç noktasından güvenilmez:** ilk 2 s'de direksiyonu +25° sonra −25° kırıyor; denemelerin yaklaşık yarısında ilk 4 m'de bariyere girdi (hız 0, açı −30°). Rota ve Rota + Şerit her denemede gitti. Kokpit, otonom modda araç 4 s ilerleyemezse uyarı verir.
 
 ## Hızlı başlangıç (eski panel)
 ```bash

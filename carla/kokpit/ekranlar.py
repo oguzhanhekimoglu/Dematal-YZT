@@ -1,17 +1,36 @@
 """Kokpit ekranlari: serit goruntusu, VSLAM (kamera + noktalar + durum), kusbakisi harita."""
+import json
 import math
+import os
 import time
 
 import cv2
 import numpy as np
 from PyQt5 import QtCore, QtGui, QtWidgets
 
+# kamera ekranlari koyu (goruntu one ciksin), kusbakisi acik tema
 RENK = {
-    'zemin': QtGui.QColor('#15171a'), 'panel': QtGui.QColor('#1f2226'), 'yazi': QtGui.QColor('#e6e6e6'),
-    'soluk': QtGui.QColor('#8b949e'), 'izgara': QtGui.QColor('#262a30'),
-    'rota': QtGui.QColor('#6e7681'), 'gercek': QtGui.QColor('#3fb950'), 'vslam': QtGui.QColor('#4f8cff'),
-    'ekf': QtGui.QColor('#f0883e'), 'kirmizi': QtGui.QColor('#f85149'), 'sari': QtGui.QColor('#d29922'),
+    'zemin': QtGui.QColor('#1b1f24'), 'yazi': QtGui.QColor('#f0f3f6'), 'soluk': QtGui.QColor('#9da7b3'),
+    'gercek': QtGui.QColor('#2da44e'), 'kirmizi': QtGui.QColor('#e5534b'), 'sari': QtGui.QColor('#d4a72c'),
 }
+ACIK = {
+    'zemin': QtGui.QColor('#f7f9fb'), 'izgara': QtGui.QColor('#e9edf1'), 'yol': QtGui.QColor('#dde2e8'),
+    'yol_orta': QtGui.QColor('#ffffff'), 'yazi': QtGui.QColor('#1f2328'), 'soluk': QtGui.QColor('#6e7781'),
+    'rota': QtGui.QColor(130, 80, 223, 90), 'gercek': QtGui.QColor('#1a7f37'), 'vslam': QtGui.QColor('#2563eb'),
+    'ekf': QtGui.QColor('#d4620a'), 'kutu': QtGui.QColor(255, 255, 255, 235), 'cerceve': QtGui.QColor('#d0d7de'),
+}
+YOL_ONBELLEGI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                             'panel', 'onbellek', 'harita_gebze.json')
+
+
+def yol_parcalari():
+    """Arkadasin panelinin onbellegi: CARLA serit parcalari [x1,y1,x2,y2,genislik,tip] (CARLA cercevesi).
+    ROS cercevesine: y -> -y (CARLA sol el, ROS sag el)."""
+    try:
+        with open(YOL_ONBELLEGI) as f:
+            return [(a, -b, c, -d, g) for a, b, c, d, g, _t in json.load(f)]
+    except (OSError, ValueError):
+        return []
 
 
 def np_qimage(a):
@@ -63,26 +82,31 @@ def rozet(p, x, y, metin, renk, buyuk=False):
     return w
 
 
-def yazi_kutusu(p, x, y, satirlar):
+def yazi_kutusu(p, x, y, satirlar, acik=False):
     f = p.font()
     f.setPointSize(9)
     f.setBold(False)
     p.setFont(f)
     fm = QtGui.QFontMetrics(f)
-    w = max(fm.horizontalAdvance(s) for s, _ in satirlar) + 14
-    h = fm.height() * len(satirlar) + 8
-    p.setPen(QtCore.Qt.NoPen)
-    p.setBrush(QtGui.QColor(0, 0, 0, 170))
-    p.drawRoundedRect(QtCore.QRectF(x, y, w, h), 4, 4)
+    w = max(fm.horizontalAdvance(s) for s, _ in satirlar) + 18
+    h = fm.height() * len(satirlar) + 10
+    if acik:
+        p.setPen(QtGui.QPen(ACIK['cerceve'], 1))
+        p.setBrush(ACIK['kutu'])
+        p.drawRoundedRect(QtCore.QRectF(x, y, w, h), 8, 8)
+    else:
+        p.setPen(QtCore.Qt.NoPen)
+        p.setBrush(QtGui.QColor(0, 0, 0, 170))
+        p.drawRoundedRect(QtCore.QRectF(x, y, w, h), 6, 6)
     for i, (s, renk) in enumerate(satirlar):
         p.setPen(renk)
-        p.drawText(QtCore.QPointF(x + 7, y + 4 + fm.ascent() + i * fm.height()), s)
+        p.drawText(QtCore.QPointF(x + 9, y + 5 + fm.ascent() + i * fm.height()), s)
 
 
 # ------------------------------------------------------------------------------- serit
 class SeritEkrani(Ekran):
     def __init__(self, veri):
-        super().__init__('Şerit algılama', 'Şerit algılama kapalı.\nSoldan "Şerit algılama"yı aç.')
+        super().__init__('Şerit algılama', 'Şerit algılama kapalı.\nSoldaki "Şerit algılama" anahtarıyla aç\nya da "Şerit" / "Rota + Şerit" sürüşünü seç.')
         self.v = veri
         self.resim = None
         self._son_jpg = None
@@ -116,7 +140,7 @@ class SeritEkrani(Ekran):
 # ------------------------------------------------------------------------------- VSLAM
 class VslamEkrani(Ekran):
     def __init__(self, veri):
-        super().__init__('Visual SLAM', 'Visual SLAM kapalı.\nSoldan "Visual SLAM"i aç.\n\n'
+        super().__init__('Visual SLAM', 'Visual SLAM kapalı.\nSoldaki "Visual SLAM" anahtarıyla aç.\n\n'
                                         'Burada ZED sol kamerası, takip edilen noktalar\n'
                                         '(yeşil: eşleşti, sarı: eşleşmedi) ve durum görünecek.')
         self.v = veri
@@ -190,7 +214,8 @@ class VslamEkrani(Ekran):
 # ------------------------------------------------------------------------------- kusbakisi
 class KusbakisiEkrani(Ekran):
     def __init__(self, veri):
-        super().__init__('Kuşbakışı', 'Araç bekleniyor.\nSoldan "CARLA" ve "Araç + sensörler"i aç.')
+        super().__init__('Kuşbakışı', 'Araç henüz yok.\n"Başlarken" sayfasından simülatörü ve aracı aç.')
+        self.yollar = yol_parcalari()
         self.v = veri
         self.olcek = 4.0          # px / m
         self.merkez = None        # dunya (x, y)
@@ -254,7 +279,7 @@ class KusbakisiEkrani(Ekran):
     def paintEvent(self, _e):
         p = QtGui.QPainter(self)
         p.setRenderHint(QtGui.QPainter.Antialiasing)
-        p.fillRect(self.rect(), RENK['zemin'])
+        p.fillRect(self.rect(), ACIK['zemin'])
         with self.v.lock:
             gt = [(a[1], a[2]) for a in self.v.gt]
             arac = self.v.gt[-1] if self.v.gt else None
@@ -264,71 +289,85 @@ class KusbakisiEkrani(Ekran):
             ek = list(self.v.ekf.noktalar)
             ek_hata, ek_son, ek_kaynak = self.v.ekf.hata, self.v.ekf.son, self.v.ekf_kaynak
             wp = dict(self.v.wp)
+            vslam_acik, ekf_acik = self.v.taze('vslam'), self.v.taze('ekf')
+            surus = self.v.surus if self.v.taze('surus') else {}
         if arac is None and rota is None:
-            self.bos_ciz(p)
+            self.bos_ciz_acik(p)
             return
         if self.takip or self.merkez is None:
             self.merkez = (arac[1], arac[2]) if arac else tuple(rota[0])
-        # izgara (10 m)
-        p.setPen(QtGui.QPen(RENK['izgara'], 1))
-        adim = 10.0 if self.olcek > 2 else 50.0
         cx, cy = self.merkez
         yw, yh = self.width() / self.olcek / 2, self.height() / self.olcek / 2
+        # izgara (10 m / 50 m)
+        p.setPen(QtGui.QPen(ACIK['izgara'], 1))
+        adim = 10.0 if self.olcek > 2 else 50.0
         x = math.floor((cx - yw) / adim) * adim
         while x < cx + yw:
-            a, b = self.ekrana(x, cy - yh), self.ekrana(x, cy + yh)
-            p.drawLine(a, b)
+            p.drawLine(self.ekrana(x, cy - yh), self.ekrana(x, cy + yh))
             x += adim
         y = math.floor((cy - yh) / adim) * adim
         while y < cy + yh:
-            a, b = self.ekrana(cx - yw, y), self.ekrana(cx + yw, y)
-            p.drawLine(a, b)
+            p.drawLine(self.ekrana(cx - yw, y), self.ekrana(cx + yw, y))
             y += adim
+        # yollar (CARLA haritasi)
+        for renk, kalinlik_k in ((ACIK['yol'], 1.0), (ACIK['yol_orta'], 0.0)):
+            for x1, y1, x2, y2, g in self.yollar:
+                if abs(x1 - cx) > yw + 5 or abs(y1 - cy) > yh + 5:
+                    continue
+                k = QtGui.QPen(renk, g * self.olcek if kalinlik_k else max(1.0, 0.12 * self.olcek))
+                k.setCapStyle(QtCore.Qt.FlatCap if kalinlik_k else QtCore.Qt.RoundCap)
+                p.setPen(k)
+                p.drawLine(self.ekrana(x1, y1), self.ekrana(x2, y2))
         if rota is not None:
-            self._cizgi(p, [tuple(q) for q in rota], RENK['rota'], max(3.0, 2.2 * self.olcek * 0.6))
-        self._cizgi(p, ek, RENK['ekf'], 2.0)
-        self._cizgi(p, vs, RENK['vslam'], 2.0)
-        self._cizgi(p, gt, RENK['gercek'], 2.0)
-        for son, renk in ((ek_son, RENK['ekf']), (vs_son, RENK['vslam'])):
+            self._cizgi(p, [tuple(q) for q in rota], ACIK['rota'], max(4.0, 1.6 * self.olcek))
+        self._cizgi(p, ek, ACIK['ekf'], 2.2)
+        self._cizgi(p, vs, ACIK['vslam'], 2.2)
+        self._cizgi(p, gt, ACIK['gercek'], 2.2)
+        for son, renk in ((ek_son, ACIK['ekf']), (vs_son, ACIK['vslam'])):
             if son:
-                p.setPen(QtCore.Qt.NoPen)
+                p.setPen(QtGui.QPen(QtGui.QColor('white'), 1.5))
                 p.setBrush(renk)
-                p.drawEllipse(self.ekrana(son[1], son[2]), 4, 4)
+                p.drawEllipse(self.ekrana(son[1], son[2]), 5, 5)
         if arac:
             self._arac(p, arac[1], arac[2], arac[3])
         # lejant + canli hata
-        satir = [('— rota', RENK['rota']), ('— gerçek konum (CARLA)', RENK['gercek'])]
-        satir.append(('— VSLAM' + ('   hata %.2f m' % vs_hata if vs_hata is not None else '   (kapalı)'),
-                      RENK['vslam']))
-        satir.append(('— EKF %s' % (ek_kaynak or '') + ('   hata %.2f m' % ek_hata if ek_hata is not None
-                                                        else '   (kapalı)'), RENK['ekf']))
-        if wp:
-            satir.append(('rota: kalan %.0f m · yanal %+.2f m%s' % (
-                wp.get('kalan_m', 0), wp.get('yanal_hata_m', 0), ' · BİTTİ' if wp.get('bitti') else ''),
-                RENK['yazi']))
-        yazi_kutusu(p, 8, 8, satir)
+        satir = [('▬  planlanan rota', QtGui.QColor(130, 80, 223)), ('▬  gerçek konum (CARLA, hatasız)', ACIK['gercek'])]
+        satir.append(('▬  VSLAM tahmini' + ('   hata %.2f m' % vs_hata if vs_hata is not None and vslam_acik
+                                            else '   (kapalı)'), ACIK['vslam']))
+        satir.append(('▬  EKF tahmini %s' % ({'global': '(teker+IMU+GPS)', 'yerel': '(teker+IMU)'}.get(ek_kaynak, ''))
+                      + ('   hata %.2f m' % ek_hata if ek_hata is not None and ekf_acik else '   (kapalı)'), ACIK['ekf']))
+        if wp and surus.get('mod') in ('waypoint', 'hibrit'):
+            satir.append(('rota: kalan %.0f m · şeritten sapma %+.2f m%s' % (
+                wp.get('kalan_m', 0), wp.get('yanal_hata_m', 0), ' · TAMAMLANDI' if wp.get('bitti') else ''),
+                ACIK['yazi']))
+        yazi_kutusu(p, 10, 10, satir, acik=True)
         # olcek cubugu
         m = 10.0 if self.olcek > 2 else 50.0
-        x0, y0 = 14, self.height() - 16
-        p.setPen(QtGui.QPen(RENK['yazi'], 2))
+        x0, y0 = 16, self.height() - 18
+        p.setPen(QtGui.QPen(ACIK['yazi'], 2))
         p.drawLine(QtCore.QPointF(x0, y0), QtCore.QPointF(x0 + m * self.olcek, y0))
-        p.drawText(QtCore.QPointF(x0, y0 - 5), '%.0f m' % m)
-        p.setPen(RENK['soluk'])
         f = p.font()
         f.setPointSize(8)
         p.setFont(f)
-        p.drawText(self.rect().adjusted(0, 0, -8, -6), QtCore.Qt.AlignRight | QtCore.Qt.AlignBottom,
-                   'tekerlek: yakınlaş · sürükle: kaydır · çift tık: araca dön' +
-                   ('' if self.takip else '  (takip kapalı)'))
+        p.drawText(QtCore.QPointF(x0, y0 - 5), '%.0f m' % m)
+        p.setPen(ACIK['soluk'])
+        p.drawText(self.rect().adjusted(0, 0, -10, -8), QtCore.Qt.AlignRight | QtCore.Qt.AlignBottom,
+                   'fare tekerleği: yakınlaş · sürükle: kaydır · çift tık: araca dön' +
+                   ('' if self.takip else '   (araç takibi kapalı)'))
+
+    def bos_ciz_acik(self, p):
+        p.setPen(ACIK['soluk'])
+        f = p.font()
+        f.setPointSize(11)
+        p.setFont(f)
+        p.drawText(self.rect().adjusted(20, 20, -20, -20), QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap, self.ipucu)
 
     def _arac(self, p, x, y, th):
+        """Arac oku; uzaktayken de gorunsun diye en az ~9 px."""
         c, s = math.cos(th), math.sin(th)
-        boy, en = 2.1, 1.2
-        kose = [(boy, 0), (-0.3, en / 2), (-0.3, -en / 2)]
+        boy, en = max(2.1, 12 / self.olcek), max(1.2, 8 / self.olcek)
+        kose = [(boy, 0), (-0.3 * boy / 2.1, en / 2), (-0.3 * boy / 2.1, -en / 2)]
         poly = QtGui.QPolygonF([self.ekrana(x + c * a - s * b, y + s * a + c * b) for a, b in kose])
         p.setPen(QtGui.QPen(QtGui.QColor('white'), 1.5))
-        p.setBrush(RENK['gercek'])
-        if self.olcek < 3:      # uzaktayken de gorunsun
-            p.drawEllipse(self.ekrana(x, y), 6, 6)
-        else:
-            p.drawPolygon(poly)
+        p.setBrush(ACIK['gercek'])
+        p.drawPolygon(poly)

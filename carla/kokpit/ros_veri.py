@@ -82,6 +82,8 @@ class Veri:
         self.hiz = 0.0
         self.mod = None                     # kopruden gelen gercek surus modu
         self.wp = {}
+        self.surus = {}                     # kopru /demetal/surus_durum (kaynak, aci, serit agirligi...)
+        self.kumanda_mesaj = ''
         self.serit_jpg = None
         self.sol = deque(maxlen=12)         # (damga, gri goruntu)
         self.odom_info = None               # dict
@@ -134,6 +136,8 @@ class KokpitDugumu(Node):
         S(Float32, '/demetal/speed', self.on_hiz, 10)
         S(String, '/demetal/surus_modu', self.on_mod, kalici)
         S(String, '/demetal/waypoint_durum', self.on_wp, 10)
+        S(String, '/demetal/surus_durum', self.on_surus, 10)
+        S(String, '/demetal/kumanda_durum', self.on_kumanda, 10)
         S(Odometry, '/demetal/odom', self.on_gt, 50)
         S(MarkerArray, '/demetal/rota', self.on_rota, kalici)
         S(CompressedImage, '/demetal/serit/goruntu', self.on_serit, hizli)
@@ -148,6 +152,7 @@ class KokpitDugumu(Node):
         self.mod_pub = self.create_publisher(String, '/demetal/surus_modu_istek', 10)
         self.klavye_pub = self.create_publisher(Float32MultiArray, '/demetal/klavye', 10)
         self.sifirla_pub = self.create_publisher(Empty, '/demetal/arac_sifirla', 10)
+        self.ayar_pub = self.create_publisher(String, '/demetal/surus_ayar', 10)
         self.tf = None
         if tf2_ros is not None:
             self.tf = tf2_ros.Buffer()
@@ -163,6 +168,9 @@ class KokpitDugumu(Node):
 
     def sifirla(self):
         self.sifirla_pub.publish(Empty())
+
+    def ayar_gonder(self, **d):
+        self.ayar_pub.publish(String(data=json.dumps(d)))
 
     # ------------------------------------------------------------ geri cagirimlar
     def _isaret(self, k):
@@ -184,6 +192,20 @@ class KokpitDugumu(Node):
             return
         with self.v.lock:
             self.v.wp = d
+
+    def on_surus(self, m):
+        try:
+            d = json.loads(m.data)
+        except ValueError:
+            return
+        with self.v.lock:
+            self.v.surus = d
+            self._isaret('surus')
+
+    def on_kumanda(self, m):
+        with self.v.lock:
+            self.v.kumanda_mesaj = m.data
+            self._isaret('kumanda')
 
     def on_gt(self, m):
         p = m.pose.pose

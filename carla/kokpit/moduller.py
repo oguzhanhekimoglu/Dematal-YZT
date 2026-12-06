@@ -215,10 +215,10 @@ class Sim(Modul):
         self.durdurucu = Surec('sim_durdur')
 
     def veri_var(self):
-        return port_acik()
+        return port_acik(self.k.ayar['port'])
 
     def durum(self):
-        acik = port_acik()
+        acik = port_acik(self.k.ayar['port'])
         if self.durdurucu.calisiyor():
             return 'kapaniyor', 'kapatılıyor…'
         # port acilinca CARLA henuz HAZIR degil: sim_baslat.py haritayi yukleyip havayi ayarliyor.
@@ -237,10 +237,16 @@ class Sim(Modul):
         env = dict(os.environ)
         env['VK_ICD_FILENAMES'] = '/usr/share/vulkan/icd.d/nvidia_icd.json'
         env['__NV_PRIME_RENDER_OFFLOAD'] = '1'
-        return [VENV_PY, os.path.join(CARLA, 'sim', 'sim_baslat.py'), '--hava', self.k.hava()], REPO, env
+        a = self.k.ayar
+        argv = [VENV_PY, os.path.join(CARLA, 'sim', 'sim_baslat.py'), '--hava', a['hava'],
+                '--kalite', a['kalite'], '--port', str(a['port'])]
+        if a['ekransiz']:
+            argv.append('--ekransiz')
+        return argv, REPO, env
 
     def kapat(self):
-        self.durdurucu.basla([VENV_PY, os.path.join(CARLA, 'sim', 'sim_baslat.py'), '--durdur'])
+        self.durdurucu.basla([VENV_PY, os.path.join(CARLA, 'sim', 'sim_baslat.py'), '--durdur',
+                              '--port', str(self.k.ayar['port'])])
 
 
 class Kopru(Modul):
@@ -258,8 +264,12 @@ class Kopru(Modul):
         return self.k.veri.taze('kopru')
 
     def komut(self):
+        a = self.k.ayar
+        x, y, yaw = self.k.baslangic()
         return (['bash', os.path.join(CARLA, 'calistir.sh'), 'control:=dur', 'lane:=false',
-                 'rota:=' + self.k.rota(), 'sensors:=bee1', 'publish_tf:=false',
+                 'host:=' + a['host'], 'port:=%d' % a['port'], 'vehicle:=' + self.k.arac_bp(),
+                 'spawn:=%.2f,%.2f,%.1f' % (x, y, yaw), 'target_speed:=%.2f' % a['hedef_hiz'],
+                 'rota:=' + a['rota'], 'sensors:=' + a['sensorler'], 'publish_tf:=false',
                  'gnss_sigma:=0.0', 'gnss_hz:=10.0'], os.path.join(CARLA, 'veri'), ros_ortam())
 
 
@@ -277,8 +287,10 @@ class Serit(Modul):
         return self.k.veri.taze('serit') or self.k.veri.taze('serit_komut')
 
     def komut(self):
-        return (['ros2', 'run', 'demetal_lane', 'lane_follow', '--ros-args', '-p', 'detector:=osm',
-                 '-p', 'pencere:=false'], os.path.join(CARLA, 'veri'), ros_ortam())
+        a = self.k.ayar
+        return (['ros2', 'run', 'demetal_lane', 'lane_follow', '--ros-args', '-p', 'detector:=' + a['dedektor'],
+                 '-p', 'pencere:=' + ('true' if a['serit_pencere'] else 'false')],
+                os.path.join(CARLA, 'veri'), ros_ortam())
 
 
 class Vslam(Modul):
@@ -402,4 +414,35 @@ class Rviz(Modul):
         return ['bash', os.path.join(CARLA, 'calistir.sh'), 'rviz'], REPO, ros_ortam()
 
 
-SIRA = [Sim, Kopru, Serit, Vslam, Lokalizasyon, Kayit, RtabmapPencere, Rviz]
+class Bee1Ek(Modul):
+    """Arkadasin panelindeki Bee1 ek zincirleri. calistir.sh engel|can Humble'da yok (exit 1);
+    arayuzde gorunur ama acilamaz, nedenini soyler."""
+    bagimli = ('kopru',)
+    desteklenmiyor = ('Humble\'a uyarlanmadı: bizim araçta LiDAR yok, CAN Bee1\'e özel. '
+                      'Orijinali ~/demetal_carla/demetal_sim_kurulum_v1 (Foxy).')
+
+    def durum(self):
+        return 'yok', 'Humble\'a uyarlanmadı'
+
+    def hazir_mi(self):
+        return False, self.desteklenmiyor
+
+    def komut(self):
+        return ['bash', os.path.join(CARLA, 'calistir.sh'), self.ad], REPO, ros_ortam()
+
+
+class Engel(Bee1Ek):
+    ad = 'engel'
+    baslik = 'LiDAR engel zinciri (Bee1)'
+    kisa = 'Velodyne nokta bulutundan engel çıkarır (Patchwork++ + DBSCAN → /obstacles).'
+    uzun = 'calistir.sh engel. ' + Bee1Ek.desteklenmiyor
+
+
+class Can(Bee1Ek):
+    ad = 'can'
+    baslik = 'CAN emülatörü (Bee1)'
+    kisa = 'Aracı gerçek Bee1\'in CAN mesajlarıyla sürer; köprü "Harici" moda geçer.'
+    uzun = 'calistir.sh can. ' + Bee1Ek.desteklenmiyor
+
+
+SIRA = [Sim, Kopru, Serit, Vslam, Lokalizasyon, Kayit, RtabmapPencere, Rviz, Engel, Can]

@@ -19,6 +19,7 @@
 import json
 import math
 import threading
+import signal
 import time
 
 import carla
@@ -45,6 +46,9 @@ def quat_rpy(roll, pitch, yaw):
     return (sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy,
             cr * cp * sy - sr * sp * cy, cr * cp * cy + sr * sp * sy)
 
+
+
+MODLAR = ('dur', 'klavye', 'kumanda', 'waypoint', 'serit', 'hibrit', 'harici')
 
 class CarlaBridge(Node):
     def __init__(self):
@@ -101,6 +105,10 @@ class CarlaBridge(Node):
             # [Demetal-YZT] waypoint modunda start'ta bekleme (sim s): gercek yarista arac start'ta durur;
             # imu_bias.py jiroskop sapmasini bu surede olcer. 0 = hemen baslar (eski davranis).
             'baslangic_bekleme_s': 0.0,
+            # [Demetal-YZT kokpit] rota + serit birlikte (control:=hibrit): direksiyon = w*serit + (1-w)*rota.
+            # Hiz rotadan. Serit komutu eskiyse, osm guveni esigin altindaysa ya da iki oneri
+            # hibrit_max_fark_deg'den fazla ayrisiyorsa (kavsak / yanlis serit) w = 0 -> yalniz rota.
+            'serit_agirlik': 0.6, 'serit_guven_esik': 0.4, 'hibrit_max_fark_deg': 12.0,
         }
         for k, v in p.items():
             self.declare_parameter(k, v)
@@ -135,23 +143,19 @@ class CarlaBridge(Node):
         self.kumanda = None
         self.durum_pub = self.create_publisher(String, '/demetal/kumanda_durum', 10)
         if self.P['control'] == 'kumanda':
-            from .beemobs_kumanda import BeemobsKumanda
-            self.kumanda = BeemobsKumanda(self.P['joy_dev'])
-            self.get_logger().info(
-                'KUMANDA modu: %s (%s). START: kontak | X/1: vites ileri | A/2: geri | B/3: el freni indir | '
-                'Y/4: el freni çek | sol çubuk: direksiyon | sağ çubuk: yukarı gaz, aşağı fren | SELECT: stop'
-                % (self.kumanda.js.ad, 'DirectInput -> XInput çevirili' if self.kumanda.js.dinput else 'XInput'))
+            self._kumanda_ac()
         elif self.P['control'] == 'harici':
             self.get_logger().info('HARİCİ kontrol: köprü araca komut basmaz (başka düğüm sürer); '
                                    'sim gerçek zamanlı ilerler')
-        elif self.P['control'] not in ('otonom', 'waypoint', 'serit', 'dur', 'klavye'):
-            raise RuntimeError('control: otonom|serit | waypoint | dur | klavye | kumanda | harici (%s)'
-                               % self.P['control'])
+        elif self.P['control'] not in MODLAR + ('otonom',):
+            raise RuntimeError('control: %s (%s)' % (' | '.join(MODLAR), self.P['control']))
         self.wp = None
         # [Demetal-YZT kokpit, 06.12.2026] Surus modu calisma aninda degisir (kopru yeniden baslamaz):
-        #   dur | klavye | waypoint | serit.  Istek: /demetal/surus_modu_istek (String; "waypoint:<rota>" olabilir)
-        #   Durum: /demetal/surus_modu (kalici).  Klavye: /demetal/klavye [gaz, fren, direksiyon(+sag), geri, el_freni]
-        #   Araci basa al: /demetal/arac_sifirla (Empty). kumanda/harici yalniz acilista secilir.
+        #   dur | klavye | kumanda | waypoint | serit | hibrit | harici
+        #   Istek: /demetal/surus_modu_istek (String; "waypoint:<rota>", "hibrit:<rota>" olabilir)
+        #   Durum: /demetal/surus_modu (kalici) + /demetal/surus_durum (JSON, 5 Hz: kaynak, aci, serit agirligi...)
+        #   Ayar: /demetal/surus_ayar (JSON: hedef_hiz m/s, serit_agirlik 0-1)
+        #   Klavye: /demetal/klavye [gaz, fren, direksiyon(+sag), geri, el_freni]. Basa al: /demetal/arac_sifirla
         self.mod = {'otonom': 'serit'}.get(self.P['control'], self.P['control'])
         self.klavye = (0.0, 0.0, 0.0, 0.0, 0.0)
         self.klavye_t = 0.0
@@ -160,6 +164,13 @@ class CarlaBridge(Node):
         self.create_subscription(String, '/demetal/surus_modu_istek', self.on_mod_istek, 10)
         self.create_subscription(Float32MultiArray, '/demetal/klavye', self.on_klavye, 10)
         self.create_subscription(Empty, '/demetal/arac_sifirla', self.on_sifirla, 10)
+        self.serit_guven, self.serit_guven_t = 1.0, 0.0
+        self.son_hata = ''
+        self.surus_durum = {}
+        self._durum_say = 0
+        self.create_subscription(Float32, '/demetal/serit/guven', self.on_guven, 10)
+        self.create_subscription(String, '/demetal/surus_ayar', self.on_ayar, 10)
+        self.surus_durum_pub = self.create_publisher(String, '/demetal/surus_durum', 10)
         self._mod_yayinla()
         # Şerit kamerasının gerçek iç/dış kalibrasyonu (detector:=osm 3B zemin projeksiyonu için)
         self.kalib_pub = self.create_publisher(
@@ -179,7 +190,7 @@ class CarlaBridge(Node):
 
         try:
             self._baglan()
-            if self.mod == 'waypoint':
+            if self.mod in ('waypoint', 'hibrit'):
                 self._waypoint_kur()
         except Exception:
             self.temizle()   # senkron mod açıldıysa geri al, oluşan aktörleri sil
@@ -221,17 +232,23 @@ class CarlaBridge(Node):
         bp.set_attribute('role_name', 'hero')
 
         # [Demetal-YZT] onceki kopru temiz kapanmadiysa araci ve sensorleri dunyada kalir -> spawn hatasi
-        artik = [a for a in self.world.get_actors() if a.attributes.get('role_name') == 'hero']
-        if artik:
+        # 06.12.2026: kalan arac yeni aracin ~4 m onunde takili kaldiysa yeni arac ona carpip kalkamiyordu.
+        # Silmeyi dogrula, gerekirse tekrarla.
+        for deneme in range(3):
+            artik = [a for a in self.world.get_actors() if a.attributes.get('role_name') == 'hero']
+            if not artik:
+                break
             ids = {a.id for a in artik}
             for a in self.world.get_actors():
                 if a.parent is not None and a.parent.id in ids:
                     a.destroy()
             for a in artik:
                 a.destroy()
-            self.get_logger().warn('Onceki kopruden kalan %d arac silindi' % len(artik))
+            self.get_logger().warn('Onceki kopruden kalan %d arac silindi (%d. deneme)' % (len(artik), deneme + 1))
             if P['sync']:
                 self.world.tick()
+            else:
+                time.sleep(0.2)
         self.spawn_tf = self._spawn_noktasi()
         self.vehicle = self.world.try_spawn_actor(bp, self.spawn_tf)
         if self.vehicle is None:
@@ -542,7 +559,7 @@ class CarlaBridge(Node):
         P = self.P
         dt = float(P['dt'])
         if P['sync']:
-            if self.kumanda is not None or P['control'] == 'harici' or self.mod != 'serit':   # şerit düğümünü bekleme, gerçek zamanlı
+            if self.mod != 'serit':   # yalniz serit takibinde serit dugumunu bekle (kilit adim); digerleri gercek zamanli
                 if time.time() - self.kare_wall < dt:
                     return
             elif self.kare_bekleniyor and not self.cevap:
@@ -563,37 +580,50 @@ class CarlaBridge(Node):
         self.speed_pub.publish(m)
 
         with self.lock:
-            aci, yas = self.hedef_aci, self.sim_t - self.son_cmd
+            aci_serit, yas = self.hedef_aci, self.sim_t - self.son_cmd
         ctrl = carla.VehicleControl()
         v_hedef = None
-        wp_aktif = self.wp is not None and self.mod == 'waypoint'
-        if wp_aktif:
-            aci, v_hedef = self._waypoint_kontrol(hiz)
+        aci = aci_serit
+        mod = self.mod
+        kaynak, w = '', None
+        wp_gerek = mod in ('waypoint', 'hibrit')
+        if wp_gerek and self.wp is not None:
+            aci_wp, v_hedef = self._waypoint_kontrol(hiz)
+            if mod == 'waypoint':
+                aci, kaynak = aci_wp, 'rota'
+            else:
+                w = self._serit_agirligi(aci_serit, yas, aci_wp)
+                aci = w * aci_serit + (1.0 - w) * aci_wp
+                kaynak = 'rota + şerit' if w > 0 else 'yalnız rota (şerit güvenilmez)'
             yas = 0.0
-        if self.kumanda is not None:
-            ctrl = self._kumanda_kontrol(dt)
-        elif self.mod == 'dur' or (self.mod == 'waypoint' and self.wp is None):
+
+        def fren(guc=1.0):
             self.integral = 0.0
-            ctrl.throttle, ctrl.brake, ctrl.hand_brake = 0.0, 1.0, hiz < 0.1
+            ctrl.throttle, ctrl.brake, ctrl.hand_brake = 0.0, guc, guc >= 1.0 and hiz < 0.1
             ctrl.steer = self.steer
-        elif self.mod == 'klavye':
+
+        if mod == 'kumanda' and self.kumanda is not None:
+            ctrl = self._kumanda_kontrol(dt)
+            kaynak = 'kumanda'
+        elif mod == 'dur' or (mod == 'kumanda') or (wp_gerek and (self.wp is None or self.wp.bitti)):
+            fren()
+            kaynak = 'rota bitti' if wp_gerek and self.wp is not None else 'duruyor'
+        elif mod == 'klavye':
             self.integral = 0.0
-            gaz, fren, yon, geri, el = self.klavye
+            gaz, frn, yon, geri, el = self.klavye
             if time.time() - self.klavye_t > 0.5:          # panel sustu (odak kaybi vb.) -> fren
-                gaz, fren = 0.0, 1.0
+                gaz, frn = 0.0, 1.0
             adim = float(P['max_steer_rate']) * dt * 2.0
             self.steer += max(-adim, min(adim, yon - self.steer))
             ctrl.steer = self.steer
-            ctrl.throttle, ctrl.brake = float(gaz), float(fren)
+            ctrl.throttle, ctrl.brake = float(gaz), float(frn)
             ctrl.reverse, ctrl.hand_brake = bool(geri), bool(el)
-        elif wp_aktif and self.wp.bitti:
-            self.integral = 0.0
-            ctrl.throttle, ctrl.brake, ctrl.hand_brake = 0.0, 1.0, hiz < 0.1
-            ctrl.steer = self.steer
+            kaynak = 'klavye'
+        elif mod == 'harici':
+            kaynak = 'dış yazılım'
         elif yas > float(P['cmd_timeout']):
-            self.integral = 0.0
-            ctrl.throttle, ctrl.brake = 0.0, 0.5
-            ctrl.steer = self.steer
+            fren(0.5)
+            kaynak = 'şerit komutu yok → fren'
         else:
             hedef = max(-1.0, min(1.0, aci / float(P['max_steer_deg'])))
             a = float(P['steer_smoothing'])
@@ -603,6 +633,7 @@ class CarlaBridge(Node):
             ctrl.steer = self.steer
             if v_hedef is None:                  # şerit takibi: direksiyona göre yavaşla
                 v_hedef = float(P['target_speed']) * (1.0 - float(P['curve_slowdown']) * abs(self.steer))
+                kaynak = 'şerit'
             hata = v_hedef - hiz
             self.integral = max(-5.0, min(5.0, self.integral + hata * dt))
             u = float(P['speed_kp']) * hata + float(P['speed_ki']) * self.integral
@@ -610,7 +641,16 @@ class CarlaBridge(Node):
                 ctrl.throttle = min(u, float(P['max_throttle']))
             else:
                 ctrl.brake = min(-u, 1.0)
-        if P['control'] != 'harici':
+        self._durum_say += 1
+        if self._durum_say % 4 == 0:            # ~5 Hz
+            d = {'mod': mod, 'kaynak': kaynak, 'aci': round(float(aci), 2), 'hiz': round(hiz, 2),
+                 'hedef_hiz': None if v_hedef is None else round(float(v_hedef), 2),
+                 'ayar_hiz': float(P['target_speed']), 'serit_agirlik_ayar': float(P['serit_agirlik']),
+                 'serit_agirlik': None if w is None else round(w, 2), 'serit_yas': round(float(yas), 2),
+                 'serit_guven': round(self.serit_guven, 2) if time.time() - self.serit_guven_t < 1.0 else None,
+                 'kumanda': self.kumanda is not None, 'hata': self.son_hata}
+            self.surus_durum_pub.publish(String(data=json.dumps(d, ensure_ascii=False)))
+        if mod != 'harici' and P['control'] != 'harici':
             self.vehicle.apply_control(ctrl)
         if P['rviz']:
             self._konum_yayinla(hiz)
@@ -634,8 +674,8 @@ class CarlaBridge(Node):
         noktalar seçilir (spectator FOV 90°, 16:9 pencere varsayımı). Her adımda yeniden çizilir."""
         P = self.P
         c = self.vehicle.get_control()           # CARLA'nın uyguladığı son kontrol (harici dahil)
-        mod = P['control'] if P['control'] in ('harici', 'kumanda') else self.mod
-        if self.kumanda is not None:
+        mod = self.mod
+        if mod == 'kumanda' and self.kumanda is not None:
             k = self.kumanda
             vites = {1: 'ILERI', 2: 'GERI'}.get(k.vites, 'BOS')
             durum = ('KUMANDA  kontak %s  vites %s' % ('ACIK' if k.kontak == 1 else 'KAPALI', vites),
@@ -644,10 +684,13 @@ class CarlaBridge(Node):
             durum = ('DUR  (panelden mod sec)', carla.Color(255, 160, 0))
         elif mod == 'klavye':
             durum = ('KLAVYE  W/S gaz-fren  A/D direksiyon  R geri  bosluk el freni', carla.Color(80, 200, 255))
-        elif mod == 'waypoint' and self.wp is not None:
+        elif mod == 'kumanda':
+            durum = ('KUMANDA bulunamadi -> fren', carla.Color(255, 160, 0))
+        elif mod in ('waypoint', 'hibrit') and self.wp is not None:
             g, gk = self.wp.gorev_durumu()
-            durum = (('WAYPOINT  rota TAMAMLANDI' if self.wp.bitti else
-                      'WAYPOINT  kalan %.0f m  -> %s %.0f m  (yanal %+.2f m)' % (
+            ad = 'ROTA' if mod == 'waypoint' else 'ROTA+SERIT'
+            durum = ((ad + '  rota TAMAMLANDI' if self.wp.bitti else
+                      ad + '  kalan %.0f m  -> %s %.0f m  (yanal %+.2f m)' % (
                           self.wp.kalan, g or 'son', gk, self.wp.yanal_hata)),
                      carla.Color(255, 220, 0) if self.wp.bitti else carla.Color(60, 255, 60))
         elif mod == 'harici':
@@ -812,16 +855,21 @@ class CarlaBridge(Node):
         self.mod_pub.publish(String(data=self.mod))
 
     def on_mod_istek(self, msg):
-        if self.P['control'] in ('harici', 'kumanda'):
-            self.get_logger().warn('control:=%s acilista secildi; mod degistirilemez' % self.P['control'])
-            return
         istek = msg.data.strip()
         mod, _, rota = istek.partition(':')
         mod = {'otonom': 'serit'}.get(mod, mod)
-        if mod not in ('dur', 'klavye', 'waypoint', 'serit'):
+        if mod not in MODLAR:
             self.get_logger().warn('bilinmeyen mod istegi: %s' % istek)
             return
-        if mod == 'waypoint':
+        self.son_hata = ''
+        if mod == 'kumanda':
+            try:
+                self._kumanda_ac()
+            except Exception as e:
+                self.son_hata = 'Oyun kumandası bulunamadı: %s' % e
+                self.get_logger().error(self.son_hata)
+                mod = 'dur'
+        if mod in ('waypoint', 'hibrit'):
             if rota and rota != self.P['rota']:
                 self.P['rota'] = rota
                 self.wp = None
@@ -829,13 +877,48 @@ class CarlaBridge(Node):
                 try:
                     self._waypoint_kur()          # rota aracin SU ANKI konumundan planlanir
                 except Exception as e:
-                    self.get_logger().error('waypoint kurulamadi: %s' % e)
+                    self.son_hata = 'Rota kurulamadı: %s' % e
+                    self.get_logger().error(self.son_hata)
                     mod = 'dur'
         self.integral = 0.0
         self.son_cmd = -1e9                       # serit modunda eski komutla kalkmasin
         self.mod = mod
         self._mod_yayinla()
         self.get_logger().info('SURUS MODU: %s' % mod.upper())
+
+    def _kumanda_ac(self):
+        if self.kumanda is not None:
+            return
+        from .beemobs_kumanda import BeemobsKumanda
+        self.kumanda = BeemobsKumanda(self.P['joy_dev'])
+        self.get_logger().info(
+            'KUMANDA modu: %s (%s). START: kontak | X/1: vites ileri | A/2: geri | B/3: el freni indir | '
+            'Y/4: el freni çek | sol çubuk: direksiyon | sağ çubuk: yukarı gaz, aşağı fren | SELECT: stop'
+            % (self.kumanda.js.ad, 'DirectInput -> XInput çevirili' if self.kumanda.js.dinput else 'XInput'))
+
+    def _serit_agirligi(self, aci_serit, yas, aci_wp):
+        """Rota + serit modunda seridin direksiyondaki payi (0..serit_agirlik)."""
+        P = self.P
+        if yas > float(P['cmd_timeout']):
+            return 0.0                                          # serit dugumu susmus
+        if time.time() - self.serit_guven_t < 1.0 and self.serit_guven < float(P['serit_guven_esik']):
+            return 0.0                                          # osm emin degil
+        if abs(aci_serit - aci_wp) > float(P['hibrit_max_fark_deg']):
+            return 0.0                                          # kavsak / yanlis serit: rotaya guven
+        return max(0.0, min(1.0, float(P['serit_agirlik'])))
+
+    def on_guven(self, msg):
+        self.serit_guven, self.serit_guven_t = float(msg.data), time.time()
+
+    def on_ayar(self, msg):
+        try:
+            d = json.loads(msg.data)
+        except ValueError:
+            return
+        for ui, ad in (('hedef_hiz', 'target_speed'), ('serit_agirlik', 'serit_agirlik')):
+            if ui in d:
+                self.P[ad] = float(d[ui])
+                self.get_logger().info('AYAR: %s = %.2f' % (ad, self.P[ad]))
 
     def on_klavye(self, msg):
         d = list(msg.data) + [0.0] * 5
@@ -853,6 +936,12 @@ class CarlaBridge(Node):
         self.get_logger().info('Arac baslangica alindi, mod DUR')
 
     def temizle(self):
+        # Ctrl-C hem 'ros2 launch'a hem bu surece gider; launch bir tane daha iletir. Ikinci sinyal
+        # asagidaki destroy()'u yarida kesip araci dunyada birakiyordu (06.12.2026) -> temizlikte yok say.
+        try:
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+        except ValueError:
+            pass
         if self.kumanda is not None:
             self.kumanda.close()
         try:
