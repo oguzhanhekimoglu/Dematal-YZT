@@ -98,6 +98,7 @@ Davranış Ağacı (Behavior Tree) → Hybrid A* / D* Lite (küresel yol) → DW
 - CARLA paketinin `pip.txt`'sini `--user` kurma: numpy/opencv'i ezip ROS 2 Humble'ı bozabilir. `~/.venvs/carla` kullan. Sunucuyu `pkill -f CarlaUE4` ile değil `sim_baslat.py --durdur` ile kapat.
 - CARLA köprüsü çalışırken CARLA'ya ikinci istemci bağlanma (sunucu donabilir, senkron modda `get_actors()` yanıltır); durumu ROS'tan oku. Betikten kapatma `timeout --foreground -s INT`. Pencereli sunucu `VK_ERROR_DEVICE_LOST` ile çöküyordu (hibrit grafik) → `sim_baslat.py` Vulkan'ı yalnız NVIDIA'ya kısıtlıyor.
 - CARLA sim saati: köprü `/clock`'u her sim adımında (20 Hz) yayınlar → EKF zamanlayıcısı da 20 Hz'e kilitlenir; sensörler de en fazla 20 Hz. `imu_bias` 100 örneği 5 s'de toplar → start beklemesi ≥ 12 s (`gps_ofset_kalibrasyon` 4 s + `gps_heading` 5 s). Uzun testte CARLA sunucusu segfault olabiliyor: koşu başına yeniden başlat.
+- CARLA sunucusu log yazmadan hemen kapanıyorsa `nvidia-smi`'ye bak: "Driver/library version mismatch" = Ubuntu NVIDIA sürücüsünü arka planda güncellemiş (04.12.2026: 580.178 → 580.196), çekirdekte eski modül var. Çözüm: **yeniden başlat**.
 - `ros2 topic` hiçbir şey göremiyor ama düğümler çalışıyorsa: `ros2 daemon stop; ros2 daemon start`.
 - Test ipucu: temizlikte `pkill -f` kullanan komutu, metninde "ros2 launch" geçen bir komutla aynı satırda çalıştırma (kendi kabuğunu öldürüyor). `tools/clean_sim.sh`'yi tek başına çağır.
 
