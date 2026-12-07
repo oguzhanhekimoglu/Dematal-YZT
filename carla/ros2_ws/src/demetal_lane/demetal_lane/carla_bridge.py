@@ -42,6 +42,7 @@ from visualization_msgs.msg import Marker, MarkerArray
 
 from .ideal_algi import engelleri_ayristir, gt_mesajlari_olustur
 from .mod_esleme import KOPRU_MODLARI, mod_coz
+from .serit_gt import serit_gt_olustur, teker_yerel_konumlari
 
 _RCL_HATALARI = tuple(e for e in (getattr(_rclpy, 'RCLError', None), InvalidHandle) if e is not None)
 
@@ -201,6 +202,9 @@ class CarlaBridge(Node):
             String, '/demetal/serit_kamera_kalib', QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.arac_olculeri_pub = self.create_publisher(
             String, '/demetal/arac_olculeri', QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self.serit_gt_pub = self.create_publisher(String, '/demetal/serit_gt', 10)
+        self._serit_gt_son_t = -1e9
+        self.teker_yerel = []
         self._gt_son_t = -1e9
         if bool(self.P['ideal_algi']):
             self.gt_isiklar_pub = self.create_publisher(Detection3DArray, '/algi/gt/isiklar', 10)
@@ -288,6 +292,7 @@ class CarlaBridge(Node):
         self._test_engeller_olustur(bpl)
         self._tick()
         self.base = self._arka_aks()
+        self.teker_yerel = teker_yerel_konumlari(self.vehicle)
         bb = self.vehicle.bounding_box
         dingil_m = float(self._dingil_mesafesi())
         uzunluk_m = 2.0 * float(bb.extent.x)
@@ -701,6 +706,9 @@ class CarlaBridge(Node):
         self.vehicle.apply_control(ctrl)
         if P['rviz']:
             self._konum_yayinla(hiz)
+        if self.sim_t - self._serit_gt_son_t >= 0.1 - 1e-6 or self.sim_t < self._serit_gt_son_t:
+            self._serit_gt_son_t = self.sim_t
+            self._serit_gt_yayinla(hiz)
         if self.gt_isiklar_pub is not None and (
             self.sim_t - self._gt_son_t >= 0.1 - 1e-6 or self.sim_t < self._gt_son_t
         ):
@@ -860,6 +868,19 @@ class CarlaBridge(Node):
         o.pose.pose.orientation.z, o.pose.pose.orientation.w = q[2], q[3]
         o.twist.twist.linear.x = -hiz if self.vehicle.get_control().reverse else hiz
         self.odom_pub.publish(o)
+
+    def _serit_gt_yayinla(self, hiz):
+        """10 Hz'de 4 tekerin serit cizgilerine gore GT durumunu (/demetal/serit_gt) yayinlar."""
+        try:
+            zaman_s = self.sim_saat_s if self.P['sim_saati'] else self.sim_t
+            d = serit_gt_olustur(
+                self.map, self.vehicle, self.teker_yerel, zaman_s, hiz, carla.Location
+            )
+            self.serit_gt_pub.publish(String(data=json.dumps(d, ensure_ascii=False)))
+        except _RCL_HATALARI:
+            return
+        except Exception as exc:
+            self.get_logger().warn('serit_gt yayin hatasi: %s' % exc, throttle_duration_sec=5.0)
 
     def _ideal_algi_yayinla(self):
         """CARLA dunyasindan 50 m icindeki ideal algi (vision_msgs/Detection3DArray, base_link) yayinlar."""

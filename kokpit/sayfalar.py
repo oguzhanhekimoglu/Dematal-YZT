@@ -1698,7 +1698,7 @@ class CanliSerit(QtWidgets.QFrame):
         T.golge(self)
         l = QtWidgets.QHBoxLayout(self)
         l.setContentsMargins(18, 12, 18, 12)
-        l.setSpacing(28)
+        l.setSpacing(22)
         self.alan = {}
         self._kolonlar = {}
         for ad, baslik, ipucu in (
@@ -1710,6 +1710,7 @@ class CanliSerit(QtWidgets.QFrame):
                 ('aci', 'DİREKSİYON', 'İstenen teker açısı (REP-103: + sola, − sağa).'),
                 ('guven', 'ŞERİT GÜVENİ', 'Şerit algoritmasının emin olma puanı (0–1). Rota + Şerit modunda '
                                          'eşiğin altına düşerse şerit dikkate alınmaz.'),
+                ('serit_ihlal', 'ŞERİT İHLALİ', 'GT şerit ihlali sayısı (/degerlendirme/serit_ihlal, yalnız CARLA sim).'),
                 ('rota', 'ROTA (kalan_m)', 'Rotanın bitmesine kalan yol ve rotadan yana sapma.')):
             w = QtWidgets.QWidget()
             k_ = QtWidgets.QVBoxLayout(w)
@@ -1733,6 +1734,7 @@ class CanliSerit(QtWidgets.QFrame):
         self._kolonlar['guven'].setEnabled(not gz)
         self._kolonlar['guven'].setToolTip(
             "şerit algısı yalnız CARLA'da: osm CARLA haritası, YOLO CARLA görüntüsüyle eğitildi" if gz else '')
+        self._kolonlar['serit_ihlal'].setVisible(not gz)
         for ad in ('hedef_hiz', 'aci', 'rota', 'kaynak'):
             self._kolonlar[ad].setEnabled(True)
 
@@ -1749,6 +1751,7 @@ class CanliSerit(QtWidgets.QFrame):
             d = dict(v.surus) if v.taze('surus') else {}
             kd = dict(v.kontrol) if v.taze('kontrol') else {}
             sd = dict(v.serit_durum) if v.taze('serit_durum') else {}
+            si = dict(v.serit_ihlal) if (v.taze('serit_ihlal', sn=5.0) or v.serit_ihlal) else {}
             hiz = v.gz_hiz if gz else v.hiz
             g_gz = v.gz_gt[-1] if v.gz_gt else None
         mod = self.k.aktif_surus_modu()
@@ -1792,11 +1795,22 @@ class CanliSerit(QtWidgets.QFrame):
         if gz:
             A['guven'].setText('—')
             A['guven'].setStyleSheet('font-size: 13pt; font-weight: 600; color: %s;' % T.R['soluk'])
+            A['serit_ihlal'].setText('—')
+            A['serit_ihlal'].setStyleSheet('font-size: 13pt; font-weight: 600; color: %s;' % T.R['soluk'])
         else:
             g = kd.get('serit_guven') if kd.get('serit_guven') is not None else sd.get('guven')
             A['guven'].setText('—' if g is None else '%.2f' % g)
             A['guven'].setStyleSheet('font-size: 13pt; font-weight: 600; color: %s;' % (
                 T.R['yazi'] if g is None else T.R['yesil'] if g >= 0.4 else T.R['turuncu']))
+            if si and 'sayi' in si:
+                ihlal_sayi = int(si.get('sayi', 0))
+                ihlal_aktif = bool(si.get('aktif', False))
+                A['serit_ihlal'].setText('%d (AKTİF)' % ihlal_sayi if ihlal_aktif else '%d' % ihlal_sayi)
+                A['serit_ihlal'].setStyleSheet('font-size: 13pt; font-weight: 600; color: %s;' % (
+                    T.R['kirmizi'] if (ihlal_aktif or ihlal_sayi > 0) else T.R['yesil']))
+            else:
+                A['serit_ihlal'].setText('—')
+                A['serit_ihlal'].setStyleSheet('font-size: 13pt; font-weight: 600; color: %s;' % T.R['soluk'])
 
 
 # ====================================================================== 3. Konum & VSLAM

@@ -15,6 +15,8 @@ from launch_ros.actions import Node
 
 
 def _varsayilan_geojson(sim):
+    if sim == 'arac':
+        return ''
     if sim == 'gazebo':
         try:
             return os.path.join(
@@ -36,8 +38,8 @@ def _varsayilan_geojson(sim):
 
 def _dugum_olustur(context):
     sim = LaunchConfiguration('sim').perform(context).strip().lower()
-    if sim not in ('carla', 'gazebo'):
-        raise RuntimeError(f"Gecersiz sim argumani: {sim!r} (beklenen: carla | gazebo)")
+    if sim not in ('carla', 'gazebo', 'arac'):
+        raise RuntimeError(f"Gecersiz sim argumani: {sim!r} (beklenen: carla | gazebo | arac)")
 
     geojson = LaunchConfiguration('geojson').perform(context).strip()
     if geojson in ('', 'auto'):
@@ -45,7 +47,7 @@ def _dugum_olustur(context):
 
     on_uc_str = LaunchConfiguration('on_uc_ofset_m').perform(context).strip()
     if on_uc_str in ('', 'auto'):
-        on_uc = '2.082' if sim == 'gazebo' else 'auto'
+        on_uc = '2.082' if sim == 'gazebo' else ('1.50' if sim == 'arac' else 'auto')
     else:
         on_uc = str(float(on_uc_str))
 
@@ -111,7 +113,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'sim',
             default_value='carla',
-            description='Simulator secimi: carla | gazebo (on_uc_ofset_m ve varsayilan geojson secer)',
+            description='Simulator/platform secimi: carla | gazebo | arac (on_uc_ofset_m ve varsayilan geojson secer)',
         ),
         DeclareLaunchArgument(
             'geojson',

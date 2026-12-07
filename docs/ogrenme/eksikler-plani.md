@@ -51,26 +51,31 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 ## H. Yarışma bütünlüğü (karar/planlama/kontrol çevresi)
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
 |---|---|---|---|---|---|
-| H1 | Şerit ihlali ölçümü | Şartname: iki teker şerit dışına çıkarsa her 10 s'de −50; ihlalsiz +50. Simde ölçen araç (tekerlerin şerit çizgisine göre konumu, CARLA GT) | İhlal sayma kuralını kendi cümlenle yaz | Tam turda ihlal sayısı raporlanıyor, 0 | ○ |
-| H2 | Yarışma kaydı | Şartname: itirazda hız, konum, sensör kaydı istenebilir. Otonom sürüşte otomatik rosbag (konum, hız, komut, karar, algı) | Hangi topic'ler kaydedilmeli? | Her koşuda kayıt dosyası oluşuyor | ○ |
+| H1 | Şerit ihlali ölçümü | Şartname: iki teker şerit dışına çıkarsa her 10 s'de −50; ihlalsiz +50. Simde ölçen araç (tekerlerin şerit çizgisine göre konumu, CARLA GT) | İhlal sayma kuralını kendi cümlenle yaz | Tam turda ihlal sayısı raporlanıyor, 0 | ● |
+| H2 | Yarışma kaydı | Şartname: itirazda hız, konum, sensör kaydı istenebilir. Otonom sürüşte otomatik rosbag (konum, hız, komut, karar, algı) | Hangi topic'ler kaydedilmeli? | Her koşuda kayıt dosyası oluşuyor | ● |
 | H3 | Tünel (+200, isteğe bağlı) | Tünelde GPS yok → lokalizasyon teker+IMU(+VO) ile; planlayıcı tüneli içeren rotayı seçebilsin | Tünelde ne kadar kayarız? (F1 ile) | Simde tünelden geçip GPS dönünce düzeliyor | ○ |
-| H4 | Tek komutla yarışma yığını | Lokalizasyon + planlama + karar + kontrol + kayıt tek launch (sim ve gerçek araç için) | | `ros2 launch ... yarisma.launch.py sim:=carla` tam tur | ○ |
+| H4 | Tek komutla yarışma yığını | Lokalizasyon + planlama + karar + kontrol + kayıt tek launch (sim ve gerçek araç için) | | `ros2 launch ... yarisma.launch.py sim:=carla` tam tur | ● |
 
 ## E. Gerçek algı (CARLA'da)
+> **07.12 karar (kullanıcı):** takım arkadaşlarını bekleme; algı, VSLAM, lokalizasyon dahil her şeyi biz birlikte yaparız. Yalnız
+> donanım bilgisi (CAN biçimi, ölçüler) dışarıdan gelir; o da varsayımla, parametreli yazılır.
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
 |---|---|---|---|---|---|
 | E1 | Işık + levha tespiti | Kameradan tespit (YOLO vb.) → `vision_msgs`; mesafe (stereo/derinlik) | Sınıf listesini şartnameden çıkar | Tam turda ışık/levhalar gerçek algıyla çalışıyor | ○ |
 | E2 | Stereo engel tespiti | Derinlikten engel konumu → `/algi/engeller` | | C3 sahte algı yerine gerçek algıyla geçiyor | ○ |
+| E3 | Şerit algısı sağlamlaştırma | Mevcut osm/YOLO şerit düğümü → `/serit/durum`; yalnız Şerit modunda başlangıçta bariyere girme sorunu, kavşakta güven | | Yalnız Şerit modu 3 turda bariyersiz | ○ |
+| E4 | Sürülebilir alan (Senaryo 4) | Kameradan sürülebilir alan → `nav_msgs/OccupancyGrid` (`base_link`); yerel planlayıcı bunu da engel sayar | Girdi biçimini birlikte seç | Şeritsiz alanda alan sınırında kalıyor | ○ |
 
 ## F. Lokalizasyon
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
 |---|---|---|---|---|---|
+| F0 | Lokalizasyon & global path (Azra–Enes kısmı) bizde | EKF + GPS + GEOJSON → `map` ve graf planlayıcı zaten bizde; RTK'sız sonuçları yorumla, GPS kesintisi testi (`gps_schedule`) | Kalibrasyonla hata tahmini | Kesinti testi ölçüldü | ◐ |
 | F1 | VSLAM → EKF | RTAB-Map görsel odometri hızını EKF'e; başlangıçta GPS, sonra GPS'siz (Senaryo 3) | Kayma tahmini (m / 100 m) | GPS kesilince kayma ölçüldü | ○ |
 
 ## G. Gerçek araç
 | # | Adım | Ne yapılacak | Bekleyen bilgi | Durum |
 |---|---|---|---|---|
-| G1 | Araç adaptörü | `/arac/komut` → VESC (hız) + STM32 (direksiyon, fren), 0,5 s bekçi | CAN mesaj biçimi (Faruk), direksiyon geri bildirimi (Levent), tam direksiyon açısı | ○ |
+| G1 | Araç adaptörü | `/arac/komut` → VESC (hız) + STM32 (direksiyon, fren), 0,5 s bekçi. **Bilgi gelmeden varsayılan CAN biçimiyle, parametreli yaz** (sim'de sahte CAN ile test) | CAN mesaj biçimi, direksiyon geri bildirimi, tam direksiyon açısı (gelince parametre değişir) | ○ |
 | G2 | Gerçek ölçümler | IMU sapması, teker yarıçapı, GPS gecikmesi ve τ | Araç | ○ |
 
 ## Şartnameden çıkan cevaplar (07.12)
@@ -79,6 +84,7 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 - Dereceye girmek için en az 2 turda **ihlalsiz** park bölgesine giriş şart.
 
 ## Günlük
+- 07.12 gece: D18. H1 şerit ihlali ölçer (köprü `/demetal/serit_gt` 10 Hz → `serit_ihlal_olcer` → `/degerlendirme/serit_ihlal`, kokpitte gösterge), H2 otomatik rosbag (`~/Desktop/Dematal-YZT-arsiv/kayitlar/`, ~29 MB/tur), H4 `ros2 launch mergen_davranis yarisma.launch.py sim:=carla` + `tools/carla/tam_tur_testi.sh`. Tam tur (1. park yerinde bariyer): gorev_1 +70, gorev_2 +70, park 3. yer 4/4, takılma 0, **şerit ihlali 0**. Kayıttan bulunan iki ölçer hatası: (1) gebze yolları kısa parçalara bölünmüş, duran aracın 4 tekeri 4 road_id'ye düşüyordu → kimlik yerine aracın kendi şeridine geometrik yanal uzaklık; (2) waypoint yönü bazı parçalarda ters → "karşı şerit" kuralı kaldırıldı (bilinen sınır: karşı şeritte uzun sürüş tek ihlal). Park manevrası muaf. Kayıt oynatarak ölçeri CARLA açmadan yeniden denedik. **Açık:** gerçek bir şerit dışı çıkışla canlı pozitif deneme yapılmadı (birim testleri var); gorev_2 yanal 1,6–1,8 m, bizim 1,75 m yanal sınırı sınırda (şartname yalnız ileri-geri).
 - 07.12 gece: D17 park. CARLA haritasında otopark yok; ölçüm (ground_projection, 25 cm adım): park_giris'ten ~16 m sonra yol bitiyor, iki şerit genişliğinde (~5,7 m) düz yol sonu; şeridin sağındaki asfalt 1 m bariyerin ötesinde. 3 yer yol sonunda yan yana (1,85 × 3,6 m; araç 1,22 × 2,08). 1. yerde bariyer, 2. park_yasak → araç 3. yeri seçti, **GT ile 4/4 teker içeride** (yan 0,18 m), park girişinden ~12 s. Bulunanlar: test engeli kaldırıma spawn olmuyordu (köprü yükseltip deniyor); yetim test düğümleri (eski planlayıcının kalıcı /plan'ı yeni koşuyu bozdu); virajda 2,8 m/s bordüre çarpma → yanal ivme 1,5 → 1,0; takılma eşiği 0,05 → 0,15 m/s (sürtünen araç 27 s geç yakalanıyordu). A4 canlıda tetiklendi (kurtarma denendi).
 - 07.12 gece: D16 (C1–C3 rota kaydırma yerel planlayıcı, A4 takılma). CARLA: rotaya park etmiş araç → 18 m önce soldan sakındı, en küçük boşluk **0,78 m** (sürtme yok), şeride döndü, tam tur (iki durak +70, gerçek CARLA ışığında dur-kalk, park). Bulunan: yerel_planlayici.py çalıştırma izni yoktu (launch çöktü); yerel planlayıcı ideal algıyı dinlemiyordu → `algi_kaynagi` kontrole de eklendi. A4 birim testli, simde denenmedi. 42 ağaç + 64 pytest.
 - 07.12 gece: D15 (B2–B5, C2b, CARLA ideal algı). CARLA: ideal algıyla gerçek ışıklar ağaca geliyor; gorev_2 yeni tolerans kuralıyla geçti (ileri 0,02 / yanal 1,64 → +70); sahte sabit kırmızı ışıkta ön uç ışığa **1,50 m**'de durdu (0–5 m ✅), yeşilde **0,77 s**'de kalktı (≤ 5 s ✅). 37 ağaç + 55 pytest.

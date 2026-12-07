@@ -264,6 +264,10 @@ ros2 run mergen_davranis sahte_algi.py yaya true 4.5 --ros-args -p use_sim_time:
 
 # CARLA ideal algi (/algi/gt/*) ile calistirma:
 ros2 launch mergen_davranis davranis_agaci.launch.py sim:=carla algi_kaynagi:=gt
+
+# Tek komutla tam yarisma yigini (lokalizasyon + planlama + kontrol + agac + H1 olcer + H2 rosbag2):
+ros2 launch mergen_davranis yarisma.launch.py sim:=carla algi_kaynagi:=gt
+ros2 launch mergen_davranis yarisma.launch.py --show-args
 ```
 
 ### 3. Kararı canlı izleme

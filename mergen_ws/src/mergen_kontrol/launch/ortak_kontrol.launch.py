@@ -1,20 +1,23 @@
-"""Ortak planlama, yol takip ve adaptor baslaticisi (CARLA veya Gazebo).
+"""Ortak planlama, yol takip ve adaptor baslaticisi (CARLA, Gazebo veya gercek arac).
 
 Ornekler:
   ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=carla
   ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=carla geojson:=/yol/rota.geojson
   ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=gazebo
+  ros2 launch mergen_kontrol ortak_kontrol.launch.py sim:=arac geojson:=/yol/rota.geojson use_sim_time:=false
 """
 import os
 
 from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, LogInfo, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
 def _varsayilan_geojson(sim: str) -> str:
+    if sim == 'arac':
+        return ''
     if sim == 'gazebo':
         try:
             return os.path.join(
@@ -62,8 +65,8 @@ def _varsayilan_park_alani(sim: str) -> str:
 
 def _dugum_olustur(context):
     sim = LaunchConfiguration('sim').perform(context).strip().lower()
-    if sim not in ('carla', 'gazebo'):
-        raise RuntimeError(f"Gecersiz sim argumani: {sim!r} (beklenen: carla | gazebo)")
+    if sim not in ('carla', 'gazebo', 'arac'):
+        raise RuntimeError(f"Gecersiz sim argumani: {sim!r} (beklenen: carla | gazebo | arac)")
 
     use_sim_time = LaunchConfiguration('use_sim_time').perform(context).lower() in ('true', '1')
     konum_topic = LaunchConfiguration('konum_topic').perform(context).strip()
@@ -72,7 +75,7 @@ def _dugum_olustur(context):
 
     dingil_ham = LaunchConfiguration('dingil_m').perform(context).strip()
     if dingil_ham in ('', 'auto'):
-        dingil_param = 'auto' if sim == 'carla' else 1.60
+        dingil_param = 'auto' if sim == 'carla' else (1.15 if sim == 'arac' else 1.60)
     else:
         dingil_param = float(dingil_ham)
 
@@ -159,6 +162,13 @@ def _dugum_olustur(context):
             )
         )
 
+    if sim == 'arac':
+        dugumler.append(
+            LogInfo(
+                msg='UYARI: [sim:=arac] Gercek arac adaptoru (G1: VESC+STM32) harici calismalidir; /arac/komut yayinlanacak.'
+            )
+        )
+
     dugumler.append(
         Node(
             package='mergen_kontrol',
@@ -187,7 +197,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'sim',
             default_value='carla',
-            description='Simulator secimi: carla | gazebo',
+            description='Simulator/platform secimi: carla | gazebo | arac',
         ),
         DeclareLaunchArgument(
             'use_sim_time',

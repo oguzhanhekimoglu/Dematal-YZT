@@ -56,6 +56,25 @@ Ayarlar `~/.config/demetal_kokpit.json`'da kalır (son senaryo dahil).
 6. Araç rotadaki bir **durak** noktasına (±1 m) vardığında **Görev** dalında **17 s** yolcu bekleme (`DurakGorevi > YolcuBekle`) yapıp sonraki göreve geçmesini izle.
 7. İşin bitince **Hepsini temizle** ile sahte algıyı sıfırla.
 
+## Elle tek komutla başlatma (kokpitsiz)
+Kokpit kendi modüllerini tek tek yönetir. Kokpit olmadan tüm yarışma yığınını (lokalizasyon + `geojson_goals` + `planlayici` + `yerel_planlayici` + `yol_takip` + `davranis_agaci` + şerit ihlal ölçer + rosbag2 kaydı) tek launch dosyasıyla başlatmak için `mergen_davranis/launch/yarisma.launch.py` kullanılır. Bu launch CARLA sunucusunu ve köprüsünü **başlatmaz**; CARLA'da iki komut yeterlidir:
+
+```bash
+# Terminal 1: CARLA sunucusu + köprü (ideal algı ve isteğe bağlı engeller köprüye verilir)
+~/.venvs/carla/bin/python carla/sim/sim_baslat.py --ekransiz
+./carla/calistir.sh control:=dur lane:=false sensors:=bee1 publish_tf:=false gnss_sigma:=0.0 gnss_hz:=10.0 ideal_algi:=true
+
+# Terminal 2: Tüm yarışma yığını (otomatik rosbag2 kaydı + H1 şerit ihlal ölçer dahil)
+source /opt/ros/humble/setup.bash && source mergen_ws/install/setup.bash
+ros2 launch mergen_davranis yarisma.launch.py sim:=carla algi_kaynagi:=gt
+```
+
+- **Gazebo:** `cart_sim` açıkken `ros2 launch mergen_davranis yarisma.launch.py sim:=gazebo`
+- **Gerçek araç (yer tutucu + uyarı):** `ros2 launch mergen_davranis yarisma.launch.py sim:=arac geojson:=/yol/rota.geojson`
+- **Kayıt:** `kayit:=true` (varsayılan) ile `~/Desktop/Dematal-YZT-arsiv/kayitlar/yarisma_<tarih>/` altına sıkıştırmasız `sqlite3` rosbag2 kaydı alınır; kamera görüntüleri varsayılan kapalıdır (`kayit_kamera:=true` ile yalnız sıkıştırılmış ön kamera eklenir).
+- **Tam otomatik ekransız test:** `./tools/carla/tam_tur_testi.sh` (sunucu + köprü + `yarisma.launch.py` + özet rapor).
+- Tüm seçenekler için: `ros2 launch mergen_davranis yarisma.launch.py --show-args`
+
 ## Gazebo modu
 ### Neler yapılabilir?
 - **Simülatör ve araç (`cart_sim.launch.py`):** `senaryo2.world` veya `flat.world` (`x=0, y=0, z=0.3, yaw=0`), GUI, RViz (`cart.rviz`, gömülü veya ayrı).

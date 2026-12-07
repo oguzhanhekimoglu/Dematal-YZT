@@ -120,6 +120,7 @@ class Veri:
         self.surus = {}                     # kopru /demetal/surus_durum
         self.kontrol = {}                   # yol_takip /kontrol/durum
         self.serit_durum = {}               # /serit/durum
+        self.serit_ihlal = {}               # /degerlendirme/serit_ihlal (H1)
         self.kumanda_mesaj = ''
         self.serit_jpg = None
         self.sol = deque(maxlen=12)         # (damga, gri goruntu)
@@ -233,6 +234,7 @@ class KokpitDugumu(Node):
         S(Path, '/plan', self.on_plan, kalici)
         S(String, '/kontrol/durum', self.on_kontrol_durum, 10)
         S(String, '/serit/durum', self.on_serit_durum, 10)
+        S(String, '/degerlendirme/serit_ihlal', self.on_serit_ihlal, kalici)
         S(CompressedImage, '/demetal/serit/goruntu', self.on_serit, hizli)
         S(Float32, '/line', lambda m: self._isaret('serit_komut'), 10)
         S(Image, '/zed2/zed_node/left/image_rect_gray', lambda m: self.on_sol(m, 'carla'), hizli)
@@ -513,6 +515,17 @@ class KokpitDugumu(Node):
         with self.v.lock:
             self.v.serit_durum = d
             self._isaret('serit_durum')
+
+    def on_serit_ihlal(self, m):
+        try:
+            d = json.loads(m.data)
+        except ValueError:
+            return
+        if not isinstance(d, dict):
+            return
+        with self.v.lock:
+            self.v.serit_ihlal = d
+            self._isaret('serit_ihlal')
 
     def on_serit(self, m):
         with self.v.lock:

@@ -23,9 +23,15 @@ install(PROGRAMS
   scripts/carla_adaptor.py
   scripts/gps_ofset_kalibrasyon.py
   scripts/stereo_info_fix.py
+  scripts/serit_ihlal_olcer.py
   DESTINATION lib/${PROJECT_NAME})
 # geo_utils.py: scriptlerin ortak modulu (calistirilabilir degil, yanlarina kurulur)
 install(FILES scripts/geo_utils.py DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY config launch rviz DESTINATION share/${PROJECT_NAME})
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(test_serit_ihlal_olcer test/test_serit_ihlal_olcer.py)
+endif()
 
 ament_package()
