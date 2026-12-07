@@ -829,6 +829,7 @@ class SurusSayfasi(Sayfa):
                 ('gorev', 'Görev'),
                 ('mesafe', 'Sıradaki hedef'),
                 ('son_gorev', 'Son duruş'),
+                ('park', 'Park durumu'),
                 ('algi', 'Algı özeti'))):
             bl = T.etiket(baslik, 'aciklama')
             dl = T.etiket('—', 'deger', sar=True)
@@ -1353,6 +1354,12 @@ class SurusSayfasi(Sayfa):
         if 'Levhalar' in y or any(k in y for k in ('DurLevhasi', 'Girilmez', 'YayaGecidi', 'HizSiniri', 'DurakLevhasi')) \
                 or n in ('dur_levhasi', 'dur_levhasi_bekleme', 'girilmez_levhasi'):
             return 'Levha', T.R['sari'], T.R['sari_acik']
+        if n in ('park_zaman_asimi', 'park_uygun_degil'):
+            return 'Park', T.R['kirmizi'], T.R['kirmizi_acik']
+        if n in ('park_alan_dolu', 'park_eksik'):
+            return 'Park', T.R['turuncu'], T.R['turuncu_acik']
+        if 'Park' in y or n.startswith('park_'):
+            return 'Park', T.R['yesil'], T.R['yesil_acik']
         return 'Görev', T.R['yesil'], T.R['yesil_acik']
 
     def _karar_tazele(self, gz):
@@ -1453,6 +1460,23 @@ class SurusSayfasi(Sayfa):
         else:
             self.karar_alan['son_gorev'].setText('—')
 
+        p_durum = d.get('park_durum') or kt.get('park_durum') or 'bekliyor'
+        p_yer = d.get('park_yeri', kt.get('park_yeri'))
+        p_sonuc = d.get('park_sonucu') or kt.get('park_sonucu')
+        p_puan = d.get('park_puan')
+        p_teker = d.get('park_icerde_teker')
+        p_kalan = d.get('park_kalan_sure_s')
+        p_parca = []
+        if p_yer is not None:
+            p_parca.append('yer #%s' % p_yer)
+        p_parca.append(str(p_durum))
+        if p_sonuc:
+            p_parca.append('(%s/4 teker, %+d p)' % (p_teker if p_teker is not None else '?',
+                                                     p_puan if p_puan is not None else 0))
+        elif isinstance(p_kalan, (int, float)):
+            p_parca.append('kalan %.0f s' % p_kalan)
+        self.karar_alan['park'].setText(' · '.join(p_parca))
+
         isik = kt.get('isik') or 'yok'
         im = kt.get('isik_mesafe_m')
         isik_yazi = '%s (%.1f m)' % (isik, im) if isik != 'yok' and isinstance(im, (int, float)) else isik
@@ -1477,6 +1501,16 @@ class SurusSayfasi(Sayfa):
             if k_ad == 'son_gorev' and isinstance(d.get('son_gorev_sonucu'), dict):
                 renk_s = T.R['yesil'] if d['son_gorev_sonucu'].get('tolerans_icinde') else T.R['turuncu']
                 a.setStyleSheet('font-weight: 600; color: %s;' % renk_s)
+            elif k_ad == 'park':
+                if p_durum in ('tam',):
+                    renk_p = T.R['yesil']
+                elif p_durum in ('park_zaman_asimi', 'uygun_degil'):
+                    renk_p = T.R['kirmizi']
+                elif p_durum in ('alan_dolu', 'eksik', 'duzeltme'):
+                    renk_p = T.R['turuncu']
+                else:
+                    renk_p = T.R['yazi']
+                a.setStyleSheet('font-weight: 600; color: %s;' % renk_p)
             else:
                 a.setStyleSheet('font-weight: 600; color: %s;' % T.R['yazi'])
 

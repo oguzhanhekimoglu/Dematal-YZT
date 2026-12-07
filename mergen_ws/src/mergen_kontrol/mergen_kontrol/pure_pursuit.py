@@ -149,7 +149,7 @@ class PurePursuitKontrolcu:
             'bitti': bool(self.bitti),
         }
 
-    def adim(self, x: float, y: float, yaw_rad: float, hiz: float, hedef_hiz_ust=None):
+    def adim(self, x: float, y: float, yaw_rad: float, hiz: float, hedef_hiz_ust=None, lookahead_ust=None):
         """Arka aks konumu (x, y), yaw (rad, + sol), hiz (m/s) ->
         (direksiyon acisi rad + = sol, hedef hiz m/s, durum dict).
         """
@@ -174,6 +174,8 @@ class PurePursuitKontrolcu:
             return 0.0, 0.0, self._durum(0.0, 0.0)
 
         Ld = self.wp_lookahead_min + self.wp_lookahead_k * float(hiz)
+        if lookahead_ust is not None:
+            Ld = max(1.2, min(Ld, float(lookahead_ust)))
         j = int(np.searchsorted(self.s, self.s[self.i] + Ld))
         if j >= len(self.xy):
             j = len(self.xy) - 1
@@ -232,6 +234,18 @@ def pose_donustur(
     nqz = tqw * qz + tqx * qy - tqy * qx + tqz * qw
     nqw = tqw * qw - tqx * qx - tqy * qy - tqz * qz
     return nx, ny, quat_to_yaw(nqx, nqy, nqz, nqw)
+
+
+def geri_hizalama_acisi(yaw_rad: float, hedef_yaw_rad: float, kazanc: float = 1.5, max_steer_rad: float = 0.436) -> float:
+    """Geri viteste hedef yone hizalanmak icin Ackermann on teker acisi (rad, + = sol).
+
+    v < 0 iken yaw_dot = (v/L)*tan(delta) -> yaw'i artirmak (hedef_yaw > yaw) icin delta < 0 gerekir.
+    """
+    hata = math.atan2(math.sin(float(hedef_yaw_rad) - float(yaw_rad)),
+                      math.cos(float(hedef_yaw_rad) - float(yaw_rad)))
+    delta = -float(kazanc) * hata
+    sinir = abs(float(max_steer_rad))
+    return max(-sinir, min(sinir, delta))
 
 
 def plan_yok_komutu(

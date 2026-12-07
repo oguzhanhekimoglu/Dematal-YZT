@@ -105,6 +105,17 @@ CARLA sunucusu **açıkken** ve köprü (`carla_bridge`) **kapalıyken** bir kez
 
 ---
 
+## Park Alanı Tanımı ve Park Planlaması (D1–D3)
+
+### Şartname Park Kuralı (2026 Şartnamesi, s. 28)
+Araç, GEOJSON'daki `park_giris` noktası üzerindeki şeritten geçtiğinde **+20 puan** alır ve bu noktaya eriştikten sonra en fazla **3 dakika** içinde kurallara uygun park etmek zorundadır (3 dakika aşılırsa park görevi geçersiz sayılır). En az 3 araç kapasiteli park alanında bazı yerlerde önceden konumlandırılmış araçlar, engeller veya park yasağı tabelaları bulunabilir; üzerinde park yasak tabelası veya herhangi bir engel/obje bulunan yere park etmek **uygun olmayan yere park (−20 puan)** sayılır. Doğru park etmiş aracın tekerlekleri park yerini sınırlayan şerit çizgilerine dokunmaz veya taşmaz (**+80 puan**); sağ veya sol iki tekerleğin şerit dışında kalması **eksik park (+20 puan)** kabul edilir.
+
+### Gebze Haritası ve Gerçek Yarışmada Park Alanı Tanımı
+- **Simülasyon (`gebze_park_alani.json`):** `gebze.xodr` yol ağında yerleşik park cebi bulunmadığından `araclar/park_alani_uret.py`, `gebze_yol_grafi.json` üzerindeki `park_giris` noktasının ilerisindeki sürüş şeridi yönü ve `lane_width` (`3.0 m`) değerlerinden şeridin sağ yarısı + banketi kapsayacak şekilde art arda 3 paralel park yeri (`2.4 m x 6.5 m`, 2. yer `park_yasak`) ENU koordinatlarıyla `haritalar/gebze_park_alani.json` dosyasına üretir. `planlayici.py` bu yerleri `/fromLL` tabanlı `MapDonusumu` ile `map` çerçevesine çevirip `/planlama/park_alani` konusunda yayınlar; `/planlama/park_plani` (topic/servis) istendiğinde smoothstep yanal kaydırma + hizalanma yolunu (`arka aks yerin içinde, ön uç ön kenara 0.4 m pay`) yerel planlayıcının ayak izi SAT çarpışma kontrolünden geçirerek `/plan` üzerine yazar.
+- **Gerçek Yarışma Alanında Tanımlama:** Yarışma günü jüri tarafından paylaşılan park alanı köşe/merkez koordinatları (veya şerit çizgilerinin RTK/total station/şerit metre ile sahada `park_giris` referansına göre ölçülen ENU ofsetleri) doğrudan aynı JSON şemasına (`cerceve: "enu"`, `datum`, `yerler`: `merkez`, `yaw_deg`, `genislik_m`, `uzunluk_m`, `koseler`, `levha`) girilir. Levha ve doluluk bilgileri sabit ön-tanımlı yazılmak yerine çalışma anında kamera/algı katmanından (`/algi/levhalar`, `/algi/engeller`) canlı güncellenir; şerit çizgisi algısı eklendiğinde dikdörtgen sınırları kamera tespitiyle ince hizalanabilir.
+
+---
+
 ## Derleme ve Test
 
 ```bash

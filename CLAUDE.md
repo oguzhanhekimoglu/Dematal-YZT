@@ -112,6 +112,7 @@ Davranış Ağacı (Behavior Tree) → Hybrid A* / D* Lite (küresel yol) → DW
 - agy'nin Python değişikliklerinden sonra `python3 -m pyflakes` çalıştır (`py_compile` silinmiş import'u yakalamaz; 06.12 köprü `ColorRGBA` ile çöktü).
 - ROS parametre tipi: köprüye `gnss_sigma:=0` değil `0.0` (tamsayı/ondalık uyuşmazlığı düğümü öldürür).
 - CARLA sunucusu log yazmadan hemen kapanıyorsa `nvidia-smi`'ye bak: "Driver/library version mismatch" = Ubuntu NVIDIA sürücüsünü arka planda güncellemiş (04.12.2026: 580.178 → 580.196), çekirdekte eski modül var. Çözüm: **yeniden başlat**.
+- **Testte `timeout ros2 run ...` yalnız `ros2` sarmalayıcısını öldürür, Python düğümü YETİM kalır** (07.12: 16 `geojson_goals` + eski `planlayici` birikti; eski planlayıcının kalıcı `/plan`'ı yeni koşuyu bozdu). Test sonunda düğümleri PID ile kapat (`ps -eo pid,args | awk`), `pkill -f` desenini komut satırına yazma.
 - `ros2 topic` hiçbir şey göremiyor ama düğümler çalışıyorsa: `ros2 daemon stop; ros2 daemon start`.
 - Test ipucu: temizlikte `pkill -f` kullanan komutu, metninde "ros2 launch" geçen bir komutla aynı satırda çalıştırma (kendi kabuğunu öldürüyor). `tools/clean_sim.sh`'yi tek başına çağır.
 

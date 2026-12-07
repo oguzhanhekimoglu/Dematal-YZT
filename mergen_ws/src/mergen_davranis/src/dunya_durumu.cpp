@@ -124,7 +124,12 @@ DunyaDurumu::DunyaDurumu(rclcpp::Node* dugum, const Ayarlar& ayarlar)
       "/demetal/arac_olculeri", goals_qos,
       [this](const std_msgs::msg::String::SharedPtr msg) { onAracOlculeri(msg); });
 
+  sub_park_alani_ = dugum_->create_subscription<std_msgs::msg::String>(
+      "/planlama/park_alani", goals_qos,
+      [this](const std_msgs::msg::String::SharedPtr msg) { onParkAlani(msg); });
+
   pub_yasak_ = dugum_->create_publisher<std_msgs::msg::String>("/planlama/yasak", 10);
+  pub_park_plani_ = dugum_->create_publisher<std_msgs::msg::String>("/planlama/park_plani", 10);
   cli_yeniden_planla_ = dugum_->create_client<std_srvs::srv::Trigger>("/planlama/yeniden_planla");
 }
 
@@ -320,10 +325,12 @@ void DunyaDurumu::onPlan(const nav_msgs::msg::Path::SharedPtr msg) {
     noktalar.push_back(pn);
   }
 
+  const double t = dugum_->now().seconds();
   std::lock_guard<std::mutex> kilit(mutex_);
   plan_noktalari_ = std::move(noktalar);
   plan_hazir_ = !plan_noktalari_.empty();
   plan_surum_ += 1;
+  plan_zamani_s_ = t;
   RCLCPP_INFO(dugum_->get_logger(),
               "/plan alindi (surum=%d, %zu nokta)",
               plan_surum_, plan_noktalari_.size());
@@ -463,33 +470,40 @@ void DunyaDurumu::onSurusDurum(const std_msgs::msg::String::SharedPtr msg) {
 }
 
 void DunyaDurumu::onAracOlculeri(const std_msgs::msg::String::SharedPtr msg) {
-  double on_uc_m = 0.0;
-  if (!aracOlculeriOnUcAyristir(msg->data, on_uc_m)) {
+  AracOlculeriBilgisi olculer;
+  if (!aracOlculeriAyristir(msg->data, olculer)) {
     RCLCPP_WARN(dugum_->get_logger(),
-                "/demetal/arac_olculeri ayrıştırılamadı veya on_uc_m gecersiz: %s",
+                "/demetal/arac_olculeri ayrıştırılamadı: %s",
                 msg->data.c_str());
     return;
   }
-  double genislik_m = 0.0;
-  {
-    JsonDeger kok;
-    std::string hata;
-    if (jsonAyristir(msg->data, kok, hata) && kok.nesneMi()) {
-      genislik_m = kok.sayiAl("genislik_m", 0.0);
-    }
-  }
   std::lock_guard<std::mutex> kilit(mutex_);
   arac_olculeri_alindi_ = true;
-  arac_olculeri_on_uc_m_ = on_uc_m;
-  if (std::isfinite(genislik_m) && genislik_m > 0.2) {
-    aktif_arac_genislik_m_ = genislik_m;
-  }
+  arac_olculeri_on_uc_m_ = olculer.on_uc_m;
+  aktif_dingil_m_ = olculer.dingil_m;
+  aktif_arac_uzunluk_m_ = olculer.uzunluk_m;
+  aktif_arac_genislik_m_ = olculer.genislik_m;
+  aktif_iz_m_ = olculer.iz_m;
   if (on_uc_otomatik_) {
-    aktif_on_uc_m_ = on_uc_m;
+    aktif_on_uc_m_ = olculer.on_uc_m;
     RCLCPP_INFO(dugum_->get_logger(),
-                "/demetal/arac_olculeri alindi: on_uc_ofset_m=%.3f m kullaniliyor",
-                aktif_on_uc_m_);
+                "/demetal/arac_olculeri alindi: on_uc=%.3f m, dingil=%.3f m, iz=%.3f m",
+                aktif_on_uc_m_, aktif_dingil_m_, aktif_iz_m_);
   }
+}
+
+void DunyaDurumu::onParkAlani(const std_msgs::msg::String::SharedPtr msg) {
+  auto yerler = parkAlaniJsonAyristir(msg->data);
+  if (yerler.empty()) {
+    RCLCPP_WARN(dugum_->get_logger(), "/planlama/park_alani bos veya gecersiz");
+    return;
+  }
+  std::lock_guard<std::mutex> kilit(mutex_);
+  park_yerleri_ = std::move(yerler);
+  park_yerleri_hazir_ = true;
+  RCLCPP_INFO(dugum_->get_logger(),
+              "/planlama/park_alani alindi (%zu yer, map cercevesi)",
+              park_yerleri_.size());
 }
 
 void DunyaDurumu::karaTahtayaGeriCagrilariYaz(const BT::Blackboard::Ptr& kara_tahta) {
@@ -500,8 +514,12 @@ void DunyaDurumu::karaTahtayaGeriCagrilariYaz(const BT::Blackboard::Ptr& kara_ta
   YasakYayinlaCb yasak_cb = [this](const std::string& tur, double x, double y) {
     this->yasakYayinla(tur, x, y);
   };
+  ParkPlaniIstekCb park_cb = [this](int yer_id) {
+    this->parkPlaniIste(yer_id);
+  };
   kara_tahta->set(anahtar::YENIDEN_PLAN_ISTEK_CB, yp_cb);
   kara_tahta->set(anahtar::YASAK_YAYINLA_CB, yasak_cb);
+  kara_tahta->set(anahtar::PARK_PLANI_ISTEK_CB, park_cb);
 }
 
 bool DunyaDurumu::yenidenPlanIstegiGonder(double sim_zaman_s) {
@@ -565,6 +583,17 @@ void DunyaDurumu::yasakYayinla(const std::string& tur, double x, double y) {
   pub_yasak_->publish(msg);
   RCLCPP_INFO(dugum_->get_logger(),
               "/planlama/yasak yayinlandi: %s", msg.data.c_str());
+}
+
+void DunyaDurumu::parkPlaniIste(int yer_id) {
+  if (!pub_park_plani_) return;
+  std::ostringstream oss;
+  oss << "{\"yer_id\":" << yer_id << "}";
+  std_msgs::msg::String msg;
+  msg.data = oss.str();
+  pub_park_plani_->publish(msg);
+  RCLCPP_INFO(dugum_->get_logger(),
+              "/planlama/park_plani istendi: yer_id=%d", yer_id);
 }
 
 bool DunyaDurumu::tazeMi(bool alindi, double son_zaman_s,
@@ -682,8 +711,10 @@ void DunyaDurumu::karaTahtayiGuncelle(const BT::Blackboard::Ptr& kara_tahta, dou
 
   const bool yerel_plan_taze =
       yerel_plan_hazir_ && tazeMi(true, yerel_plan_zamani_s_, ayarlar_.algi_zaman_asimi_s * 1.5, sim_zaman_s);
+  const bool kuresel_daha_yeni =
+      plan_hazir_ && (!yerel_plan_taze || plan_zamani_s_ > yerel_plan_zamani_s_ + 0.05);
   const std::vector<PlanNoktasi>& koridor_yolu =
-      yerel_plan_taze ? yerel_plan_noktalari_ : plan_noktalari_;
+      kuresel_daha_yeni ? plan_noktalari_ : yerel_plan_noktalari_;
   const double koridor_yari_m = aktif_arac_genislik_m_ * 0.5 + ayarlar_.yerel_koridor_pay_m;
 
   if (son_engeller_msg_) {
@@ -702,6 +733,65 @@ void DunyaDurumu::karaTahtayiGuncelle(const BT::Blackboard::Ptr& kara_tahta, dou
           koridor_yari_m, algi_ayar, sim_zaman_s);
     }
   }
+
+  // Park yeri secimi / carpisma denetimi icin taze engelleri map cercevesinde kutu listesine cevir
+  std::vector<EngelKutusu2D> engel_kutulari;
+  if (son_engeller_msg_) {
+    const double msg_t = mesajDamgaSaniye(son_engeller_msg_->header);
+    const double yas = sim_zaman_s - msg_t;
+    if (msg_t >= 0.0 && yas >= -0.05 && yas <= ayarlar_.algi_zaman_asimi_s) {
+      const bool map_mi = (kucukHarf(son_engeller_msg_->header.frame_id) == "map");
+      const double c_a = std::cos(aktif_odom.yaw);
+      const double s_a = std::sin(aktif_odom.yaw);
+      for (const auto& det : son_engeller_msg_->detections) {
+        double en_iyi_sc = -1.0;
+        const geometry_msgs::msg::Pose* en_iyi_poz = nullptr;
+        for (const auto& res : det.results) {
+          const double sc = res.hypothesis.score;
+          if (!std::isfinite(sc) || sc < algi_ayar.min_score || res.hypothesis.class_id.empty()) {
+            continue;
+          }
+          if (sc > en_iyi_sc) {
+            en_iyi_sc = sc;
+            en_iyi_poz = &res.pose.pose;
+          }
+        }
+        if (!en_iyi_poz) continue;
+        const auto* poz = en_iyi_poz;
+        if (std::abs(poz->position.x) < 1e-6 && std::abs(poz->position.y) < 1e-6 &&
+            std::abs(poz->position.z) < 1e-6) {
+          poz = &det.bbox.center;
+        }
+        if (!std::isfinite(poz->position.x) || !std::isfinite(poz->position.y)) continue;
+        tf2::Quaternion q_det;
+        tf2::fromMsg(poz->orientation, q_det);
+        double rr = 0.0, pp = 0.0, det_yaw = 0.0;
+        tf2::Matrix3x3(q_det).getRPY(rr, pp, det_yaw);
+
+        EngelKutusu2D ek;
+        if (map_mi) {
+          ek.x = poz->position.x;
+          ek.y = poz->position.y;
+          ek.yaw = det_yaw;
+        } else {
+          ek.x = aktif_odom.x + c_a * poz->position.x - s_a * poz->position.y;
+          ek.y = aktif_odom.y + s_a * poz->position.x + c_a * poz->position.y;
+          ek.yaw = aciSarRad(aktif_odom.yaw + det_yaw);
+        }
+        ek.sx = (det.bbox.size.x > 0.05) ? det.bbox.size.x : 0.8;
+        ek.sy = (det.bbox.size.y > 0.05) ? det.bbox.size.y : 0.8;
+        engel_kutulari.push_back(ek);
+      }
+    }
+  }
+  kara_tahta->set(anahtar::ENGEL_KUTULARI, engel_kutulari);
+  kara_tahta->set(anahtar::ARAC_ON_UC_M, aktif_on_uc_m_);
+  kara_tahta->set(anahtar::ARAC_DINGIL_M, aktif_dingil_m_);
+  kara_tahta->set(anahtar::ARAC_UZUNLUK_M, aktif_arac_uzunluk_m_);
+  kara_tahta->set(anahtar::ARAC_GENISLIK_M, aktif_arac_genislik_m_);
+  kara_tahta->set(anahtar::ARAC_IZ_M, aktif_iz_m_);
+  kara_tahta->set(anahtar::PARK_YERLERI, park_yerleri_);
+  kara_tahta->set(anahtar::PARK_YERLERI_HAZIR, park_yerleri_hazir_);
 
   const bool yerel_durum_taze =
       tazeMi(yerel_durum_alindi_, yerel_durum_zamani_s_, ayarlar_.algi_zaman_asimi_s * 1.5, sim_zaman_s);
@@ -859,6 +949,43 @@ void DunyaDurumu::takilmaGunlugeYaz(const BT::Blackboard::Ptr& kara_tahta) {
               sayac, hiz, neden.c_str(), kurtarma_yapildi ? "true" : "false");
 }
 
+void DunyaDurumu::parkDurumGunlugeYaz(const BT::Blackboard::Ptr& kara_tahta, double sim_zaman_s) {
+  if (!kara_tahta) return;
+  std::string park_durum = "bekliyor";
+  int park_yeri = -1;
+  int puan = 0;
+  int icerde = 0;
+  std::string sonuc;
+  kara_tahta->get(anahtar::PARK_DURUM, park_durum);
+  kara_tahta->get(anahtar::PARK_YERI, park_yeri);
+  kara_tahta->get(anahtar::PARK_PUAN, puan);
+  kara_tahta->get(anahtar::PARK_ICERDE_TEKER, icerde);
+  kara_tahta->get(anahtar::PARK_SONUCU, sonuc);
+
+  if (park_durum == "alan_dolu" && (sim_zaman_s - son_alan_dolu_log_s_) >= 5.0) {
+    son_alan_dolu_log_s_ = sim_zaman_s;
+    RCLCPP_WARN(dugum_->get_logger(), "Park alani dolu, bos yer bekleniyor...");
+  }
+
+  if (park_durum == son_log_park_durum_ && park_yeri == son_log_park_yeri_) {
+    return;
+  }
+  son_log_park_durum_ = park_durum;
+  son_log_park_yeri_ = park_yeri;
+
+  if (park_durum == "secildi" || park_durum == "manevra") {
+    RCLCPP_INFO(dugum_->get_logger(), "Park yeri secildi: #%d (durum=%s)", park_yeri, park_durum.c_str());
+  } else if (park_durum == "duzeltme") {
+    RCLCPP_INFO(dugum_->get_logger(), "Park hizalanma duzeltmesi baslatildi (yer=#%d)", park_yeri);
+  } else if (park_durum == "park_zaman_asimi") {
+    RCLCPP_ERROR(dugum_->get_logger(), "Park zaman asimi (>180 s)! Arac durduruldu.");
+  } else if (!sonuc.empty()) {
+    RCLCPP_INFO(dugum_->get_logger(),
+                "Park tamamlandi: yer=#%d | park_sonucu=%s | teker_icerde=%d/4 | puan=%d",
+                park_yeri, sonuc.c_str(), icerde, puan);
+  }
+}
+
 void DunyaDurumu::sonGorevGunlugeYaz(const BT::Blackboard::Ptr& kara_tahta) {
   if (!kara_tahta) return;
   int sayac = 0;
@@ -989,9 +1116,38 @@ std::string DunyaDurumu::ozetJsonOlustur(const BT::Blackboard::Ptr& kara_tahta,
   oss << ",\"yeniden_plan_sayisi\":" << tamAl(anahtar::YENIDEN_PLAN_SAYISI, 0);
   oss << ",\"yerel_durum\":\"" << jsonMetinKacis(metinAl(anahtar::YEREL_DURUM, "serbest")) << "\"";
   oss << ",\"yerel_taraf\":\"" << jsonMetinKacis(metinAl(anahtar::YEREL_TARAF, "yok")) << "\"";
+  const std::string park_durum = metinAl(anahtar::PARK_DURUM, "bekliyor");
+  const std::string park_sonucu = metinAl(anahtar::PARK_SONUCU, "");
+  const int park_yeri = tamAl(anahtar::PARK_YERI, -1);
+  const int park_puan = tamAl(anahtar::PARK_PUAN, 0);
+  const int park_icerde = tamAl(anahtar::PARK_ICERDE_TEKER, 0);
+  const double park_giris_t = sayiAl(anahtar::PARK_GIRIS_ZAMANI_S, -1.0);
+  const double park_kalan_s = (park_giris_t >= 0.0) ? std::max(0.0, 180.0 - (sim_zaman_s - park_giris_t))
+                                                    : std::numeric_limits<double>::quiet_NaN();
+  std::vector<int> park_dolu;
+  kara_tahta->get(anahtar::PARK_DOLU_YERLER, park_dolu);
+
   oss << ",\"yerel_kaydirma_m\":"; jsonSayi(oss, sayiAl(anahtar::YEREL_KAYDIRMA_M, 0.0));
   oss << ",\"takilma_sayisi\":" << tamAl(anahtar::TAKILMA_SAYISI, 0);
+  oss << ",\"park_yeri\":" << (park_yeri >= 0 ? std::to_string(park_yeri) : std::string("null"));
+  oss << ",\"park_durum\":\"" << jsonMetinKacis(park_durum) << "\"";
+  oss << ",\"park_sonucu\":" << (park_sonucu.empty() ? std::string("null")
+                                                    : ("\"" + jsonMetinKacis(park_sonucu) + "\""));
   oss << "}";
+
+  oss << ",\"park_yeri\":" << (park_yeri >= 0 ? std::to_string(park_yeri) : std::string("null"));
+  oss << ",\"park_durum\":\"" << jsonMetinKacis(park_durum) << "\"";
+  oss << ",\"park_sonucu\":" << (park_sonucu.empty() ? std::string("null")
+                                                    : ("\"" + jsonMetinKacis(park_sonucu) + "\""));
+  oss << ",\"park_puan\":" << park_puan;
+  oss << ",\"park_icerde_teker\":" << park_icerde;
+  oss << ",\"park_kalan_sure_s\":"; jsonSayi(oss, park_kalan_s);
+  oss << ",\"park_dolu_yerler\":[";
+  for (size_t i = 0; i < park_dolu.size(); ++i) {
+    if (i > 0) oss << ",";
+    oss << park_dolu[i];
+  }
+  oss << "]";
 
   oss << ",\"takilma_sayisi\":" << tamAl(anahtar::TAKILMA_SAYISI, 0);
   const int yp_sayisi = tamAl(anahtar::YENIDEN_PLAN_SAYISI, 0);

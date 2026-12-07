@@ -47,6 +47,19 @@ def _varsayilan_graf(sim: str) -> str:
         return ''
 
 
+def _varsayilan_park_alani(sim: str) -> str:
+    if sim != 'carla':
+        return ''
+    try:
+        return os.path.join(
+            get_package_share_directory('mergen_planlama'),
+            'haritalar',
+            'gebze_park_alani.json',
+        )
+    except PackageNotFoundError:
+        return ''
+
+
 def _dugum_olustur(context):
     sim = LaunchConfiguration('sim').perform(context).strip().lower()
     if sim not in ('carla', 'gazebo'):
@@ -70,6 +83,10 @@ def _dugum_olustur(context):
     harita_grafi = LaunchConfiguration('harita_grafi').perform(context).strip()
     if harita_grafi == 'auto':
         harita_grafi = _varsayilan_graf(sim)
+
+    park_alani = LaunchConfiguration('park_alani').perform(context).strip()
+    if park_alani == 'auto':
+        park_alani = _varsayilan_park_alani(sim)
 
     uzatma_m = float(LaunchConfiguration('uzatma_m').perform(context))
     aralik_m = float(LaunchConfiguration('aralik_m').perform(context))
@@ -103,6 +120,8 @@ def _dugum_olustur(context):
                 'use_sim_time': use_sim_time,
                 'geojson': geojson,
                 'harita_grafi': harita_grafi,
+                'park_alani': park_alani,
+                'engel_topic': engel_topic,
                 'uzatma_m': uzatma_m,
                 'aralik_m': aralik_m,
                 'konum_topic': konum_topic,
@@ -194,6 +213,11 @@ def generate_launch_description():
             'harita_grafi',
             default_value='auto',
             description='Yol grafi JSON yolu (auto: carla gebze_yol_grafi.json, gazebo ""; "" = duz planlayici)',
+        ),
+        DeclareLaunchArgument(
+            'park_alani',
+            default_value='auto',
+            description='Park alani JSON yolu (auto: carla gebze_park_alani.json, gazebo "")',
         ),
         DeclareLaunchArgument(
             'uzatma_m',

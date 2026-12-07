@@ -5,6 +5,7 @@
 
 #include "mergen_davranis/algi_isleyici.hpp"
 #include "mergen_davranis/kara_tahta_anahtarlari.hpp"
+#include "mergen_davranis/park_geometri.hpp"
 #include "mergen_davranis/plan_takibi.hpp"
 
 namespace mergen_davranis {
@@ -553,8 +554,12 @@ BT::NodeStatus EngelYakinMi::tick() {
   if (auto a = getInput<double>("sakinma_acil_mesafe_m")) acil_esik_m = a.value();
 
   const auto& bb = config().blackboard;
+  const bool park_aktif = karaTahtadanAl(bb, anahtar::PARK_AKTIF, false);
   const std::string yerel_durum = karaTahtadanAl(bb, anahtar::YEREL_DURUM, std::string("serbest"));
-  const double etkin_esik_m = (yerel_durum == "sakiniyor") ? acil_esik_m : esik_m;
+  double etkin_esik_m = (yerel_durum == "sakiniyor") ? acil_esik_m : esik_m;
+  if (park_aktif && yerel_durum != "kapali") {
+    etkin_esik_m = std::min(etkin_esik_m, 1.5);
+  }
 
   double engel_m = sonsuzMesafe();
   if (karaTahtadanAl(bb, anahtar::STATIK_KORIDOR_ETKIN, false)) {
@@ -692,6 +697,10 @@ BT::NodeStatus RotadanSaptiMi::tick() {
 
   const auto& bb = config().blackboard;
   if (!bb) {
+    sapma_baslangic_s_ = -1.0;
+    return BT::NodeStatus::FAILURE;
+  }
+  if (karaTahtadanAl(bb, anahtar::PARK_AKTIF, false)) {
     sapma_baslangic_s_ = -1.0;
     return BT::NodeStatus::FAILURE;
   }
@@ -859,7 +868,12 @@ BT::NodeStatus StatikEngelKapaliDurmaliMi::tick() {
   }
 
   double mesafe = karaTahtadanAl(bb, anahtar::STATIK_ENGEL_MESAFE_M, sonsuzMesafe());
-  if (!std::isfinite(mesafe) || mesafe < 0.0) {
+  if (karaTahtadanAl(bb, anahtar::STATIK_KORIDOR_ETKIN, false)) {
+    mesafe = karaTahtadanAl(bb, anahtar::STATIK_KORIDOR_ENGEL_MESAFE_M, sonsuzMesafe());
+    if (!std::isfinite(mesafe) || mesafe < 0.0) {
+      return BT::NodeStatus::FAILURE;
+    }
+  } else if (!std::isfinite(mesafe) || mesafe < 0.0) {
     mesafe = karaTahtadanAl(bb, anahtar::YEREL_ENGEL_S_M, sonsuzMesafe());
   }
   const double hiz = karaTahtadanAl(bb, anahtar::HIZ_MS, 0.0);
@@ -942,6 +956,130 @@ BT::NodeStatus KurtarmaHakkiVarMi::tick() {
   const bool yapildi = karaTahtadanAl(bb, anahtar::KURTARMA_YAPILDI, false);
   const bool kilit = karaTahtadanAl(bb, anahtar::TAKILMA_KILIT, false);
   return (!yapildi && !kilit) ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+}
+
+// --------------------------------------------------------------------------- ParkAlaniVarMi
+ParkAlaniVarMi::ParkAlaniVarMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList ParkAlaniVarMi::providedPorts() {
+  return {};
+}
+
+BT::NodeStatus ParkAlaniVarMi::tick() {
+  const auto& bb = config().blackboard;
+  if (!bb || !karaTahtadanAl(bb, anahtar::PARK_YERLERI_HAZIR, false)) {
+    return BT::NodeStatus::FAILURE;
+  }
+  std::vector<ParkYeriBilgisi> yerler;
+  if (!bb->get(anahtar::PARK_YERLERI, yerler) || yerler.empty()) {
+    return BT::NodeStatus::FAILURE;
+  }
+  return BT::NodeStatus::SUCCESS;
+}
+
+// --------------------------------------------------------------------------- ParkBittiMi
+ParkBittiMi::ParkBittiMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList ParkBittiMi::providedPorts() {
+  return {};
+}
+
+BT::NodeStatus ParkBittiMi::tick() {
+  const auto& bb = config().blackboard;
+  return karaTahtadanAl(bb, anahtar::PARK_TAMAMLANDI, false) ? BT::NodeStatus::SUCCESS
+                                                             : BT::NodeStatus::FAILURE;
+}
+
+// --------------------------------------------------------------------------- ParkGirisineUlasildiMi
+ParkGirisineUlasildiMi::ParkGirisineUlasildiMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList ParkGirisineUlasildiMi::providedPorts() {
+  return {
+      BT::InputPort<double>("tolerans_m", 1.0, "park_giris varis toleransi (m)"),
+      BT::InputPort<double>("yanal_sinir_m", -1.0, "Varis yanal siniri (m)"),
+      BT::InputPort<double>("gecis_yanal_sinir_m", -1.0, "Gecildi yanal siniri (m)"),
+  };
+}
+
+BT::NodeStatus ParkGirisineUlasildiMi::tick() {
+  const auto& bb = config().blackboard;
+  if (!bb) return BT::NodeStatus::FAILURE;
+  if (karaTahtadanAl(bb, anahtar::PARK_GIRIS_ULASILDI, false)) {
+    return BT::NodeStatus::SUCCESS;
+  }
+
+  double tolerans_m = 1.0;
+  double yanal_port = -1.0;
+  double gecis_yanal_port = -1.0;
+  if (auto t = getInput<double>("tolerans_m")) tolerans_m = t.value();
+  if (auto y = getInput<double>("yanal_sinir_m")) yanal_port = y.value();
+  if (auto gy = getInput<double>("gecis_yanal_sinir_m")) gecis_yanal_port = gy.value();
+
+  const double yanal_sinir_m = yanalSinirAl(bb, yanal_port, anahtar::YANAL_SINIR_M, 1.75);
+  const double gecis_yanal_sinir_m =
+      yanalSinirAl(bb, gecis_yanal_port, anahtar::GECIS_YANAL_SINIR_M, 5.0);
+
+  double mesafe = -1.0;
+  double ileri = sonsuzMesafe();
+  double yanal = sonsuzMesafe();
+  bool aktif_iz = false;
+  if (!aktifHedefBilgisiBul(bb, "park_giris", mesafe, ileri, yanal, aktif_iz)) {
+    return BT::NodeStatus::FAILURE;
+  }
+
+  bool ulasildi = toleransIcindeMi(mesafe, ileri, yanal, tolerans_m, yanal_sinir_m);
+  if (!ulasildi && aktif_iz && karaTahtadanAl(bb, anahtar::HEDEF_GECILDI, false)) {
+    if (!std::isfinite(yanal) || std::abs(yanal) <= gecis_yanal_sinir_m) {
+      ulasildi = true;
+    }
+  }
+  if (!ulasildi) {
+    return BT::NodeStatus::FAILURE;
+  }
+
+  const double sim_t = karaTahtadanAl(bb, anahtar::ZAMAN_S, 0.0);
+  bb->set(anahtar::PARK_GIRIS_ULASILDI, true);
+  bb->set(anahtar::PARK_GIRIS_ZAMANI_S, sim_t);
+  bb->set(anahtar::PARK_AKTIF, true);
+  bb->set(anahtar::PARK_DURUM, std::string("yer_araniyor"));
+  return BT::NodeStatus::SUCCESS;
+}
+
+// --------------------------------------------------------------------------- ParkZamanAsimiMi
+ParkZamanAsimiMi::ParkZamanAsimiMi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::ConditionNode(ad, ayar) {}
+
+BT::PortsList ParkZamanAsimiMi::providedPorts() {
+  return {
+      BT::InputPort<double>("sure_s", 180.0, "Park bolgesi azami suresi (s, sartname 3 dk)"),
+  };
+}
+
+BT::NodeStatus ParkZamanAsimiMi::tick() {
+  double sure_s = 180.0;
+  if (auto s = getInput<double>("sure_s")) sure_s = s.value();
+
+  const auto& bb = config().blackboard;
+  if (!bb) return BT::NodeStatus::FAILURE;
+
+  const double bas_t = karaTahtadanAl(bb, anahtar::PARK_GIRIS_ZAMANI_S, -1.0);
+  if (bas_t < 0.0) {
+    return BT::NodeStatus::FAILURE;
+  }
+  const double sim_t = karaTahtadanAl(bb, anahtar::ZAMAN_S, bas_t);
+  if (sim_t < bas_t) {
+    bb->set(anahtar::PARK_GIRIS_ZAMANI_S, sim_t);
+    return BT::NodeStatus::FAILURE;
+  }
+  if ((sim_t - bas_t) > sure_s) {
+    bb->set(anahtar::PARK_DURUM, std::string("park_zaman_asimi"));
+    bb->set(anahtar::PARK_TAMAMLANDI, true);
+    return BT::NodeStatus::SUCCESS;
+  }
+  return BT::NodeStatus::FAILURE;
 }
 
 }  // namespace mergen_davranis

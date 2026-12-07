@@ -1,0 +1,147 @@
+{
+  "surum": 2,
+  "harita": "gebze",
+  "cerceve": "enu",
+  "georeference": "+proj=tmerc +lat_0=40.7903314 +lon_0=29.50896659 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+  "datum": {
+    "lat": 40.7903314,
+    "lon": 29.50896659
+  },
+  "park_giris": {
+    "geojson_x": 18.9742,
+    "geojson_y": -19.2127,
+    "yol_x": 20.267,
+    "yol_y": -20.442,
+    "graf_dugum_id": 80
+  },
+  "yerlesim": {
+    "kaynak": "park_giris_ilerisi_yol_sonu",
+    "teget_uzatma": false,
+    "aciklama": "CARLA olcumu (07.12): park_giris ilerisinde yol ~16 m sonra bitiyor; iki serit genisliginde (~5.7 m: lat -1.25..+4.5) duz yol sonu, sagda 1 m bariyer (lat -1.75..-2.5), seridin sagindaki asfalt bariyerin otesinde (girilemez). Gercek otopark haritada yok: 3 yer yol sonunda yan yana, 1.85x3.6 m (arac 1.22x2.08), d=8..11.6 m."
+  },
+  "yerler": [
+    {
+      "id": 1,
+      "ad": "park_1",
+      "tip": "paralel",
+      "levha": "park",
+      "merkez": {
+        "x": 27.7017,
+        "y": -14.0502
+      },
+      "yaw_deg": 42.44,
+      "yaw_rad": 0.740718,
+      "genislik_m": 1.85,
+      "uzunluk_m": 3.6,
+      "koseler": [
+        [
+          28.4059,
+          -12.1529
+        ],
+        [
+          25.7491,
+          -14.5822
+        ],
+        [
+          26.9975,
+          -15.9475
+        ],
+        [
+          29.6543,
+          -13.5181
+        ]
+      ],
+      "yol_merkez": {
+        "x": 27.4992,
+        "y": -13.8288
+      },
+      "yol_yaw_deg": 42.44,
+      "yol_dugum_id": 80,
+      "serit_genisligi_m": 3.0,
+      "yer_sol_ofset_m": null,
+      "sag_ofset_m": 0.3
+    },
+    {
+      "id": 2,
+      "ad": "park_2",
+      "tip": "paralel",
+      "levha": "park_yasak",
+      "merkez": {
+        "x": 26.4195,
+        "y": -12.648
+      },
+      "yaw_deg": 42.44,
+      "yaw_rad": 0.740718,
+      "genislik_m": 1.85,
+      "uzunluk_m": 3.6,
+      "koseler": [
+        [
+          27.1237,
+          -10.7507
+        ],
+        [
+          24.467,
+          -13.18
+        ],
+        [
+          25.7154,
+          -14.5453
+        ],
+        [
+          28.3721,
+          -12.116
+        ]
+      ],
+      "yol_merkez": {
+        "x": 27.4992,
+        "y": -13.8288
+      },
+      "yol_yaw_deg": 42.44,
+      "yol_dugum_id": 80,
+      "serit_genisligi_m": 3.0,
+      "yer_sol_ofset_m": null,
+      "sag_ofset_m": -1.6
+    },
+    {
+      "id": 3,
+      "ad": "park_3",
+      "tip": "paralel",
+      "levha": "park",
+      "merkez": {
+        "x": 25.1374,
+        "y": -11.2458
+      },
+      "yaw_deg": 42.44,
+      "yaw_rad": 0.740718,
+      "genislik_m": 1.85,
+      "uzunluk_m": 3.6,
+      "koseler": [
+        [
+          25.8416,
+          -9.3485
+        ],
+        [
+          23.1848,
+          -11.7779
+        ],
+        [
+          24.4332,
+          -13.1431
+        ],
+        [
+          27.09,
+          -10.7138
+        ]
+      ],
+      "yol_merkez": {
+        "x": 27.4992,
+        "y": -13.8288
+      },
+      "yol_yaw_deg": 42.44,
+      "yol_dugum_id": 80,
+      "serit_genisligi_m": 3.0,
+      "yer_sol_ofset_m": null,
+      "sag_ofset_m": -3.5
+    }
+  ]
+}

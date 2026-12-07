@@ -67,4 +67,26 @@ bool aracOlculeriOnUcAyristir(const std::string& json_metin, double& on_uc_m_out
   return true;
 }
 
+bool aracOlculeriAyristir(const std::string& json_metin, AracOlculeriBilgisi& out) {
+  JsonDeger kok;
+  std::string hata;
+  if (!jsonAyristir(json_metin, kok, hata) || !kok.nesneMi()) {
+    return false;
+  }
+  bool herhangi = false;
+  auto oku = [&](const char* ad, double& hedef, double alt_sinir) {
+    const JsonDeger* alan = kok.alan(ad);
+    if (alan && alan->sayiMi() && std::isfinite(alan->sayi) && alan->sayi > alt_sinir) {
+      hedef = alan->sayi;
+      herhangi = true;
+    }
+  };
+  oku("on_uc_m", out.on_uc_m, 0.1);
+  oku("dingil_m", out.dingil_m, 0.2);
+  oku("uzunluk_m", out.uzunluk_m, 0.4);
+  oku("genislik_m", out.genislik_m, 0.2);
+  oku("iz_m", out.iz_m, 0.2);
+  return herhangi;
+}
+
 }  // namespace mergen_davranis

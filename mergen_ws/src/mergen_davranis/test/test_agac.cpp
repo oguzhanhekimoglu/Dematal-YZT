@@ -12,6 +12,7 @@
 #include "mergen_davranis/hedef_takibi.hpp"
 #include "mergen_davranis/kara_tahta_anahtarlari.hpp"
 #include "mergen_davranis/lokalizasyon_asama.hpp"
+#include "mergen_davranis/park_geometri.hpp"
 #include "mergen_davranis/plan_takibi.hpp"
 
 namespace {
@@ -116,6 +117,23 @@ BT::Blackboard::Ptr sahteKaraTahtaOlustur() {
   bb->set(anahtar::YAYINLANAN_YASAK_SAYISI, 0);
   bb->set(anahtar::SON_GIRILMEZ_YASAK_ZAMAN_S, -1.0);
   bb->set(anahtar::SON_GIRILMEZ_YASAK_PLAN_SURUM, -1);
+  bb->set(anahtar::ARAC_ON_UC_M, 1.80);
+  bb->set(anahtar::ARAC_DINGIL_M, 1.50);
+  bb->set(anahtar::ARAC_UZUNLUK_M, 2.08);
+  bb->set(anahtar::ARAC_GENISLIK_M, 1.22);
+  bb->set(anahtar::ARAC_IZ_M, 1.30);
+  bb->set(anahtar::PARK_YERLERI_HAZIR, false);
+  bb->set(anahtar::PARK_GIRIS_ULASILDI, false);
+  bb->set(anahtar::PARK_GIRIS_ZAMANI_S, -1.0);
+  bb->set(anahtar::PARK_AKTIF, false);
+  bb->set(anahtar::PARK_SECILI_ID, -1);
+  bb->set(anahtar::PARK_YERI, -1);
+  bb->set(anahtar::PARK_DURUM, std::string("bekliyor"));
+  bb->set(anahtar::PARK_SONUCU, std::string(""));
+  bb->set(anahtar::PARK_PUAN, 0);
+  bb->set(anahtar::PARK_ICERDE_TEKER, 0);
+  bb->set(anahtar::PARK_DUZELTME_YAPILDI, false);
+  bb->set(anahtar::PARK_PLANI_ISTENDI_ID, -1);
   return bb;
 }
 
@@ -1814,4 +1832,283 @@ TEST(DavranisAgaciTest, A4BilincliDurustaTakilmaTetiklenmez) {
   bb->get(anahtar::TAKILMA_SAYISI, ts);
   EXPECT_EQ(ts, 0);
   EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "kirmizi_isik");
+}
+
+namespace {
+
+std::vector<ParkYeriBilgisi> ornekParkYerleriOlustur() {
+  return {
+      {1, "park_1", "park", 94.0, -1.2, 0.0, 2.4, 6.5},
+      {2, "park_2", "park_yasak", 101.0, -1.2, 0.0, 2.4, 6.5},
+      {3, "park_3", "park", 108.0, -1.2, 0.0, 2.4, 6.5},
+  };
+}
+
+}  // namespace
+
+// D3 Geometri: 4 teker kontrolu -> tam / eksik (2+ teker disarida) / uygun_degil (yasak veya engelli)
+TEST(DavranisAgaciTest, D3ParkSonucuGeometriTamEksikUygunDegil) {
+  ParkYeriBilgisi yer1{1, "park_1", "park", 10.0, 0.0, 0.0, 2.4, 6.5};
+  ParkYeriBilgisi yasak_yer{2, "park_2", "park_yasak", 10.0, 0.0, 0.0, 2.4, 6.5};
+
+  // 1) Tam park: 4 teker yer icinde (merkez=(10,0), iz=1.3 -> y=+-0.65 <= +-1.2; dingil=1.5 -> x=9..10.5)
+  auto s_tam = parkSonucuHesapla(yer1, 9.0, 0.0, 0.0, 1.50, 1.30, {});
+  EXPECT_EQ(s_tam.sonuc, "tam");
+  EXPECT_EQ(s_tam.icerde_teker, 4);
+  EXPECT_EQ(s_tam.puan, 80);
+
+  // 2) Eksik park: sag iki teker cizgi disinda (y=-0.9 -> sag tekerler y=-1.55 < -1.2)
+  auto s_eksik = parkSonucuHesapla(yer1, 9.0, -0.9, 0.0, 1.50, 1.30, {});
+  EXPECT_EQ(s_eksik.sonuc, "eksik");
+  EXPECT_EQ(s_eksik.icerde_teker, 2);
+  EXPECT_EQ(s_eksik.disarda_teker, 2);
+  EXPECT_EQ(s_eksik.puan, 20);
+
+  // 3) Uygun degil (park_yasak levha)
+  auto s_yasak = parkSonucuHesapla(yasak_yer, 9.0, 0.0, 0.0, 1.50, 1.30, {});
+  EXPECT_EQ(s_yasak.sonuc, "uygun_degil");
+  EXPECT_EQ(s_yasak.puan, -20);
+
+  // 4) Uygun degil (yer icinde engel)
+  std::vector<EngelKutusu2D> engeller = {{10.2, 0.1, 0.0, 1.0, 1.0}};
+  auto s_engel = parkSonucuHesapla(yer1, 9.0, 0.0, 0.0, 1.50, 1.30, engeller);
+  EXPECT_EQ(s_engel.sonuc, "uygun_degil");
+  EXPECT_EQ(s_engel.puan, -20);
+}
+
+// D2+D3 Agac akisi: park_giris -> sec (1. dolu + 2. yasak -> 3.) -> 1.0 m/s -> son 3 m 0.6 m/s -> duzeltme -> tam
+TEST(DavranisAgaciTest, D2D3ParkGirisSecManevraDuzeltmeVeTam) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+
+  int plan_istek_id = -1;
+  int plan_istek_sayac = 0;
+  ParkPlaniIstekCb park_cb = [&](int yer_id) {
+    plan_istek_id = yer_id;
+    plan_istek_sayac += 1;
+  };
+  bb->set(anahtar::PARK_PLANI_ISTEK_CB, park_cb);
+  bb->set(anahtar::PARK_YERLERI, ornekParkYerleriOlustur());
+  bb->set(anahtar::PARK_YERLERI_HAZIR, true);
+
+  // 1. yer dolu, 2. yer park_yasak -> 3. yer secilmeli
+  std::vector<EngelKutusu2D> engeller = {{94.0, -1.2, 0.0, 4.79, 2.16}};
+  bb->set(anahtar::ENGEL_KUTULARI, engeller);
+
+  // Tum yolcu gorevleri bitti, arac park_giris'e (90, 0) ulasmis durumda
+  bb->set(anahtar::GOREV_INDEKSI, 2);
+  bb->set(anahtar::MEVCUT_GOREV_ADI, std::string("yok"));
+  bb->set(anahtar::MEVCUT_GOREV_TURU, std::string("yok"));
+  bb->set(anahtar::MEVCUT_GOREV_MESAFE_M, -1.0);
+  bb->set(anahtar::ARAC_X, 88.2);
+  bb->set(anahtar::ARAC_Y, 0.0);
+  bb->set(anahtar::ARAC_ON_X, 90.0);
+  bb->set(anahtar::ARAC_ON_Y, 0.0);
+  bb->set(anahtar::PARK_MESAFE_M, 0.0);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 0.0);
+  bb->set(anahtar::HEDEF_YANAL_MESAFE_M, 0.0);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+
+  // Hedef yer #3 merkez=(108.0, -1.2), on_uc=1.80 -> hedef base_link x = 108 + 3.25 - 0.4 - 1.80 = 109.05
+  // Uzak mesafe (>3 m) -> 1.0 m/s
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(plan_istek_id, 3);
+  EXPECT_EQ(plan_istek_sayac, 1);
+  int secili = -1;
+  bb->get(anahtar::PARK_YERI, secili);
+  EXPECT_EQ(secili, 3);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 1.0, 1e-6);
+
+  // Son 3 m (< 3.0 m) -> 0.6 m/s
+  bb->set(anahtar::ARAC_X, 107.0);
+  bb->set(anahtar::ARAC_Y, -1.0);
+  bb->set(anahtar::ARAC_ON_X, 108.8);
+  bb->set(anahtar::ARAC_ON_Y, -1.0);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_NEAR(sayiAl(bb, anahtar::KOMUT_HIZ), 0.6, 1e-6);
+
+  // Hedefe vardi ama heading hatasi 8 deg (> 5 deg) ve hiz=0 -> 1 kez geri duzeltme baslamali
+  bb->set(anahtar::ARAC_X, 109.0);
+  bb->set(anahtar::ARAC_Y, -1.2);
+  bb->set(anahtar::ARAC_YAW, 8.0 * M_PI / 180.0);
+  bb->set(anahtar::HIZ_MS, 0.0);
+  agaciTickle(agac, bb, 0.1);  // ILERLE -> DUR_KONTROL -> DUZELTME_GERI
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "geri");
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "park_duzeltme_geri");
+  EXPECT_EQ(metinAl(bb, anahtar::PARK_DURUM), "duzeltme");
+
+  // 1.5 m geri gitti -> yeni park plani ister ve bekleme sonrasi tekrar ILERLE'ye gecer
+  bb->set(anahtar::ARAC_X, 107.4);
+  bb->set(anahtar::HIZ_MS, 0.0);
+  agaciTickle(agac, bb, 0.5);
+  EXPECT_EQ(plan_istek_sayac, 2);
+  agaciTickle(agac, bb, 0.3);  // GERI_DUR_BEKLE -> ILERLE
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+
+  // Hizalanmis sekilde hedefe vardi -> dur ve park_sonucu="tam"
+  bb->set(anahtar::ARAC_X, 109.05);
+  bb->set(anahtar::ARAC_Y, -1.2);
+  bb->set(anahtar::ARAC_YAW, 0.02);
+  bb->set(anahtar::HIZ_MS, 0.0);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_EQ(metinAl(bb, anahtar::PARK_SONUCU), "tam");
+  EXPECT_EQ(metinAl(bb, anahtar::PARK_DURUM), "tam");
+  bool bitti = false;
+  bb->get(anahtar::PARK_TAMAMLANDI, bitti);
+  EXPECT_TRUE(bitti);
+}
+
+// D2: Alan doluysa bekle ve dur -> bosalinca secip devam et
+TEST(DavranisAgaciTest, D2ParkAlaniDoluBekleVeBosalincaSec) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  bb->set(anahtar::PARK_YERLERI, ornekParkYerleriOlustur());
+  bb->set(anahtar::PARK_YERLERI_HAZIR, true);
+
+  // 1 ve 3 dolu, 2 yasak -> alan dolu
+  std::vector<EngelKutusu2D> hepsi_dolu = {
+      {94.0, -1.2, 0.0, 4.79, 2.16},
+      {108.0, -1.2, 0.0, 4.79, 2.16},
+  };
+  bb->set(anahtar::ENGEL_KUTULARI, hepsi_dolu);
+  bb->set(anahtar::GOREV_INDEKSI, 2);
+  bb->set(anahtar::PARK_MESAFE_M, 0.0);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 0.0);
+  bb->set(anahtar::HEDEF_YANAL_MESAFE_M, 0.0);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "park_alan_dolu");
+  EXPECT_EQ(metinAl(bb, anahtar::PARK_DURUM), "alan_dolu");
+
+  // 3. yerdeki engel cekilince 3. yer secilir ve manevra baslar
+  std::vector<EngelKutusu2D> yer1_dolu = {{94.0, -1.2, 0.0, 4.79, 2.16}};
+  bb->set(anahtar::ENGEL_KUTULARI, yer1_dolu);
+  agaciTickle(agac, bb, 0.1);
+  int secili = -1;
+  bb->get(anahtar::PARK_YERI, secili);
+  EXPECT_EQ(secili, 3);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_EQ(metinAl(bb, anahtar::PARK_DURUM), "manevra");
+}
+
+// D2: park_giris anindan 3 dk (180 s) asilirsa park_zaman_asimi (dur)
+TEST(DavranisAgaciTest, D2ParkUcDakikaZamanAsimi) {
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  bb->set(anahtar::PARK_YERLERI, ornekParkYerleriOlustur());
+  bb->set(anahtar::PARK_YERLERI_HAZIR, true);
+  bb->set(anahtar::GOREV_INDEKSI, 2);
+  bb->set(anahtar::PARK_MESAFE_M, 0.0);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 0.0);
+  bb->set(anahtar::HEDEF_YANAL_MESAFE_M, 0.0);
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+  agaciTickle(agac, bb, 0.1);  // t=10.1 -> park_giris latch, manevra baslar
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+
+  // 180.5 s sonra -> park_zaman_asimi
+  bb->set(anahtar::ZAMAN_S, 190.6);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_NEDEN), "park_zaman_asimi");
+  EXPECT_EQ(metinAl(bb, anahtar::PARK_DURUM), "park_zaman_asimi");
+  bool bitti = false;
+  bb->get(anahtar::PARK_TAMAMLANDI, bitti);
+  EXPECT_TRUE(bitti);
+}
+
+// D2/D3: Park yaklasimi ve park manevrasi sirasinda koridor disindaki dolu yer durdurmaz,
+// koridor icindeki engel durdurur; bbox kenari + yonelim hesaba katilir.
+TEST(DavranisAgaciTest, D2D3ParkKoridorEngelVeYanDoluYerDurdurmaz) {
+  AlgiEsikAyarlari ayar;
+  const double on_uc = 1.80;
+  const double sim_t = 40.0;
+  const double koridor_yari = 1.22 * 0.5 + 0.3;  // 0.91 m
+
+  // Serit merkezi y = 2.9 m'de gider, x = 13.5..18.5 arasi park_3'e (y = 0.0) girer
+  std::vector<PlanNoktasi> park_yolu;
+  for (int i = 0; i <= 13; ++i) {
+    park_yolu.push_back({static_cast<double>(i), 2.9, 0.0, true});
+  }
+  park_yolu.push_back({15.0, 2.2, -0.35, true});
+  park_yolu.push_back({17.0, 0.8, -0.35, true});
+  park_yolu.push_back({18.5, 0.0, 0.0, true});
+  park_yolu.push_back({22.0, 0.0, 0.0, true});
+
+  // 1. yerdeki dolu Tesla (4.8x2.2 m): serit merkezinin 2.9 m saginda (sol kenar 1.8 m, koridor sag kenari 1.99 m)
+  vision_msgs::msg::Detection3DArray yan_arr;
+  yan_arr.header.frame_id = "base_link";
+  yan_arr.header.stamp = saniyeDamga(39.9);
+  auto yer1_tesla = tespitOlustur("arac", 0.95, 5.5, -2.9, 4.8, 2.2, 1.4);
+  yer1_tesla.id = "11|v=0.0";
+  yan_arr.detections.push_back(yer1_tesla);
+
+  // Yol henuz yokken bile bbox kenari |y| - sy/2 = 2.9 - 1.1 = 1.80 >= 0.91 -> koridorda degil
+  const double d_bos_yol = yerelKoridordaStatikEngelSec(
+      yan_arr, on_uc, {}, 0.0, 2.9, 0.0, koridor_yari, ayar, sim_t);
+  EXPECT_FALSE(std::isfinite(d_bos_yol));
+
+  // Takip edilen park yolu uzerinde koridor disi dolu yer -> +inf
+  const double d_park_yan = yerelKoridordaStatikEngelSec(
+      yan_arr, on_uc, park_yolu, 0.0, 2.9, 0.0, koridor_yari, ayar, sim_t);
+  EXPECT_FALSE(std::isfinite(d_park_yan));
+
+  // Dondurulmus bbox kontrolu: merkez y = 2.0'da sx=4.0, sy=1.0 kutu 90 deg donunce
+  // yanal yarisi 2.0 m olur -> |2.0| - 2.0 = 0.0 < 0.91 -> koridora girer
+  vision_msgs::msg::Detection3DArray donuk_arr;
+  donuk_arr.header.frame_id = "base_link";
+  donuk_arr.header.stamp = saniyeDamga(39.9);
+  auto donuk = tespitOlustur("koni", 0.9, 6.0, 2.0, 4.0, 1.0, 1.0);
+  donuk.bbox.center.orientation.z = std::sin(0.25 * 3.141592653589793);
+  donuk.bbox.center.orientation.w = std::cos(0.25 * 3.141592653589793);
+  donuk_arr.detections.push_back(donuk);
+  const double d_donuk = yerelKoridordaStatikEngelSec(
+      donuk_arr, on_uc, {}, 0.0, 0.0, 0.0, koridor_yari, ayar, sim_t);
+  EXPECT_TRUE(std::isfinite(d_donuk));
+
+  // Koridor icinde park yolu hedefinde duran engel (park_yolu ucunda x=19.0, y=0.0) -> algilanir
+  vision_msgs::msg::Detection3DArray koridor_arr = yan_arr;
+  auto koridor_engel = tespitOlustur("arac", 0.95, 4.2, -0.4, 2.0, 1.4, 1.4);
+  koridor_engel.id = "22|v=0.0";
+  koridor_arr.detections.push_back(koridor_engel);
+  // Arac park_yolu uzerinde manevrada (x=15.0, y=2.2, yaw=-0.35) -> Engel x~19.0, y~0.4 koridorda
+  const double d_koridor = yerelKoridordaStatikEngelSec(
+      koridor_arr, on_uc, park_yolu, 15.0, 2.2, -0.35, koridor_yari, ayar, sim_t);
+  EXPECT_TRUE(std::isfinite(d_koridor));
+
+  // Agac: park manevrasinda koridor disi (+inf) iken yerel_durum='kapali' gelse bile durmaz;
+  // koridor ici kisa mesafe gelince durur.
+  BT::BehaviorTreeFactory fabrika;
+  dugumleriKaydet(fabrika);
+  auto bb = sahteKaraTahtaOlustur();
+  bb->set(anahtar::PARK_YERLERI, ornekParkYerleriOlustur());
+  bb->set(anahtar::PARK_YERLERI_HAZIR, true);
+  bb->set(anahtar::GOREV_INDEKSI, 2);
+  bb->set(anahtar::PARK_MESAFE_M, 0.0);
+  bb->set(anahtar::HEDEF_ILERI_MESAFE_M, 0.0);
+  bb->set(anahtar::HEDEF_YANAL_MESAFE_M, 0.0);
+  bb->set(anahtar::STATIK_KORIDOR_ETKIN, true);
+  bb->set(anahtar::STATIK_KORIDOR_ENGEL_MESAFE_M, sonsuzMesafe());
+  bb->set(anahtar::STATIK_ENGEL_MESAFE_M, 1.2);
+  bb->set(anahtar::YEREL_DURUM, std::string("kapali"));
+
+  auto agac = fabrika.createTreeFromFile(YARISMA_XML_YOLU, bb);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "waypoint");
+  EXPECT_EQ(metinAl(bb, anahtar::PARK_DURUM), "manevra");
+
+  // Koridor ici engel 1.0 m'ye girince durur
+  bb->set(anahtar::STATIK_KORIDOR_ENGEL_MESAFE_M, 1.0);
+  agaciTickle(agac, bb, 0.1);
+  EXPECT_EQ(metinAl(bb, anahtar::KOMUT_MOD), "dur");
 }

@@ -37,6 +37,7 @@ add_library(mergen_davranis_dugumler STATIC
   src/basit_json.cpp
   src/arac_olculeri.cpp
   src/plan_takibi.cpp
+  src/park_geometri.cpp
 )
 ament_target_dependencies(mergen_davranis_dugumler
   behaviortree_cpp

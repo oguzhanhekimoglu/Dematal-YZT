@@ -32,6 +32,7 @@ from sensor_msgs.msg import NavSatFix
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
 from tf2_ros import Buffer, TransformException, TransformListener
+from vision_msgs.msg import Detection3DArray
 
 from mergen_planlama.duz_planlayici import (
     duz_planla,
@@ -47,6 +48,12 @@ from mergen_planlama.geo_donusum import (
     xy_to_ll,
 )
 from mergen_planlama.graf_planlayici import GrafPlanlayici
+from mergen_planlama.park_planlayici import (
+    park_alani_map_donustur,
+    park_alani_yukle,
+    park_yol_olustur,
+)
+from mergen_planlama.yerel_kaydirma import engel_hiz_coz, statik_engel_mi
 
 
 LATCHED = QoSProfile(
@@ -76,23 +83,29 @@ class PlanlayiciDugumu(Node):
         super().__init__('planlayici')
         self.declare_parameter('geojson', '')
         self.declare_parameter('harita_grafi', '')
+        self.declare_parameter('park_alani', '')
         self.declare_parameter('uzatma_m', 3.0)
         self.declare_parameter('aralik_m', 0.5)
         self.declare_parameter('konum_topic', '/odometry/global')
         self.declare_parameter('gps_odom_topic', '/odometry/gps')
         self.declare_parameter('gps_fix_topic', '/gps/fix')
         self.declare_parameter('karar_durum_topic', '/karar/durum')
+        self.declare_parameter('engel_topic', '/algi/engeller')
         self.declare_parameter('fromll_service', '/fromLL')
         self.declare_parameter('map_frame', 'map')
         self.declare_parameter('plan_topic', '/plan')
         self.declare_parameter('durum_topic', '/planlama/durum')
         self.declare_parameter('yasak_topic', '/planlama/yasak')
+        self.declare_parameter('park_alani_topic', '/planlama/park_alani')
+        self.declare_parameter('park_plani_topic', '/planlama/park_plani')
+        self.declare_parameter('park_plani_service', '/planlama/park_plani')
         self.declare_parameter('yeniden_planla_service', '/planlama/yeniden_planla')
         self.declare_parameter('max_hedef_uzaklik_m', 20000.0)
 
         p = lambda ad: self.get_parameter(ad).value
         self.geojson_yolu = str(p('geojson')).strip()
         self.harita_grafi_yolu = str(p('harita_grafi')).strip()
+        self.park_alani_yolu = str(p('park_alani')).strip()
         self.uzatma_m = max(0.0, float(p('uzatma_m')))
         self.aralik_m = max(0.05, float(p('aralik_m')))
         self.map_frame = str(p('map_frame')).strip() or 'map'
@@ -107,6 +120,11 @@ class PlanlayiciDugumu(Node):
         else:
             self.kaynak = 'duz'
 
+        self.park_alani_enu = None
+        self.park_alani_map = None
+        if self.park_alani_yolu and os.path.isfile(self.park_alani_yolu):
+            self.park_alani_enu = park_alani_yukle(self.park_alani_yolu)
+
         self.datum_geojson = None
         self.hedefler = []
         if self.geojson_yolu:
@@ -115,12 +133,21 @@ class PlanlayiciDugumu(Node):
         self.datum_hazir = False
         self.son_odom = None          # (x_map, y_map, yaw_map_rad)
         self.gorev_indeksi = 0
+        self.karar_park_yeri = None
         self.sira_kontrol_edildi = False
+
+        self.arac_on_uc_m = 1.80
+        self.arac_uzunluk_m = 2.08
+        self.arac_genislik_m = 1.22
+        self.arac_dingil_m = 1.50
+        self.arac_max_steer_deg = 25.0
+        self.son_engeller_map = []    # [{'x', 'y', 'yaw', 'sx', 'sy'}]
 
         self._map_donusum = None
         self._kalibrasyon_bekleniyor = False
         self._kalibrasyon_noktalari = {}
         self._ilk_plan_yayinlandi = False
+        self._park_modu = False
         self._son_durum_etiketi = ''
 
         self.tf_buffer = Buffer()
@@ -128,6 +155,7 @@ class PlanlayiciDugumu(Node):
 
         self.plan_pub = self.create_publisher(Path, str(p('plan_topic')), LATCHED)
         self.durum_pub = self.create_publisher(String, str(p('durum_topic')), LATCHED)
+        self.park_alani_pub = self.create_publisher(String, str(p('park_alani_topic')), LATCHED)
         self.fromll_cli = self.create_client(FromLL, str(p('fromll_service')))
 
         self.create_subscription(
@@ -145,9 +173,21 @@ class PlanlayiciDugumu(Node):
         self.create_subscription(
             String, str(p('yasak_topic')), self.on_yasak, 10
         )
+        self.create_subscription(
+            String, str(p('park_plani_topic')), self.on_park_plani_msg, 10
+        )
+        self.create_subscription(
+            Detection3DArray, str(p('engel_topic')), self.on_engeller, 10
+        )
+        self.create_subscription(
+            String, '/demetal/arac_olculeri', self.on_arac_olculeri, LATCHED
+        )
 
         self.create_service(
             Trigger, str(p('yeniden_planla_service')), self.on_yeniden_planla
+        )
+        self.create_service(
+            Trigger, str(p('park_plani_service')), self.on_park_plani_srv
         )
         self.add_on_set_parameters_callback(self.on_params)
         self.create_timer(0.5, self.tick)
@@ -236,7 +276,7 @@ class PlanlayiciDugumu(Node):
         self.son_odom = (x, y, yaw)
 
     def on_karar_durum(self, msg: String):
-        """gorev_indeksi bilgisini izler; ilerleyince yeniden planlama YAPMAZ."""
+        """gorev_indeksi ve secili park_yeri bilgisini izler; ilerleyince yeniden planlama YAPMAZ."""
         try:
             d = json.loads(msg.data)
         except ValueError:
@@ -247,6 +287,90 @@ class PlanlayiciDugumu(Node):
                 self.gorev_indeksi = max(0, int(kt['gorev_indeksi']))
             except (TypeError, ValueError):
                 pass
+        py = d.get('park_yeri', kt.get('park_yeri'))
+        if py is not None:
+            try:
+                self.karar_park_yeri = int(py)
+            except (TypeError, ValueError):
+                pass
+
+    def on_arac_olculeri(self, msg: String):
+        try:
+            d = json.loads(msg.data)
+        except ValueError:
+            return
+        if not isinstance(d, dict):
+            return
+        for alan, attr, alt in (
+            ('on_uc_m', 'arac_on_uc_m', 0.2),
+            ('uzunluk_m', 'arac_uzunluk_m', 0.5),
+            ('genislik_m', 'arac_genislik_m', 0.3),
+            ('dingil_m', 'arac_dingil_m', 0.3),
+            ('max_steer_deg', 'arac_max_steer_deg', 5.0),
+        ):
+            if alan in d:
+                try:
+                    val = float(d[alan])
+                    if math.isfinite(val) and val >= alt:
+                        setattr(self, attr, val)
+                except (TypeError, ValueError):
+                    pass
+
+    def on_engeller(self, msg: Detection3DArray):
+        frm = (msg.header.frame_id or 'base_link').strip()
+        if frm == self.map_frame:
+            tx, ty, tyaw = 0.0, 0.0, 0.0
+        else:
+            try:
+                tf = self.tf_buffer.lookup_transform(self.map_frame, frm, rclpy.time.Time())
+                tr = tf.transform.translation
+                rot = tf.transform.rotation
+                tx = float(tr.x)
+                ty = float(tr.y)
+                tyaw = _quat_to_yaw(float(rot.x), float(rot.y), float(rot.z), float(rot.w))
+            except TransformException:
+                if frm == 'base_link' and self.son_odom is not None:
+                    tx, ty, tyaw = self.son_odom
+                else:
+                    return
+        c, s = math.cos(tyaw), math.sin(tyaw)
+        yeni = []
+        for det in msg.detections:
+            en_iyi_cid = None
+            en_iyi_sc = -1.0
+            en_iyi_poz = None
+            for res in det.results:
+                sc = float(res.hypothesis.score)
+                if not math.isfinite(sc) or sc < 0.5:
+                    continue
+                cid = str(res.hypothesis.class_id or '').strip().lower()
+                if cid and sc > en_iyi_sc:
+                    en_iyi_sc = sc
+                    en_iyi_cid = cid
+                    en_iyi_poz = res.pose.pose
+            if en_iyi_cid is None:
+                continue
+            if not statik_engel_mi(en_iyi_cid, engel_hiz_coz(det.id)):
+                continue
+            p = en_iyi_poz.position
+            q = en_iyi_poz.orientation
+            if abs(p.x) < 1e-6 and abs(p.y) < 1e-6 and abs(p.z) < 1e-6:
+                p = det.bbox.center.position
+                q = det.bbox.center.orientation
+            if not (math.isfinite(p.x) and math.isfinite(p.y)):
+                continue
+            pyaw = _quat_to_yaw(float(q.x), float(q.y), float(q.z), float(q.w))
+            mx = tx + c * float(p.x) - s * float(p.y)
+            my = ty + s * float(p.x) + c * float(p.y)
+            myaw = math.atan2(math.sin(tyaw + pyaw), math.cos(tyaw + pyaw))
+            yeni.append({
+                'x': mx,
+                'y': my,
+                'yaw': myaw,
+                'sx': max(0.2, float(det.bbox.size.x) if det.bbox.size.x > 0.0 else 0.8),
+                'sy': max(0.2, float(det.bbox.size.y) if det.bbox.size.y > 0.0 else 0.8),
+            })
+        self.son_engeller_map = yeni
 
     def on_params(self, params):
         yeni_geojson = None
@@ -328,6 +452,15 @@ class PlanlayiciDugumu(Node):
             'navsat map tabani kalibre edildi (3 /fromLL cagrisi): p0=(%.2f, %.2f)'
             % (p0[0], p0[1])
         )
+        if self.park_alani_enu is not None:
+            self.park_alani_map = park_alani_map_donustur(self.park_alani_enu, self._map_donusum)
+            self.park_alani_pub.publish(
+                String(data=json.dumps(self.park_alani_map, ensure_ascii=False))
+            )
+            self.get_logger().info(
+                '/planlama/park_alani yayinlandi (%d yer, map cercevesi)'
+                % len(self.park_alani_map['yerler'])
+            )
         if not self._ilk_plan_yayinlandi and self.son_odom is not None:
             self._planla(tetik='ilk_plan')
 
@@ -370,7 +503,122 @@ class PlanlayiciDugumu(Node):
             resp.success = False
             resp.message = 'Datum (/odometry/gps) veya konum henuz hazir degil'
             return resp
+        if self._park_modu:
+            resp.success = False
+            resp.message = 'Park modu aktifken kuresel yeniden planlama atlandi'
+            return resp
         ok, mesaj = self._planla(tetik='servis')
+        resp.success = ok
+        resp.message = mesaj
+        return resp
+
+    def _park_yeri_bul(self, yer_id=None, yer_obj=None):
+        if isinstance(yer_obj, dict) and 'merkez' in yer_obj:
+            return yer_obj
+        havuz = (self.park_alani_map or {}).get('yerler') or []
+        if not havuz:
+            return None
+        if yer_id is not None:
+            for y in havuz:
+                if int(y['id']) == int(yer_id):
+                    return y
+        for y in havuz:
+            if y.get('levha') == 'park':
+                return y
+        return havuz[0]
+
+    def _park_planla(self, yer_id=None, yer_obj=None, tetik: str = 'park'):
+        if self.son_odom is None:
+            return False, 'Arac konumu henuz yok'
+        yer = self._park_yeri_bul(yer_id=yer_id, yer_obj=yer_obj)
+        if yer is None:
+            return False, 'Park alani tanimli degil'
+
+        sonuc = park_yol_olustur(
+            baslangic_xy_yaw=self.son_odom,
+            yer=yer,
+            on_uc_m=self.arac_on_uc_m,
+            uzunluk_m=self.arac_uzunluk_m,
+            genislik_m=self.arac_genislik_m,
+            dingil_m=self.arac_dingil_m,
+            max_steer_deg=self.arac_max_steer_deg,
+            engeller=self.son_engeller_map,
+            aralik_m=0.4,
+            uzatma_m=1.0,
+            graf=self.graf,
+            map_donusum=self._map_donusum,
+        )
+        xy = sonuc['xy']
+        yaws = sonuc['yaw']
+        yol_map = [(float(xy[i, 0]), float(xy[i, 1]), float(yaws[i])) for i in range(len(xy))]
+        uzunluk = toplam_uzunluk(yol_map)
+
+        now_msg = self.get_clock().now().to_msg()
+        path = Path()
+        path.header.frame_id = self.map_frame
+        path.header.stamp = now_msg
+        for mx, my, myaw in yol_map:
+            ps = PoseStamped()
+            ps.header.frame_id = self.map_frame
+            ps.header.stamp = now_msg
+            ps.pose.position.x = float(mx)
+            ps.pose.position.y = float(my)
+            ps.pose.position.z = 0.0
+            ps.pose.orientation.z = math.sin(myaw * 0.5)
+            ps.pose.orientation.w = math.cos(myaw * 0.5)
+            path.poses.append(ps)
+
+        self._park_modu = True
+        uyarilar = ['park_carpisma_var'] if sonuc['carpisma'] else []
+        self._durum_yayinla(
+            'hazir' if sonuc['basarili'] else 'uyari',
+            uzunluk=uzunluk,
+            hedef_sayisi=1,
+            uyarilar=uyarilar,
+            ek={
+                'nokta_sayisi': len(path.poses),
+                'park_modu': True,
+                'park_yer_id': int(yer['id']),
+                'park_hedef_indeks': int(sonuc['hedef_indeks']),
+                'max_egrilik': sonuc['max_egrilik'],
+                'carpisma': sonuc['carpisma'],
+                'tetik': tetik,
+            },
+        )
+        self.plan_pub.publish(path)
+        bilgi = (
+            'Park yolu yayinlandi (%s): yer=#%d, %d nokta, %.1f m, max_k=%.3f (1/Rmin=%.3f), carpisma=%s'
+            % (
+                tetik,
+                int(yer['id']),
+                len(path.poses),
+                uzunluk,
+                sonuc['max_egrilik'],
+                1.0 / max(0.1, sonuc['r_min']),
+                sonuc['carpisma'],
+            )
+        )
+        self.get_logger().info(bilgi)
+        return bool(sonuc['basarili']), bilgi
+
+    def on_park_plani_msg(self, msg: String):
+        yer_id = self.karar_park_yeri
+        yer_obj = None
+        try:
+            d = json.loads(msg.data)
+            if isinstance(d, dict):
+                if 'yer_id' in d and d['yer_id'] is not None:
+                    yer_id = int(d['yer_id'])
+                elif 'park_yeri' in d and d['park_yeri'] is not None:
+                    yer_id = int(d['park_yeri'])
+                if isinstance(d.get('yer'), dict):
+                    yer_obj = d['yer']
+        except (ValueError, TypeError):
+            pass
+        self._park_planla(yer_id=yer_id, yer_obj=yer_obj, tetik='topic')
+
+    def on_park_plani_srv(self, _req, resp):
+        ok, mesaj = self._park_planla(yer_id=self.karar_park_yeri, tetik='servis')
         resp.success = ok
         resp.message = mesaj
         return resp
@@ -510,6 +758,7 @@ class PlanlayiciDugumu(Node):
             ps.pose.orientation.w = math.cos(myaw * 0.5)
             path.poses.append(ps)
 
+        self._park_modu = False
         self.plan_pub.publish(path)
         self._ilk_plan_yayinlandi = True
         self._son_durum_etiketi = 'hazir'
@@ -524,6 +773,7 @@ class PlanlayiciDugumu(Node):
                 'kalan_hedefler': [h['ad'] for h in kalan],
                 'tetik': tetik,
                 'yasak_sayisi': len(self.graf.yasak_kenarlar) if self.graf is not None else 0,
+                'park_modu': False,
             },
         )
         for u in uyarilar:

@@ -136,7 +136,7 @@
   <!-- 4. TAKILMA ALT AGACI (A4: >4s hareketsizlik -> 1 kez geri vites + yeniden plan, 2. takilmada dur) -->
   <BehaviorTree ID="Takilma">
     <Sequence name="TakilmaYonetimi">
-      <TakildiMi sure_s="4.0" hedef_hiz_esigi_ms="0.5" hiz_esigi_ms="0.05"/>
+      <TakildiMi sure_s="4.0" hedef_hiz_esigi_ms="0.5" hiz_esigi_ms="0.15"/>  <!-- 07.12 CARLA: bordure surtunen arac 0.03-0.07 m/s kipirdiyordu, 0.05 esik 27 s gec yakaladi -->
       <Fallback name="TakilmaTepki">
         <Sequence name="TakilmaKurtarmaAkisi">
           <KurtarmaHakkiVarMi/>
@@ -228,10 +228,31 @@
       <Sequence name="ParkAsamasi">
         <TumGorevlerBittiMi/>
         <Fallback name="ParkAkisi">
-          <!-- On uc park_giris noktasina +-1 m toleransla varinca veya gecince yer tutucu ParkEt durur -->
-          <Sequence name="ParkGirisiVaris">
-            <HedefeVardiVeyaGectiMi hedef="park_giris" tolerans_m="1.0"/>
-            <ParkEt name="ParkEt" tolerans_m="1.0" yaklasim_hizi="1.5"/>
+          <!-- Park tamamlandiysa (tam/eksik/uygun_degil/zaman_asimi) arac durur -->
+          <Sequence name="ParkTamamDur">
+            <ParkBittiMi/>
+            <Dur name="ParkBittiDur" neden="park_tamam"/>
+          </Sequence>
+          <!-- park_giris'e varinca: park alani varsa D2+D3 (secim, 3 dk zaman asimi, manevra); yoksa yer tutucu ParkEt -->
+          <Sequence name="ParkBolgesiYonetimi">
+            <ParkGirisineUlasildiMi tolerans_m="1.0"/>
+            <Fallback name="ParkAlaniVarMiSecim">
+              <Sequence name="GercekParkAkisi">
+                <ParkAlaniVarMi/>
+                <ReactiveFallback name="ParkKararVeManevra">
+                  <Sequence name="ParkZamanAsimiKurali">
+                    <ParkZamanAsimiMi sure_s="180.0"/>
+                    <Dur name="ParkZamanAsimiDur" neden="park_zaman_asimi"/>
+                  </Sequence>
+                  <ReactiveSequence name="ParkSecVeSur">
+                    <ParkYeriSec/>
+                    <ParkManevrasi yaklasim_hiz="1.0" son_hiz="0.6" son_mesafe_m="3.0" varis_tolerans_m="0.35" max_heading_hata_deg="5.0" duzeltme_geri_hiz="-0.5" duzeltme_geri_m="1.5" duzeltme_max_sure_s="4.0"/>
+                  </ReactiveSequence>
+                  <Dur name="ParkAlanDoluDur" neden="park_alan_dolu"/>
+                </ReactiveFallback>
+              </Sequence>
+              <ParkEt name="ParkEt" tolerans_m="1.0" yaklasim_hizi="1.5"/>
+            </Fallback>
           </Sequence>
           <!-- TAHMIN, sartnamede yok: park girisine 3.0 m kala 1.0 m/s yavas yaklasim -->
           <Sequence name="ParkGirisiSonYaklasim">
@@ -382,6 +403,16 @@
       <input_port name="hiz_esigi_ms" default="0.05"/>
     </Condition>
     <Condition ID="KurtarmaHakkiVarMi"/>
+    <Condition ID="ParkAlaniVarMi"/>
+    <Condition ID="ParkBittiMi"/>
+    <Condition ID="ParkGirisineUlasildiMi">
+      <input_port name="tolerans_m" default="1.0"/>
+      <input_port name="yanal_sinir_m" default="-1.0"/>
+      <input_port name="gecis_yanal_sinir_m" default="-1.0"/>
+    </Condition>
+    <Condition ID="ParkZamanAsimiMi">
+      <input_port name="sure_s" default="180.0"/>
+    </Condition>
 
     <Action ID="RotaSur">
       <input_port name="hedef_hiz" default="3.0"/>
@@ -435,6 +466,17 @@
       <input_port name="geri_hiz_ms" default="-0.8"/>
       <input_port name="geri_mesafe_m" default="1.5"/>
       <input_port name="max_sure_s" default="6.0"/>
+    </Action>
+    <Action ID="ParkYeriSec"/>
+    <Action ID="ParkManevrasi">
+      <input_port name="yaklasim_hiz" default="1.0"/>
+      <input_port name="son_hiz" default="0.6"/>
+      <input_port name="son_mesafe_m" default="3.0"/>
+      <input_port name="varis_tolerans_m" default="0.35"/>
+      <input_port name="max_heading_hata_deg" default="5.0"/>
+      <input_port name="duzeltme_geri_hiz" default="-0.5"/>
+      <input_port name="duzeltme_geri_m" default="1.5"/>
+      <input_port name="duzeltme_max_sure_s" default="4.0"/>
     </Action>
   </TreeNodesModel>
 

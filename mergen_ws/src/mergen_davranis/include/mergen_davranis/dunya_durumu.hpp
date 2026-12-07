@@ -22,6 +22,7 @@
 #include "mergen_davranis/hedef_takibi.hpp"
 #include "mergen_davranis/kara_tahta_anahtarlari.hpp"
 #include "mergen_davranis/lokalizasyon_asama.hpp"
+#include "mergen_davranis/park_geometri.hpp"
 
 namespace mergen_davranis {
 
@@ -79,6 +80,9 @@ class DunyaDurumu {
   // Takilma sayaci arttiginda RCLCPP_WARN ile gunluge yazar.
   void takilmaGunlugeYaz(const BT::Blackboard::Ptr& kara_tahta);
 
+  // Park secimi, alan dolu, zaman asimi ve park sonucu degisince gunluge yazar.
+  void parkDurumGunlugeYaz(const BT::Blackboard::Ptr& kara_tahta, double sim_zaman_s);
+
  private:
   using OdometriKaydi = OdometriDurumu;
 
@@ -102,9 +106,11 @@ class DunyaDurumu {
   void onYaya(const std_msgs::msg::Bool::SharedPtr msg);
   void onSurusDurum(const std_msgs::msg::String::SharedPtr msg);
   void onAracOlculeri(const std_msgs::msg::String::SharedPtr msg);
+  void onParkAlani(const std_msgs::msg::String::SharedPtr msg);
 
   bool yenidenPlanIstegiGonder(double sim_zaman_s);
   void yasakYayinla(const std::string& tur, double x, double y);
+  void parkPlaniIste(int yer_id);
 
   static OdometriKaydi odometriCoz(const nav_msgs::msg::Odometry& msg, double sim_zaman_s);
   bool tazeMi(bool alindi, double son_zaman_s, double zaman_asimi_s, double sim_zaman_s) const;
@@ -162,15 +168,25 @@ class DunyaDurumu {
 
   bool on_uc_otomatik_ = true;
   double aktif_on_uc_m_ = 2.10;
+  double aktif_dingil_m_ = 1.50;
+  double aktif_arac_uzunluk_m_ = 2.08;
   double aktif_arac_genislik_m_ = 1.22;
+  double aktif_iz_m_ = 1.30;
   bool arac_olculeri_alindi_ = false;
   double arac_olculeri_on_uc_m_ = 0.0;
   bool on_uc_uyarisi_yazildi_ = false;
   double ilk_kara_tahta_s_ = -1.0;
 
+  std::vector<ParkYeriBilgisi> park_yerleri_;
+  bool park_yerleri_hazir_ = false;
+  std::string son_log_park_durum_;
+  int son_log_park_yeri_ = -1;
+  double son_alan_dolu_log_s_ = -10.0;
+
   // Plan, yerel plan ve yeniden planlama / yasak durumlari
   bool plan_hazir_ = false;
   int plan_surum_ = 0;
+  double plan_zamani_s_ = -1.0;
   std::vector<PlanNoktasi> plan_noktalari_;
   bool yerel_plan_hazir_ = false;
   double yerel_plan_zamani_s_ = -1.0;
@@ -205,7 +221,9 @@ class DunyaDurumu {
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr sub_yaya_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_surus_durum_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_arac_olculeri_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_park_alani_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr pub_yasak_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr pub_park_plani_;
   rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr cli_yeniden_planla_;
 };
 

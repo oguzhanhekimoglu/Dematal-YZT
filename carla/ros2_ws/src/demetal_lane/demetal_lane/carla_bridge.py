@@ -411,8 +411,16 @@ class CarlaBridge(Node):
                     z = float(wp.transform.location.z) + (0.3 if e['tur'] == 'arac' else 0.02)
             except Exception:
                 pass
-            tf = carla.Transform(carla.Location(x=cx, y=cy, z=z), carla.Rotation(yaw=cyaw))
-            akt = self.world.try_spawn_actor(bp, tf)
+            # Yol kenarinda (kaldirim/banket) carpisma yuzunden spawn reddedilebilir: once yukseltip dene
+            # (arac yercekimiyle oturur), olmazsa yere en yakin konuma 0.3 m adimlarla yanal kaydir.
+            akt = None
+            for dz in (0.0, 0.5, 1.0, 1.5):
+                tf = carla.Transform(carla.Location(x=cx, y=cy, z=z + dz), carla.Rotation(yaw=cyaw))
+                akt = self.world.try_spawn_actor(bp, tf)
+                if akt is not None:
+                    if dz > 0.0:
+                        self.get_logger().info('test_engel #%d: %.1f m yukseltilerek konuldu' % (idx + 1, dz))
+                    break
             if akt is None:
                 self.get_logger().warn('test_engel #%d (%s) (%.2f, %.2f) spawn edilemedi' % (
                     idx + 1, e['tur'], e['x_enu'], e['y_enu']))

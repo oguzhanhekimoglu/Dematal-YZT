@@ -163,4 +163,32 @@ class TakilmaKurtar : public BT::StatefulActionNode {
   double bas_t_ = 0.0;
 };
 
+// D2: park alanindan levha=="park" ve engelsiz en yakin yeri secer; yoksa FAILURE (alan dolu).
+class ParkYeriSec : public BT::SyncActionNode {
+ public:
+  ParkYeriSec(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// D3: secilen park yerine yavas yaklasir, gerekirse max 1 kez geri+ileri duzeltme yapar,
+// durunca 4 teker kontroluyle park_sonucu (tam | eksik | uygun_degil) hesaplar.
+class ParkManevrasi : public BT::StatefulActionNode {
+ public:
+  ParkManevrasi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus onStart() override;
+  BT::NodeStatus onRunning() override;
+  void onHalted() override;
+
+ private:
+  enum class Asama { ILERLE, DUR_KONTROL, DUZELTME_GERI, GERI_DUR_BEKLE };
+  BT::NodeStatus adim();
+  Asama asama_ = Asama::ILERLE;
+  double geri_bas_x_ = 0.0;
+  double geri_bas_y_ = 0.0;
+  double geri_bas_t_ = 0.0;
+  double geri_dur_bas_t_ = 0.0;
+};
+
 }  // namespace mergen_davranis

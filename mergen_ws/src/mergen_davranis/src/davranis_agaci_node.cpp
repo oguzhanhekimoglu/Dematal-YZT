@@ -174,6 +174,23 @@ int main(int argc, char** argv) {
   kara_tahta->set(mergen_davranis::anahtar::ETKIN_EYLEM, std::string(""));
   kara_tahta->set(mergen_davranis::anahtar::ETKIN_DUGUM, std::string(""));
   kara_tahta->set(mergen_davranis::anahtar::PARK_TAMAMLANDI, false);
+  kara_tahta->set(mergen_davranis::anahtar::ARAC_ON_UC_M, dunya_ayarlari.varsayilan_on_uc_ofset_m);
+  kara_tahta->set(mergen_davranis::anahtar::ARAC_DINGIL_M, 1.50);
+  kara_tahta->set(mergen_davranis::anahtar::ARAC_UZUNLUK_M, 2.08);
+  kara_tahta->set(mergen_davranis::anahtar::ARAC_GENISLIK_M, dunya_ayarlari.arac_genislik_m);
+  kara_tahta->set(mergen_davranis::anahtar::ARAC_IZ_M, 1.30);
+  kara_tahta->set(mergen_davranis::anahtar::PARK_YERLERI_HAZIR, false);
+  kara_tahta->set(mergen_davranis::anahtar::PARK_GIRIS_ULASILDI, false);
+  kara_tahta->set(mergen_davranis::anahtar::PARK_GIRIS_ZAMANI_S, -1.0);
+  kara_tahta->set(mergen_davranis::anahtar::PARK_AKTIF, false);
+  kara_tahta->set(mergen_davranis::anahtar::PARK_SECILI_ID, -1);
+  kara_tahta->set(mergen_davranis::anahtar::PARK_YERI, -1);
+  kara_tahta->set(mergen_davranis::anahtar::PARK_DURUM, std::string("bekliyor"));
+  kara_tahta->set(mergen_davranis::anahtar::PARK_SONUCU, std::string(""));
+  kara_tahta->set(mergen_davranis::anahtar::PARK_PUAN, 0);
+  kara_tahta->set(mergen_davranis::anahtar::PARK_ICERDE_TEKER, 0);
+  kara_tahta->set(mergen_davranis::anahtar::PARK_DUZELTME_YAPILDI, false);
+  kara_tahta->set(mergen_davranis::anahtar::PARK_PLANI_ISTENDI_ID, -1);
   kara_tahta->set(mergen_davranis::anahtar::HEDEF_GECILDI, false);
   kara_tahta->set(mergen_davranis::anahtar::HEDEF_KACIRILDI, false);
   kara_tahta->set(mergen_davranis::anahtar::HEDEF_EN_YAKIN_M, -1.0);
@@ -284,6 +301,7 @@ int main(int argc, char** argv) {
     dunya.yesilKalkisGuncelle(kara_tahta, zaman_s);
     dunya.sonGorevGunlugeYaz(kara_tahta);
     dunya.takilmaGunlugeYaz(kara_tahta);
+    dunya.parkDurumGunlugeYaz(kara_tahta, zaman_s);
     std::string etkin_yol = etkinYolBul(agac, kara_tahta);
 
     // Eylem ciktisini oku; yalniz degisince veya 1 Hz tazeleme suresi dolunca gonder.

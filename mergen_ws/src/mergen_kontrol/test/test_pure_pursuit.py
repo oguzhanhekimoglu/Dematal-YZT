@@ -17,7 +17,11 @@ if _PKG_KOK not in sys.path:
 if _CARLA_PKG not in sys.path:
     sys.path.insert(0, _CARLA_PKG)
 
-from mergen_kontrol.pure_pursuit import PurePursuitKontrolcu, plan_yok_komutu  # noqa: E402
+from mergen_kontrol.pure_pursuit import (  # noqa: E402
+    PurePursuitKontrolcu,
+    geri_hizalama_acisi,
+    plan_yok_komutu,
+)
 from demetal_lane.waypoint_takip import WaypointTakip  # noqa: E402
 
 
@@ -275,3 +279,16 @@ def test_kaydirilmis_plan_konuma_gore_en_yakin_ileri_nokta():
     assert delta_rad > 0.05  # sola kaydirilmis yola yonelir
     assert v_hedef > 0.0
     assert durum['kalan_m'] < 32.0
+
+
+def test_park_dusuk_hiz_lookahead_ve_geri_hizalama():
+    pp = PurePursuitKontrolcu(dingil_m=1.50, varsayilan_hiz=3.0, wp_lookahead_min=3.0, wp_bitis_m=0.0)
+    xy, yaw = _duz_yol(15)
+    pp.rota_guncelle(xy, yaw)
+    _, _, d_park = pp.adim(0.0, 0.0, 0.0, 0.6, hedef_hiz_ust=0.6, lookahead_ust=1.8)
+    assert 1.5 <= d_park['bakma_noktasi'][0] <= 2.1
+    assert abs(d_park['hedef_hiz'] - 0.6) < 1e-6
+
+    aci_geri = geri_hizalama_acisi(yaw_rad=0.0, hedef_yaw_rad=math.radians(10.0))
+    assert aci_geri < 0.0
+    assert abs(geri_hizalama_acisi(0.5, 0.5)) < 1e-9

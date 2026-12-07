@@ -116,12 +116,35 @@ inline constexpr const char* SON_DUR_LEVHASI_BITIS_S = "son_dur_levhasi_bitis_s"
 inline constexpr const char* DUR_LEVHASI_KILIT = "dur_levhasi_kilit";
 
 // Eylem ciktilari (davranis agacindan kopruye / /karar/komut'a)
-inline constexpr const char* KOMUT_MOD = "komut_mod";        // "waypoint" | "hibrit" | "dur"
+inline constexpr const char* KOMUT_MOD = "komut_mod";        // "waypoint" | "hibrit" | "dur" | "geri"
 inline constexpr const char* KOMUT_HIZ = "komut_hiz";        // m/s
 inline constexpr const char* KOMUT_NEDEN = "komut_neden";    // okunabilir sebep
 inline constexpr const char* ETKIN_EYLEM = "etkin_eylem";    // son calisan eylem adi
 inline constexpr const char* ETKIN_DUGUM = "etkin_dugum";    // dugum fullPath
 inline constexpr const char* PARK_TAMAMLANDI = "park_tamamlandi";
+
+// Arac olculeri ve park (D2-D3)
+inline constexpr const char* ARAC_ON_UC_M = "arac_on_uc_m";
+inline constexpr const char* ARAC_DINGIL_M = "arac_dingil_m";
+inline constexpr const char* ARAC_UZUNLUK_M = "arac_uzunluk_m";
+inline constexpr const char* ARAC_GENISLIK_M = "arac_genislik_m";
+inline constexpr const char* ARAC_IZ_M = "arac_iz_m";
+inline constexpr const char* ENGEL_KUTULARI = "engel_kutulari";
+inline constexpr const char* PARK_YERLERI_HAZIR = "park_yerleri_hazir";
+inline constexpr const char* PARK_YERLERI = "park_yerleri";
+inline constexpr const char* PARK_GIRIS_ULASILDI = "park_giris_ulasildi";
+inline constexpr const char* PARK_GIRIS_ZAMANI_S = "park_giris_zamani_s";
+inline constexpr const char* PARK_AKTIF = "park_aktif";
+inline constexpr const char* PARK_SECILI_ID = "park_secili_id";
+inline constexpr const char* PARK_YERI = "park_yeri";
+inline constexpr const char* PARK_DURUM = "park_durum";
+inline constexpr const char* PARK_SONUCU = "park_sonucu";
+inline constexpr const char* PARK_PUAN = "park_puan";
+inline constexpr const char* PARK_ICERDE_TEKER = "park_icerde_teker";
+inline constexpr const char* PARK_DOLU_YERLER = "park_dolu_yerler";
+inline constexpr const char* PARK_DUZELTME_YAPILDI = "park_duzeltme_yapildi";
+inline constexpr const char* PARK_PLANI_ISTENDI_ID = "park_plani_istendi_id";
+inline constexpr const char* PARK_PLANI_ISTEK_CB = "park_plani_istek_cb";
 
 }  // namespace anahtar
 
@@ -144,6 +167,7 @@ struct PlanNoktasi {
 
 using YenidenPlanIstekCb = std::function<bool(double sim_zaman_s)>;
 using YasakYayinlaCb = std::function<void(const std::string& tur, double x, double y)>;
+using ParkPlaniIstekCb = std::function<void(int yer_id)>;
 
 inline double sonsuzMesafe() {
   return std::numeric_limits<double>::infinity();

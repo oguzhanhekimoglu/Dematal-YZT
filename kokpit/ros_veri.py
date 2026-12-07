@@ -96,6 +96,19 @@ class Iz:
         self.hata = None
 
 
+def _park_alani_varsayilan_yukle():
+    yol = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        'mergen_ws', 'src', 'mergen_planlama', 'haritalar', 'gebze_park_alani.json',
+    )
+    try:
+        with open(yol, encoding='utf-8') as f:
+            d = json.load(f)
+        return list(d.get('yerler') or [])
+    except (OSError, ValueError):
+        return []
+
+
 class Veri:
     def __init__(self):
         self.lock = threading.Lock()
@@ -135,6 +148,7 @@ class Veri:
         self.hizalama_dosyasi = None        # VSLAM: harita ile birlikte saklanan hizalama
         self.hizalama_yukle = False
         self.karar = {}                     # /karar/durum JSON ozeti
+        self.park_yerleri = _park_alani_varsayilan_yukle()
         self.sahte_algi = {
             'isik': 'yok',
             'isik_mesafe': 12.0,

@@ -219,4 +219,36 @@ class KurtarmaHakkiVarMi : public BT::ConditionNode {
   BT::NodeStatus tick() override;
 };
 
+// /planlama/park_alani ile tanimli park yerlerinin gelip gelmedigini denetler.
+class ParkAlaniVarMi : public BT::ConditionNode {
+ public:
+  ParkAlaniVarMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Park isleminin tamamlanip tamamlanmadigini (tam|eksik|uygun_degil|park_zaman_asimi) denetler.
+class ParkBittiMi : public BT::ConditionNode {
+ public:
+  ParkBittiMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// park_giris noktasina varildigini veya gecildigini bir kez latch'ler ve 3 dk sayacini baslatir.
+class ParkGirisineUlasildiMi : public BT::ConditionNode {
+ public:
+  ParkGirisineUlasildiMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// park_giris anindan itibaren sure_s (varsayilan 180 s = 3 dk) asilip asilmadigini denetler.
+class ParkZamanAsimiMi : public BT::ConditionNode {
+ public:
+  ParkZamanAsimiMi(const std::string& ad, const BT::NodeConfig& ayar);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
 }  // namespace mergen_davranis

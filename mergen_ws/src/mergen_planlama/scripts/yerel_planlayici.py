@@ -17,6 +17,7 @@ import math
 
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Odometry, Path
+import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -24,8 +25,10 @@ from std_msgs.msg import String
 from tf2_ros import Buffer, TransformException, TransformListener
 from vision_msgs.msg import Detection3DArray
 
+from mergen_planlama.park_planlayici import ayak_izi_carpisma_var_mi
 from mergen_planlama.yerel_kaydirma import (
     YerelKaydirmaPlanlayici,
+    _yol_yay_ve_yon,
     engel_hiz_coz,
 )
 
@@ -59,13 +62,14 @@ class YerelPlanlayiciDugumu(Node):
     def __init__(self):
         super().__init__('yerel_planlayici')
         self.declare_parameter('plan_topic', '/plan')
+        self.declare_parameter('plan_durum_topic', '/planlama/durum')
         self.declare_parameter('yerel_plan_topic', '/plan_yerel')
         self.declare_parameter('yerel_durum_topic', '/planlama/yerel_durum')
         self.declare_parameter('konum_topic', '/odometry/global')
         self.declare_parameter('engel_topic', '/algi/engeller')
         self.declare_parameter('map_frame', 'map')
         self.declare_parameter('arac_genislik_m', 1.22)
-        self.declare_parameter('arac_uzunluk_m', 3.2)
+        self.declare_parameter('arac_uzunluk_m', 2.08)
         self.declare_parameter('on_uc_m', 1.8)
         self.declare_parameter('guvenlik_payi_m', 0.6)
         self.declare_parameter('cikis_m', 8.0)
@@ -91,6 +95,8 @@ class YerelPlanlayiciDugumu(Node):
 
         self.plan_xy = []
         self.plan_msg_frame = self.map_frame
+        self.park_modu = False
+        self.park_hedef_indeks = None
         self.son_odom = None   # (x_map, y_map, yaw_rad, hiz_ms)
         self.bekleyen_gozlemler = []
         self._son_durum = None
@@ -102,6 +108,7 @@ class YerelPlanlayiciDugumu(Node):
         self.yerel_durum_pub = self.create_publisher(String, str(p('yerel_durum_topic')), 10)
 
         self.create_subscription(Path, str(p('plan_topic')), self.on_plan, LATCHED)
+        self.create_subscription(String, str(p('plan_durum_topic')), self.on_plan_durum, LATCHED)
         self.create_subscription(Odometry, str(p('konum_topic')), self.on_odom, 20)
         self.create_subscription(Detection3DArray, str(p('engel_topic')), self.on_engeller, 10)
         self.create_subscription(String, '/demetal/arac_olculeri', self.on_olculer, LATCHED)
@@ -129,6 +136,23 @@ class YerelPlanlayiciDugumu(Node):
     def on_plan(self, msg: Path):
         self.plan_msg_frame = msg.header.frame_id or self.map_frame
         self.plan_xy = [(float(ps.pose.position.x), float(ps.pose.position.y)) for ps in msg.poses]
+        if not self.park_modu:
+            self.park_hedef_indeks = None
+
+    def on_plan_durum(self, msg: String):
+        try:
+            d = json.loads(msg.data)
+        except ValueError:
+            return
+        if isinstance(d, dict) and 'park_modu' in d:
+            self.park_modu = bool(d.get('park_modu'))
+            if self.park_modu and 'park_hedef_indeks' in d and d['park_hedef_indeks'] is not None:
+                try:
+                    self.park_hedef_indeks = int(d['park_hedef_indeks'])
+                except (TypeError, ValueError):
+                    self.park_hedef_indeks = None
+            elif not self.park_modu:
+                self.park_hedef_indeks = None
 
     def on_odom(self, msg: Odometry):
         p = msg.pose.pose.position
@@ -237,10 +261,58 @@ class YerelPlanlayiciDugumu(Node):
         else:
             ax, ay, ayaw, ahiz = self.son_odom
 
-        sonuc = self.planlayici.guncelle(
-            self.plan_xy, ax, ay, ayaw, ahiz, self.bekleyen_gozlemler, now_s
-        )
-        self.bekleyen_gozlemler = []
+        if self.park_modu:
+            pts = np.asarray(self.plan_xy, dtype=float)
+            _s_arr, yaw_arr = _yol_yay_ve_yon(pts)
+            self.planlayici._engelleri_guncelle(self.bekleyen_gozlemler, now_s)
+            self.bekleyen_gozlemler = []
+            engeller_list = [
+                {
+                    'x': iz['plan_x'],
+                    'y': iz['plan_y'],
+                    'yaw': iz['plan_yaw'],
+                    'sx': iz['plan_sx'],
+                    'sy': iz['plan_sy'],
+                }
+                for iz in self.planlayici._izler
+            ]
+            # Park yolunu koru (kaydirma ekleme); park_planlayici ile tek tutarli ayak izi kontrolu
+            durum_str = 'serbest'
+            if len(pts) >= 2 and engeller_list:
+                bas_i = 0
+                if self.son_odom is not None:
+                    d_arac = np.hypot(pts[:, 0] - ax, pts[:, 1] - ay)
+                    bas_i = int(np.argmin(d_arac))
+                son_i = (
+                    min(len(pts) - 1, int(self.park_hedef_indeks))
+                    if self.park_hedef_indeks is not None
+                    else len(pts) - 1
+                )
+                if bas_i < son_i and ayak_izi_carpisma_var_mi(
+                    pts,
+                    yaw_arr,
+                    engeller_list,
+                    arac_uzunluk_m=self.planlayici.arac_uzunluk_m,
+                    arac_genislik_m=self.planlayici.arac_genislik_m,
+                    on_uc_m=self.planlayici.on_uc_m,
+                    baslangic_indeks=bas_i,
+                    bitis_indeks=son_i,
+                    yan_pay_m=0.30,
+                ):
+                    durum_str = 'kapali'
+            sonuc = {
+                'xy': pts,
+                'yaw': yaw_arr,
+                'durum': durum_str,
+                'taraf': 'yok',
+                'kaydirma_m': 0.0,
+                'engel_s_m': None,
+            }
+        else:
+            sonuc = self.planlayici.guncelle(
+                self.plan_xy, ax, ay, ayaw, ahiz, self.bekleyen_gozlemler, now_s
+            )
+            self.bekleyen_gozlemler = []
 
         path = Path()
         path.header.stamp = stamp_msg

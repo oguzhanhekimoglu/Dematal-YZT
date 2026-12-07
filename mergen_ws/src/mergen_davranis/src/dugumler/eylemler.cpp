@@ -6,6 +6,7 @@
 
 #include "mergen_davranis/algi_isleyici.hpp"
 #include "mergen_davranis/kara_tahta_anahtarlari.hpp"
+#include "mergen_davranis/park_geometri.hpp"
 
 namespace mergen_davranis {
 
@@ -676,6 +677,251 @@ void TakilmaKurtar::onHalted() {
     bb->set(anahtar::KURTARMA_YAPILDI, true);
     bb->set(anahtar::TAKILMA_AKTIF, false);
   }
+}
+
+// --------------------------------------------------------------------------- ParkYeriSec
+ParkYeriSec::ParkYeriSec(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::SyncActionNode(ad, ayar) {}
+
+BT::PortsList ParkYeriSec::providedPorts() {
+  return {};
+}
+
+BT::NodeStatus ParkYeriSec::tick() {
+  const auto& bb = config().blackboard;
+  if (!bb) return BT::NodeStatus::FAILURE;
+
+  std::vector<ParkYeriBilgisi> yerler;
+  if (!bb->get(anahtar::PARK_YERLERI, yerler) || yerler.empty()) {
+    return BT::NodeStatus::FAILURE;
+  }
+
+  std::vector<EngelKutusu2D> engeller;
+  bb->get(anahtar::ENGEL_KUTULARI, engeller);
+
+  std::vector<int> dolu_idler;
+  for (const auto& y : yerler) {
+    if (parkYeriDoluMu(y, engeller)) {
+      dolu_idler.push_back(y.id);
+    }
+  }
+  bb->set(anahtar::PARK_DOLU_YERLER, dolu_idler);
+
+  const int mevcut_secili = karaTahtadanAl(bb, anahtar::PARK_SECILI_ID, -1);
+  const std::string mevcut_durum = karaTahtadanAl(bb, anahtar::PARK_DURUM, std::string("bekliyor"));
+  if (mevcut_secili >= 0 && (mevcut_durum == "manevra" || mevcut_durum == "duzeltme")) {
+    const int istenen_id = karaTahtadanAl(bb, anahtar::PARK_PLANI_ISTENDI_ID, -1);
+    if (istenen_id != mevcut_secili) {
+      ParkPlaniIstekCb cb;
+      if (bb->get(anahtar::PARK_PLANI_ISTEK_CB, cb) && cb) {
+        cb(mevcut_secili);
+      }
+      bb->set(anahtar::PARK_PLANI_ISTENDI_ID, mevcut_secili);
+    }
+    return BT::NodeStatus::SUCCESS;
+  }
+
+  const double arac_x = karaTahtadanAl(bb, anahtar::ARAC_X, 0.0);
+  const double arac_y = karaTahtadanAl(bb, anahtar::ARAC_Y, 0.0);
+
+  const ParkYeriBilgisi* en_iyi = nullptr;
+  double en_yakin_d = std::numeric_limits<double>::infinity();
+  for (const auto& y : yerler) {
+    if (y.levha != "park") continue;
+    const bool dolu = std::find(dolu_idler.begin(), dolu_idler.end(), y.id) != dolu_idler.end();
+    if (dolu) continue;
+    const double d = std::hypot(y.merkez_x - arac_x, y.merkez_y - arac_y);
+    if (d < en_yakin_d) {
+      en_yakin_d = d;
+      en_iyi = &y;
+    }
+  }
+
+  if (!en_iyi) {
+    bb->set(anahtar::PARK_SECILI_ID, -1);
+    bb->set(anahtar::PARK_YERI, -1);
+    bb->set(anahtar::PARK_DURUM, std::string("alan_dolu"));
+    return BT::NodeStatus::FAILURE;
+  }
+
+  bb->set(anahtar::PARK_SECILI_ID, en_iyi->id);
+  bb->set(anahtar::PARK_YERI, en_iyi->id);
+  if (mevcut_durum != "manevra" && mevcut_durum != "duzeltme") {
+    bb->set(anahtar::PARK_DURUM, std::string("secildi"));
+  }
+  const int istenen_id = karaTahtadanAl(bb, anahtar::PARK_PLANI_ISTENDI_ID, -1);
+  if (istenen_id != en_iyi->id) {
+    ParkPlaniIstekCb cb;
+    if (bb->get(anahtar::PARK_PLANI_ISTEK_CB, cb) && cb) {
+      cb(en_iyi->id);
+    }
+    bb->set(anahtar::PARK_PLANI_ISTENDI_ID, en_iyi->id);
+  }
+  return BT::NodeStatus::SUCCESS;
+}
+
+// --------------------------------------------------------------------------- ParkManevrasi
+ParkManevrasi::ParkManevrasi(const std::string& ad, const BT::NodeConfig& ayar)
+    : BT::StatefulActionNode(ad, ayar) {}
+
+BT::PortsList ParkManevrasi::providedPorts() {
+  return {
+      BT::InputPort<double>("yaklasim_hiz", 1.0, "Park manevra hizi (m/s)"),
+      BT::InputPort<double>("son_hiz", 0.6, "Son 3 m hizi (m/s)"),
+      BT::InputPort<double>("son_mesafe_m", 3.0, "Yavas son yaklasim mesafesi (m)"),
+      BT::InputPort<double>("varis_tolerans_m", 0.35, "Hedef poz varis toleransi (m)"),
+      BT::InputPort<double>("max_heading_hata_deg", 5.0, "Duzeltme tetikleyecek heading hatasi (deg)"),
+      BT::InputPort<double>("duzeltme_geri_hiz", -0.5, "Duzeltme geri vites hizi (m/s)"),
+      BT::InputPort<double>("duzeltme_geri_m", 1.5, "Duzeltme geri mesafesi (m)"),
+      BT::InputPort<double>("duzeltme_max_sure_s", 4.0, "Duzeltme geri azami suresi (s)"),
+  };
+}
+
+BT::NodeStatus ParkManevrasi::onStart() {
+  asama_ = Asama::ILERLE;
+  return adim();
+}
+
+BT::NodeStatus ParkManevrasi::onRunning() {
+  return adim();
+}
+
+void ParkManevrasi::onHalted() {
+  asama_ = Asama::ILERLE;
+}
+
+BT::NodeStatus ParkManevrasi::adim() {
+  double yaklasim_hiz = 1.0;
+  double son_hiz = 0.6;
+  double son_mesafe_m = 3.0;
+  double varis_tolerans_m = 0.35;
+  double max_heading_deg = 5.0;
+  double duz_geri_hiz = -0.5;
+  double duz_geri_m = 1.5;
+  double duz_max_sure_s = 4.0;
+  if (auto v = getInput<double>("yaklasim_hiz")) yaklasim_hiz = v.value();
+  if (auto v = getInput<double>("son_hiz")) son_hiz = v.value();
+  if (auto v = getInput<double>("son_mesafe_m")) son_mesafe_m = v.value();
+  if (auto v = getInput<double>("varis_tolerans_m")) varis_tolerans_m = v.value();
+  if (auto v = getInput<double>("max_heading_hata_deg")) max_heading_deg = v.value();
+  if (auto v = getInput<double>("duzeltme_geri_hiz")) duz_geri_hiz = v.value();
+  if (auto v = getInput<double>("duzeltme_geri_m")) duz_geri_m = v.value();
+  if (auto v = getInput<double>("duzeltme_max_sure_s")) duz_max_sure_s = v.value();
+
+  const auto& bb = config().blackboard;
+  if (!bb) return BT::NodeStatus::FAILURE;
+
+  const int secili_id = karaTahtadanAl(bb, anahtar::PARK_SECILI_ID, -1);
+  std::vector<ParkYeriBilgisi> yerler;
+  if (secili_id < 0 || !bb->get(anahtar::PARK_YERLERI, yerler)) {
+    return BT::NodeStatus::FAILURE;
+  }
+  const ParkYeriBilgisi* yer = nullptr;
+  for (const auto& y : yerler) {
+    if (y.id == secili_id) {
+      yer = &y;
+      break;
+    }
+  }
+  if (!yer) return BT::NodeStatus::FAILURE;
+
+  const double on_uc_m = karaTahtadanAl(bb, anahtar::ARAC_ON_UC_M, 1.80);
+  const double dingil_m = karaTahtadanAl(bb, anahtar::ARAC_DINGIL_M, 1.50);
+  const double iz_m = karaTahtadanAl(bb, anahtar::ARAC_IZ_M, 1.30);
+  const double arac_x = karaTahtadanAl(bb, anahtar::ARAC_X, 0.0);
+  const double arac_y = karaTahtadanAl(bb, anahtar::ARAC_Y, 0.0);
+  const double arac_yaw = karaTahtadanAl(bb, anahtar::ARAC_YAW, 0.0);
+  const double hiz = karaTahtadanAl(bb, anahtar::HIZ_MS, 0.0);
+  const double sim_t = karaTahtadanAl(bb, anahtar::ZAMAN_S, 0.0);
+
+  double hx = 0.0, hy = 0.0, hyaw = 0.0;
+  parkHedefPozu(*yer, on_uc_m, hx, hy, hyaw);
+  const double dx = hx - arac_x;
+  const double dy = hy - arac_y;
+  const double dist = std::hypot(dx, dy);
+  const double ileri = dx * std::cos(hyaw) + dy * std::sin(hyaw);
+  const double yanal = -dx * std::sin(hyaw) + dy * std::cos(hyaw);
+
+  if (asama_ == Asama::ILERLE) {
+    const bool vardi = (dist <= varis_tolerans_m) ||
+                       (ileri <= 0.10 && std::abs(yanal) <= 0.85 && dist <= 1.2);
+    if (!vardi) {
+      const double sinir = karaTahtadanAl(bb, anahtar::HIZ_SINIRI_MS, sonsuzMesafe());
+      const double ham_v = (dist <= son_mesafe_m) ? son_hiz : yaklasim_hiz;
+      const double v = std::max(0.0, std::min(ham_v, sinir));
+      const std::string surus_modu =
+          karaTahtadanAl(bb, anahtar::SURUS_MODU_ISTENEN, std::string("waypoint"));
+      const std::string neden = (dist <= son_mesafe_m) ? "park_son_yaklasim" : "park_manevra";
+      bb->set(anahtar::PARK_DURUM, std::string("manevra"));
+      komutYaz(*this, bb, surus_modu, v, neden, "ParkManevrasi");
+      return BT::NodeStatus::RUNNING;
+    }
+    asama_ = Asama::DUR_KONTROL;
+  }
+
+  if (asama_ == Asama::DUR_KONTROL) {
+    komutYaz(*this, bb, "dur", 0.0, "park_dur_kontrol", "ParkManevrasi");
+    if (!std::isfinite(hiz) || std::abs(hiz) >= 0.05) {
+      return BT::NodeStatus::RUNNING;
+    }
+
+    const double heading_err_deg = std::abs(aciFarkRad(arac_yaw, hyaw)) * 180.0 / M_PI;
+    const bool duzeltme_yapildi = karaTahtadanAl(bb, anahtar::PARK_DUZELTME_YAPILDI, false);
+    if (heading_err_deg > max_heading_deg && !duzeltme_yapildi) {
+      bb->set(anahtar::PARK_DUZELTME_YAPILDI, true);
+      bb->set(anahtar::PARK_DURUM, std::string("duzeltme"));
+      geri_bas_x_ = arac_x;
+      geri_bas_y_ = arac_y;
+      geri_bas_t_ = sim_t;
+      asama_ = Asama::DUZELTME_GERI;
+      const double v_geri = (duz_geri_hiz < 0.0) ? duz_geri_hiz : -std::abs(duz_geri_hiz);
+      komutYaz(*this, bb, "geri", v_geri, "park_duzeltme_geri", "ParkManevrasi");
+      return BT::NodeStatus::RUNNING;
+    }
+
+    std::vector<EngelKutusu2D> engeller;
+    bb->get(anahtar::ENGEL_KUTULARI, engeller);
+    const auto sonuc = parkSonucuHesapla(*yer, arac_x, arac_y, arac_yaw, dingil_m, iz_m, engeller);
+    bb->set(anahtar::PARK_SONUCU, sonuc.sonuc);
+    bb->set(anahtar::PARK_DURUM, sonuc.sonuc);
+    bb->set(anahtar::PARK_PUAN, sonuc.puan);
+    bb->set(anahtar::PARK_ICERDE_TEKER, sonuc.icerde_teker);
+    bb->set(anahtar::PARK_TAMAMLANDI, true);
+    komutYaz(*this, bb, "dur", 0.0, "park_" + sonuc.sonuc, "ParkManevrasi");
+    return BT::NodeStatus::SUCCESS;
+  }
+
+  if (asama_ == Asama::DUZELTME_GERI) {
+    if (sim_t < geri_bas_t_) {
+      geri_bas_t_ = sim_t;
+    }
+    const double katedilen = std::hypot(arac_x - geri_bas_x_, arac_y - geri_bas_y_);
+    const double gecen = sim_t - geri_bas_t_;
+    if (katedilen >= duz_geri_m || gecen >= duz_max_sure_s) {
+      ParkPlaniIstekCb cb;
+      if (bb->get(anahtar::PARK_PLANI_ISTEK_CB, cb) && cb) {
+        cb(yer->id);
+      }
+      geri_dur_bas_t_ = sim_t;
+      asama_ = Asama::GERI_DUR_BEKLE;
+      komutYaz(*this, bb, "dur", 0.0, "park_duzeltme_bekle", "ParkManevrasi");
+      return BT::NodeStatus::RUNNING;
+    }
+    const double v_geri = (duz_geri_hiz < 0.0) ? duz_geri_hiz : -std::abs(duz_geri_hiz);
+    komutYaz(*this, bb, "geri", v_geri, "park_duzeltme_geri", "ParkManevrasi");
+    return BT::NodeStatus::RUNNING;
+  }
+
+  // GERI_DUR_BEKLE
+  if (sim_t < geri_dur_bas_t_) {
+    geri_dur_bas_t_ = sim_t;
+  }
+  komutYaz(*this, bb, "dur", 0.0, "park_duzeltme_bekle", "ParkManevrasi");
+  if (std::isfinite(hiz) && std::abs(hiz) < 0.05 && (sim_t - geri_dur_bas_t_) >= 0.2) {
+    asama_ = Asama::ILERLE;
+    bb->set(anahtar::PARK_DURUM, std::string("manevra"));
+  }
+  return BT::NodeStatus::RUNNING;
 }
 
 }  // namespace mergen_davranis

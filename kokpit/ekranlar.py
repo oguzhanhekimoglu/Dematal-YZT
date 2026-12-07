@@ -400,6 +400,8 @@ class KusbakisiEkrani(Ekran):
             ek = list(self.v.ekf.noktalar)
             ek_hata, ek_son, ek_kaynak, ek_A = self.v.ekf.hata, self.v.ekf.son, self.v.ekf_kaynak, self.v.ekf.A
             kd = dict(self.v.kontrol) if self.v.taze('kontrol') else {}
+            karar = dict(self.v.karar) if self.v.taze('karar', sn=5.0) else {}
+            park_yerleri = list(self.v.park_yerleri)
             vslam_acik, ekf_acik = self.v.taze('vslam'), self.v.taze('ekf')
         if arac is None and rota is None:
             self.bos_ciz_acik(p)
@@ -418,6 +420,10 @@ class KusbakisiEkrani(Ekran):
                 k.setCapStyle(QtCore.Qt.FlatCap if kalinlik_k else QtCore.Qt.RoundCap)
                 p.setPen(k)
                 p.drawLine(self.ekrana(x1, y1), self.ekrana(x2, y2))
+        if park_yerleri:
+            secili_id = karar.get('park_yeri')
+            dolu_idler = {int(x) for x in (karar.get('park_dolu_yerler') or []) if x is not None}
+            self._park_yerleri_ciz(p, park_yerleri, secili_id, dolu_idler, cx, cy, yw, yh)
         if rota is not None:
             self._cizgi(p, [tuple(q) for q in rota], ACIK['rota'], max(4.0, 1.6 * self.olcek))
         elif plan_map is not None:
@@ -454,6 +460,41 @@ class KusbakisiEkrani(Ekran):
         p.setFont(f)
         p.drawText(self.rect().adjusted(20, 20, -20, -20), QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap,
                    metin or self.ipucu)
+
+    def _park_yerleri_ciz(self, p, yerler, secili_id, dolu_idler, cx, cy, yw, yh):
+        """Kusbakisinda park yerlerini cizer (yesil: park, kirmizi: park_yasak, gri: dolu, kalin: secili)."""
+        f = p.font()
+        f.setPointSize(8)
+        f.setBold(True)
+        p.setFont(f)
+        for yer in yerler:
+            yid = yer.get('id')
+            merkez = yer.get('merkez') or {}
+            mx, my = float(merkez.get('x', 0.0)), float(merkez.get('y', 0.0))
+            if abs(mx - cx) > yw + 10.0 or abs(my - cy) > yh + 10.0:
+                continue
+            koseler = yer.get('koseler') or []
+            if len(koseler) < 4:
+                continue
+            dolu = yid is not None and int(yid) in dolu_idler
+            yasak = str(yer.get('levha', 'park')) == 'park_yasak'
+            secili = secili_id is not None and yid is not None and int(secili_id) == int(yid)
+            if dolu:
+                kenar = QtGui.QColor('#6e7781')
+                dolgu = QtGui.QColor(110, 119, 129, 65)
+            elif yasak:
+                kenar = QtGui.QColor('#cf222e')
+                dolgu = QtGui.QColor(207, 34, 46, 55)
+            else:
+                kenar = QtGui.QColor('#1a7f37')
+                dolgu = QtGui.QColor(26, 127, 55, 55)
+            poly = QtGui.QPolygonF([self.ekrana(float(kx), float(ky)) for kx, ky in koseler])
+            p.setPen(QtGui.QPen(kenar, 3.5 if secili else 1.6))
+            p.setBrush(dolgu)
+            p.drawPolygon(poly)
+            p.setPen(kenar)
+            etiket = 'P%s' % yid if not yasak else 'P%s✕' % yid
+            p.drawText(self.ekrana(mx, my) + QtCore.QPointF(-8, 4), etiket)
 
     def _arac(self, p, x, y, th):
         """Arac oku; uzaktayken de gorunsun diye en az ~9 px."""

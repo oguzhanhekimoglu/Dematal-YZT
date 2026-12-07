@@ -22,7 +22,7 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 | A1 | Küresel planlayıcıyı anla | Graf, Dijkstra, `/plan`; `mergen_planlama` kod turu; CARLA'da `/plan`'ı ekranda görmek | Dijkstra el hesabı; kokpitte rotayı izle | Planlayıcının girdisini/çıktısını kendi cümlenle anlatırsın | ◐ |
 | A2 | Yeniden planlama | Ağaç rotadan uzaklaşmayı (ör. yanal hata > 3 m, dönüş kaçtı) fark edince `/planlama/yeniden_planla`'yı çağırır; planlayıcı **şimdiki konumdan** kalan hedeflere yeni rota çizer | Eşiği sen seç (neden 3 m?) | CARLA'da araç elle yanlış sokağa sokulunca yeni rota çizip görevleri tamamlıyor | ● |
 | A3 | Dönüş yasağı | `sola_donulmez` / `saga_donulmez` / `girilmez` levhası → planlayıcı o kenarı yasaklar, yeniden planlar | Grafta hangi kenarın silineceğini kâğıtta bul | Sahte levhayla CARLA'da araç yasak dönüşü yapmıyor | ◐ |
-| A4 | Takılma algılama | Komut hız > 0 ama araç birkaç saniye hareketsiz (kaldırım, engel) → fark et, dur, kayda geç; gerekirse geri vites ile kurtarma | Kaç saniye beklemeli? | Simde takılan araç durumu raporluyor | ◐ |
+| A4 | Takılma algılama | Komut hız > 0 ama araç birkaç saniye hareketsiz (kaldırım, engel) → fark et, dur, kayda geç; gerekirse geri vites ile kurtarma | Kaç saniye beklemeli? | Simde takılan araç durumu raporluyor | ● |
 
 ## B. Karar doğrulama
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
@@ -44,9 +44,9 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 ## D. Park
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
 |---|---|---|---|---|---|
-| D1 | Şartname park kuralı | Park alanı nasıl verilir, hangi duruş sayılır (şartname) | Şartnameyi sen oku, özetle | Kural tek paragraf | ○ |
-| D2 | Boş park yeri seçimi | Şartname: park alanı ≥ 3 araçlık; bazı yerlerde araç/engel ya da park yasak levhası olabilir; uygun olmayan yere park −20. Kamerayla boş + levhalı yeri seç | Hangi bilgiler gerekir? | Simde dolu yeri atlayıp boş yeri seçiyor | ○ |
-| D3 | Park manevrası | Park girişinden **3 dakika içinde** park yerine yavaş yol + hizalanma; tekerlekler çizgiye değmeyecek (+80; eksik +20) | Hizalama toleransını hesapla (park yeri genişliği − araç genişliği) | CARLA'da 3 dk içinde çizgilere değmeden park | ○ |
+| D1 | Şartname park kuralı | Park alanı nasıl verilir, hangi duruş sayılır (şartname) | Şartnameyi sen oku, özetle | Kural tek paragraf | ● |
+| D2 | Boş park yeri seçimi | Şartname: park alanı ≥ 3 araçlık; bazı yerlerde araç/engel ya da park yasak levhası olabilir; uygun olmayan yere park −20. Kamerayla boş + levhalı yeri seç | Hangi bilgiler gerekir? | Simde dolu yeri atlayıp boş yeri seçiyor | ● |
+| D3 | Park manevrası | Park girişinden **3 dakika içinde** park yerine yavaş yol + hizalanma; tekerlekler çizgiye değmeyecek (+80; eksik +20) | Hizalama toleransını hesapla (park yeri genişliği − araç genişliği) | CARLA'da 3 dk içinde çizgilere değmeden park | ● |
 
 ## H. Yarışma bütünlüğü (karar/planlama/kontrol çevresi)
 | # | Adım | Ne yapılacak | Sen | Bitti sayılır | Durum |
@@ -79,6 +79,7 @@ Durum işaretleri: ○ başlanmadı · ◐ sürüyor · ● bitti
 - Dereceye girmek için en az 2 turda **ihlalsiz** park bölgesine giriş şart.
 
 ## Günlük
+- 07.12 gece: D17 park. CARLA haritasında otopark yok; ölçüm (ground_projection, 25 cm adım): park_giris'ten ~16 m sonra yol bitiyor, iki şerit genişliğinde (~5,7 m) düz yol sonu; şeridin sağındaki asfalt 1 m bariyerin ötesinde. 3 yer yol sonunda yan yana (1,85 × 3,6 m; araç 1,22 × 2,08). 1. yerde bariyer, 2. park_yasak → araç 3. yeri seçti, **GT ile 4/4 teker içeride** (yan 0,18 m), park girişinden ~12 s. Bulunanlar: test engeli kaldırıma spawn olmuyordu (köprü yükseltip deniyor); yetim test düğümleri (eski planlayıcının kalıcı /plan'ı yeni koşuyu bozdu); virajda 2,8 m/s bordüre çarpma → yanal ivme 1,5 → 1,0; takılma eşiği 0,05 → 0,15 m/s (sürtünen araç 27 s geç yakalanıyordu). A4 canlıda tetiklendi (kurtarma denendi).
 - 07.12 gece: D16 (C1–C3 rota kaydırma yerel planlayıcı, A4 takılma). CARLA: rotaya park etmiş araç → 18 m önce soldan sakındı, en küçük boşluk **0,78 m** (sürtme yok), şeride döndü, tam tur (iki durak +70, gerçek CARLA ışığında dur-kalk, park). Bulunan: yerel_planlayici.py çalıştırma izni yoktu (launch çöktü); yerel planlayıcı ideal algıyı dinlemiyordu → `algi_kaynagi` kontrole de eklendi. A4 birim testli, simde denenmedi. 42 ağaç + 64 pytest.
 - 07.12 gece: D15 (B2–B5, C2b, CARLA ideal algı). CARLA: ideal algıyla gerçek ışıklar ağaca geliyor; gorev_2 yeni tolerans kuralıyla geçti (ileri 0,02 / yanal 1,64 → +70); sahte sabit kırmızı ışıkta ön uç ışığa **1,50 m**'de durdu (0–5 m ✅), yeşilde **0,77 s**'de kalktı (≤ 5 s ✅). 37 ağaç + 55 pytest.
 - 07.12 gece: A2 + A3 kodlandı (D14; 29 ağaç + 50 pytest). CARLA: tam turda yanlış alarm yok (yeniden plan 0); sahte "sola dönülmez" levhası → ağaç yasak yayınladı → planlayıcı yeni rota (116 m) → yol_takip izledi → görevler tamam. Kaçırılan dönüş canlı denenemedi (klavyeyle düz sürüş araç kaldırıma dayandı → A4 takılma eksiği bulundu; ayrıca 16 m yandaki hedef "geçildi" sayıldı → D15'e eklendi).

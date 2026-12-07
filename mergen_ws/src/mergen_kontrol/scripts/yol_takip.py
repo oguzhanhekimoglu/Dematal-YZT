@@ -28,7 +28,13 @@ from std_msgs.msg import String
 from tf2_ros import Buffer, TransformException, TransformListener
 
 from mergen_kontrol.kaynak_secici import hibrit_karistir, kaynak_coz, serit_modu_komutu
-from mergen_kontrol.pure_pursuit import PurePursuitKontrolcu, plan_yok_komutu, pose_donustur, quat_to_yaw
+from mergen_kontrol.pure_pursuit import (
+    PurePursuitKontrolcu,
+    geri_hizalama_acisi,
+    plan_yok_komutu,
+    pose_donustur,
+    quat_to_yaw,
+)
 
 
 LATCHED = QoSProfile(
@@ -53,7 +59,7 @@ class YolTakipDugumu(Node):
         self.declare_parameter('varsayilan_hiz', 3.0)
         self.declare_parameter('wp_lookahead_min', 3.0)
         self.declare_parameter('wp_lookahead_k', 0.8)
-        self.declare_parameter('wp_yanal_ivme', 1.5)
+        self.declare_parameter('wp_yanal_ivme', 1.0)  # 07.12 CARLA: 1.5 ile R~5 m virajda 2.8 m/s, bordure carpti
         self.declare_parameter('wp_fren_ivme', 1.0)
         self.declare_parameter('wp_min_hiz', 1.5)
         self.declare_parameter('wp_bitis_m', 0.0)  # durma karari agacta (hiz 0); plan sonu kesin hedef
@@ -382,9 +388,16 @@ class YolTakipDugumu(Node):
 
         if not dur_karar and (self.karar_mod == 'geri' or (hedef_hiz_ust is not None and hedef_hiz_ust < 0.0)):
             v_geri = hedef_hiz_ust if (hedef_hiz_ust is not None and hedef_hiz_ust < 0.0) else -0.8
-            durum = self._durum_olustur(now_s, 'geri (takilma kurtarma)', 0.0, v_geri,
+            aci_geri = 0.0
+            etiket_geri = 'geri (takilma kurtarma)'
+            if self.karar_neden == 'park_duzeltme_geri' and self.plan_frame and len(self.pp.yaw) > 0:
+                _gx, _gy, gyaw = self._mevcut_poz_frame(self.plan_frame)
+                if gyaw is not None:
+                    aci_geri = geri_hizalama_acisi(gyaw, float(self.pp.yaw[-1]))
+                    etiket_geri = 'geri (park duzeltme)'
+            durum = self._durum_olustur(now_s, etiket_geri, aci_geri, v_geri,
                                         temel={'durum': 'geri'})
-            self._komut_yayinla(stamp_msg, 0.0, v_geri, durum)
+            self._komut_yayinla(stamp_msg, aci_geri, v_geri, durum)
             return
 
         if (
@@ -491,8 +504,10 @@ class YolTakipDugumu(Node):
         else:
             hiz = math.hypot(float(lin.x), float(lin.y))
 
+        park_manevra_mi = self.karar_neden.startswith('park_')
+        lookahead_ust = 1.8 if park_manevra_mi else None
         delta_rad, v_hedef, pp_durum = self.pp.adim(
-            x, y, yaw_rad, hiz, hedef_hiz_ust=hedef_hiz_ust
+            x, y, yaw_rad, hiz, hedef_hiz_ust=hedef_hiz_ust, lookahead_ust=lookahead_ust
         )
 
         if dur_karar:
@@ -501,6 +516,9 @@ class YolTakipDugumu(Node):
             w = None
         elif pp_durum.get('bitti'):
             kaynak = 'rota bitti'
+            w = None
+        elif park_manevra_mi:
+            kaynak = 'rota (park)'
             w = None
         elif self.surus_kaynagi == 'hibrit':
             serit_gecerli, serit_yas = self._serit_yas(now_s)

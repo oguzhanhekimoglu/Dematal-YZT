@@ -10,6 +10,7 @@ install(PROGRAMS
   scripts/planlayici.py
   scripts/yerel_planlayici.py
   araclar/carla_graf_aktar.py
+  araclar/park_alani_uret.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -23,6 +24,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_graf_planlayici test/test_graf_planlayici.py)
   ament_add_pytest_test(test_duz_planlayici test/test_duz_planlayici.py)
   ament_add_pytest_test(test_yerel_planlayici test/test_yerel_planlayici.py)
+  ament_add_pytest_test(test_park_planlayici test/test_park_planlayici.py)
 endif()
 
 ament_package()

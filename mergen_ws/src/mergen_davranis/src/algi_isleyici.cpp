@@ -1,4 +1,5 @@
 #include "mergen_davranis/algi_isleyici.hpp"
+#include "mergen_davranis/park_geometri.hpp"
 
 #include <algorithm>
 #include <array>
@@ -34,7 +35,8 @@ bool enIyiHipotezBul(const vision_msgs::msg::Detection3D& det,
                      double min_score,
                      std::string& class_id_out,
                      double& score_out,
-                     geometry_msgs::msg::Point& poz_out) {
+                     geometry_msgs::msg::Point& poz_out,
+                     geometry_msgs::msg::Quaternion* q_out = nullptr) {
   bool bulundu = false;
   double en_yuksek = -1.0;
   for (const auto& r : det.results) {
@@ -55,6 +57,16 @@ bool enIyiHipotezBul(const vision_msgs::msg::Detection3D& det,
       const bool hyp_poz_var =
           (std::abs(p.x) > 1e-6 || std::abs(p.y) > 1e-6 || std::abs(p.z) > 1e-6);
       poz_out = hyp_poz_var ? p : det.bbox.center.position;
+      if (q_out) {
+        const auto& bq = det.bbox.center.orientation;
+        const bool bq_donuk =
+            (std::abs(bq.x) > 1e-4 || std::abs(bq.y) > 1e-4 || std::abs(bq.z) > 1e-4) &&
+            (bq.x * bq.x + bq.y * bq.y + bq.z * bq.z + bq.w * bq.w) > 1e-6;
+        const auto& rq = r.pose.pose.orientation;
+        const bool rq_gecerli =
+            (rq.x * rq.x + rq.y * rq.y + rq.z * rq.z + rq.w * rq.w) > 1e-6;
+        *q_out = bq_donuk ? bq : ((hyp_poz_var && rq_gecerli) ? rq : bq);
+      }
     }
   }
   return bulundu;
@@ -85,6 +97,13 @@ double quatYawRad(const geometry_msgs::msg::Quaternion& q) {
 
 double aciSar(double r) {
   return std::atan2(std::sin(r), std::cos(r));
+}
+
+void dondurulmusYariExteni(double sx, double sy, double yaw, double& hx_out, double& hy_out) {
+  const double c = std::abs(std::cos(yaw));
+  const double s = std::abs(std::sin(yaw));
+  hx_out = 0.5 * (sx * c + sy * s);
+  hy_out = 0.5 * (sx * s + sy * c);
 }
 
 }  // namespace
@@ -231,7 +250,8 @@ EngelAlgiSonucu engelTespitiSec(const vision_msgs::msg::Detection3DArray& msg,
     std::string cid;
     double sc = 0.0;
     geometry_msgs::msg::Point p;
-    if (!enIyiHipotezBul(det, ayar.min_score, cid, sc, p)) {
+    geometry_msgs::msg::Quaternion q;
+    if (!enIyiHipotezBul(det, ayar.min_score, cid, sc, p, &q)) {
       continue;
     }
     if (!std::isfinite(p.x) || !std::isfinite(p.y)) {
@@ -239,18 +259,20 @@ EngelAlgiSonucu engelTespitiSec(const vision_msgs::msg::Detection3DArray& msg,
     }
     const double sx = std::isfinite(det.bbox.size.x) && det.bbox.size.x > 0.0 ? det.bbox.size.x : 0.0;
     const double sy = std::isfinite(det.bbox.size.y) && det.bbox.size.y > 0.0 ? det.bbox.size.y : 0.0;
+    double hx_rot = 0.0, hy_rot = 0.0;
+    dondurulmusYariExteni(sx, sy, quatYawRad(q), hx_rot, hy_rot);
 
     // Tamamen aracin on ucunun arkasinda kalan engelleri yoksay
-    if (p.x + sx * 0.5 < on_uc_m - 0.5) {
+    if (p.x + hx_rot < on_uc_m - 0.5) {
       continue;
     }
-    // Yanal koridor: engel kutusunun serit merkezine en yakin kenari sinir icinde olmali
-    const double yanal_kenar = std::max(0.0, std::abs(p.y) - sy * 0.5);
+    // Yanal koridor: dondurulmus engel kutusunun en yakin kenari sinir icinde olmali
+    const double yanal_kenar = std::max(0.0, std::abs(p.y) - hy_rot);
     if (yanal_kenar > ayar.engel_yanal_sinir_m) {
       continue;
     }
 
-    const double d_on = std::max(0.0, (p.x - sx * 0.5) - on_uc_m);
+    const double d_on = std::max(0.0, (p.x - hx_rot) - on_uc_m);
     if (d_on < sonuc.en_yakin_mesafe_m) {
       sonuc.en_yakin_mesafe_m = d_on;
     }
@@ -349,13 +371,15 @@ double yerelKoridordaStatikEngelSec(const vision_msgs::msg::Detection3DArray& ms
     double l_a = 0.0, px_a = 0.0, py_a = 0.0, sy_a = 0.0;
     yolaIzdus(arac_x, arac_y, arac_yaw, true, -1e9, s_arac, l_a, px_a, py_a, sy_a);
 
+    const double s_bas = std::max(0.0, s_arac + on_uc_m - 0.5);
     double en_yakin_d = sonsuzMesafe();
     const double ca = std::cos(arac_yaw), sa = std::sin(arac_yaw);
     for (const auto& det : msg.detections) {
       std::string cid;
       double sc = 0.0;
       geometry_msgs::msg::Point p;
-      if (!enIyiHipotezBul(det, ayar.min_score, cid, sc, p)) continue;
+      geometry_msgs::msg::Quaternion q;
+      if (!enIyiHipotezBul(det, ayar.min_score, cid, sc, p, &q)) continue;
       if (!std::isfinite(p.x) || !std::isfinite(p.y)) continue;
 
       double engel_v = 0.0;
@@ -364,55 +388,72 @@ double yerelKoridordaStatikEngelSec(const vision_msgs::msg::Detection3DArray& ms
 
       const double sx = std::isfinite(det.bbox.size.x) && det.bbox.size.x > 0.0 ? det.bbox.size.x : 0.8;
       const double sy = std::isfinite(det.bbox.size.y) && det.bbox.size.y > 0.0 ? det.bbox.size.y : 0.8;
-      const double rel_yaw = quatYawRad(det.bbox.center.orientation);
+      const double rel_yaw = quatYawRad(q);
 
       const double mx = arac_x + ca * p.x - sa * p.y;
       const double my = arac_y + sa * p.x + ca * p.y;
       const double myaw = aciSar(arac_yaw + rel_yaw);
 
-      double sc_e = 0.0, lc_e = 0.0, px_e = 0.0, py_e = 0.0, sy_e = 0.0;
-      const double d_yol = yolaIzdus(mx, my, 0.0, false, std::max(0.0, s_arac - 2.0),
-                                     sc_e, lc_e, px_e, py_e, sy_e);
-      if (!std::isfinite(d_yol) || d_yol > 8.0) continue;
-
       const double hx = 0.5 * sx, hy = 0.5 * sy;
       const double ce = std::cos(myaw), se = std::sin(myaw);
-      const double ct = std::cos(sy_e), st = std::sin(sy_e);
       const std::array<std::pair<double, double>, 4> koseler = {{
           {hx, hy}, {hx, -hy}, {-hx, -hy}, {-hx, hy},
       }};
-      double s0 = sonsuzMesafe(), s1 = -sonsuzMesafe();
-      double l_min = sonsuzMesafe(), l_max = -sonsuzMesafe();
-      for (const auto& k : koseler) {
-        const double wx = mx + ce * k.first - se * k.second;
-        const double wy = my + se * k.first + ce * k.second;
-        const double rx = wx - px_e, ry = wy - py_e;
-        const double sk = sc_e + rx * ct + ry * st;
-        const double lk = -rx * st + ry * ct;
-        s0 = std::min(s0, sk);
-        s1 = std::max(s1, sk);
-        l_min = std::min(l_min, lk);
-        l_max = std::max(l_max, lk);
+      std::array<std::pair<double, double>, 4> dk;
+      for (std::size_t ki = 0; ki < 4; ++ki) {
+        dk[ki] = {
+            mx + ce * koseler[ki].first - se * koseler[ki].second,
+            my + se * koseler[ki].first + ce * koseler[ki].second,
+        };
       }
 
-      if (s1 < s_arac + on_uc_m - 0.5) continue;
-      if (l_min >= koridor_yari_genislik_m || l_max <= -koridor_yari_genislik_m) continue;
+      const double koridor_tam = std::max(0.05, 2.0 * koridor_yari_genislik_m - 1e-6);
+      for (std::size_t i = 0; i + 1 < aktif_yol.size(); ++i) {
+        if (yol_s[i + 1] < s_bas) continue;
+        const double ax = aktif_yol[i].x, ay = aktif_yol[i].y;
+        const double dx = aktif_yol[i + 1].x - ax, dy = aktif_yol[i + 1].y - ay;
+        const double seg_len = std::hypot(dx, dy);
+        if (seg_len < 1e-4) continue;
+        const double syaw = std::atan2(dy, dx);
+        const double ct = std::cos(syaw), st = std::sin(syaw);
+        const int n_sub = std::max(1, static_cast<int>(std::ceil(seg_len / 0.25)));
+        const double ds = seg_len / static_cast<double>(n_sub);
 
-      const double d_on = std::max(0.0, s0 - (s_arac + on_uc_m));
-      if (d_on < en_yakin_d) {
-        en_yakin_d = d_on;
+        for (int k = 0; k < n_sub; ++k) {
+          const double s_sub_bas = yol_s[i] + static_cast<double>(k) * ds;
+          const double s_sub_son = s_sub_bas + ds;
+          if (s_sub_son < s_bas) continue;
+          const double f = (static_cast<double>(k) + 0.5) / static_cast<double>(n_sub);
+          const double cx_k = ax + f * dx;
+          const double cy_k = ay + f * dy;
+          if (!obbKesisiyorMu(cx_k, cy_k, syaw, ds, koridor_tam, mx, my, myaw, sx, sy)) {
+            continue;
+          }
+          double s0_seg = sonsuzMesafe();
+          for (const auto& kw : dk) {
+            const double sk = yol_s[i] + (kw.first - ax) * ct + (kw.second - ay) * st;
+            s0_seg = std::min(s0_seg, sk);
+          }
+          const double s_temas = std::max(s_sub_bas, s0_seg);
+          const double d_on = std::max(0.0, s_temas - (s_arac + on_uc_m));
+          if (d_on < en_yakin_d) {
+            en_yakin_d = d_on;
+          }
+          break;
+        }
       }
     }
     return en_yakin_d;
   }
 
-  // Yol henuz yoksa base_link duz koridoru ile olc
+  // Yol henuz yoksa base_link duz koridoru ile olc (dondurulmus bbox kenarina gore)
   double en_yakin_d = sonsuzMesafe();
   for (const auto& det : msg.detections) {
     std::string cid;
     double sc = 0.0;
     geometry_msgs::msg::Point p;
-    if (!enIyiHipotezBul(det, ayar.min_score, cid, sc, p)) continue;
+    geometry_msgs::msg::Quaternion q;
+    if (!enIyiHipotezBul(det, ayar.min_score, cid, sc, p, &q)) continue;
     if (!std::isfinite(p.x) || !std::isfinite(p.y)) continue;
 
     double engel_v = 0.0;
@@ -421,11 +462,13 @@ double yerelKoridordaStatikEngelSec(const vision_msgs::msg::Detection3DArray& ms
 
     const double sx = std::isfinite(det.bbox.size.x) && det.bbox.size.x > 0.0 ? det.bbox.size.x : 0.0;
     const double sy = std::isfinite(det.bbox.size.y) && det.bbox.size.y > 0.0 ? det.bbox.size.y : 0.0;
-    if (p.x + sx * 0.5 < on_uc_m - 0.5) continue;
-    const double yanal_kenar = std::max(0.0, std::abs(p.y) - sy * 0.5);
+    double hx_rot = 0.0, hy_rot = 0.0;
+    dondurulmusYariExteni(sx, sy, quatYawRad(q), hx_rot, hy_rot);
+    if (p.x + hx_rot < on_uc_m - 0.5) continue;
+    const double yanal_kenar = std::max(0.0, std::abs(p.y) - hy_rot);
     if (yanal_kenar >= koridor_yari_genislik_m) continue;
 
-    const double d_on = std::max(0.0, (p.x - sx * 0.5) - on_uc_m);
+    const double d_on = std::max(0.0, (p.x - hx_rot) - on_uc_m);
     if (d_on < en_yakin_d) {
       en_yakin_d = d_on;
     }
